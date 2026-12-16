@@ -1,0 +1,132 @@
+'use strict';
+// ================= CORE =================
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+function RNG(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=RNG(20261214);
+const rr=(a,b)=>a+(b-a)*R(),ri=(a,b)=>Math.floor(a+(b-a+1)*R()),pick=a=>a[Math.floor(R()*a.length)];
+const PM=new Uint8Array(512);{const p=[];for(let i=0;i<256;i++)p.push(i);for(let i=255;i>0;i--){const j=Math.floor(R()*(i+1)),t=p[i];p[i]=p[j];p[j]=t}for(let i=0;i<512;i++)PM[i]=p[i&255]}
+const hs=(x,z)=>PM[PM[x&255]+(z&255)]/255;
+function noise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);const a=hs(xi,zi),b=hs(xi+1,zi),c=hs(xi,zi+1),d=hs(xi+1,zi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function hash3(x,z,s){let h=Math.imul((x|0)^0x27d4eb2d,374761393)^Math.imul(((z|0)+(s|0)*668265263)|0,1274126177);h=Math.imul(h^h>>>13,1103515245);return((h^h>>>16)>>>0)/4294967296}
+
+// time: 10 min day + 10 min night, 1.5 h seasons
+const DAYLEN=1200,HALFDAY=600,SEASONLEN=5400;
+let totalT=30,SEASON=0,timeScale=1,inCave=false,running=false,paused=false;
+const cyc=()=>totalT%DAYLEN;
+const isNight=()=>cyc()>=HALFDAY;
+const seasonOf=t=>Math.floor(t/SEASONLEN)%4;
+const SEAS=['Spring','Summer','Autumn','Winter'];
+function hourNow(){const c=cyc();return(c<HALFDAY?6+c/HALFDAY*12:18+(c-HALFDAY)/HALFDAY*12)%24}
+function clockStr(){const h=hourNow(),hh=Math.floor(h),mm=Math.floor((h-hh)*60);return String(hh).padStart(2,'0')+':'+String(mm-mm%10).padStart(2,'0')}
+
+// ================= WORLD GRID =================
+const HALF=800,GS=2,GN=801,CS=50,CN=32,CC=25;
+const H=new Float32Array(GN*GN),WT=new Uint8Array(GN*GN),OCC=new Uint8Array(GN*GN);
+const FARM=new Map(); // cell key -> plot
+const TOCC=new Uint8Array(GN*GN);let H0=null,WT0=null;
+const WS=new Float32Array(GN*GN),FLOW=new Int32Array(GN*GN).fill(-1);// water surface height per vertex, river flow sample index
+function tOcc(t,d){const k=cellK(t.x,t.z);TOCC[k]=Math.max(0,TOCC[k]+d)}
+function getH(x,z){let fx=(x+HALF)/GS,fz=(z+HALF)/GS;fx=clamp(fx,0,GN-1.001);fz=clamp(fz,0,GN-1.001);const i=fx|0,j=fz|0,u=fx-i,v=fz-j,k=j*GN+i;const a=H[k],b=H[k+1],c=H[k+GN],d=H[k+GN+1];return u+v<1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v)}
+const cellK=(x,z)=>clamp(Math.floor((z+HALF)/GS),0,GN-2)*GN+clamp(Math.floor((x+HALF)/GS),0,GN-2);
+const vK=(x,z)=>clamp(Math.round((z+HALF)/GS),0,GN-1)*GN+clamp(Math.round((x+HALF)/GS),0,GN-1);
+const cellX=k=>-HALF+(k%GN)*GS+1,cellZ=k=>-HALF+Math.floor(k/GN)*GS+1;
+function wsAt(x,z){const k=cellK(x,z);return Math.max(WS[k],WS[k+1],WS[k+GN],WS[k+GN+1])}
+function waterType(x,z){const k=cellK(x,z),ws=Math.max(WS[k],WS[k+1],WS[k+GN],WS[k+GN+1]);if(getH(x,z)>=ws-0.05)return 0;return WT[k]||WT[k+1]||WT[k+GN]||WT[k+GN+1]||1}
+function flowAt(x,z){const f=FLOW[vK(x,z)];if(f<0)return null;const rv=rivers[f>>16],i=Math.min(f&0xffff,rv.P.length-2),a=rv.P[i],c=rv.P[i+1],dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz)||1,slope=Math.max(0,rv.S[i]-rv.S[i+1])/L;return{x:dx/L,z:dz/L,sp:1.1+Math.min(6,slope*14)}}
+function forestD(x,z){return smooth(0.30,0.6,noise(x/110+7,z/110+3)*0.75+noise(x/33,z/33+9)*0.25)}
+function slopeAt(x,z){return Math.abs(getH(x+1,z)-getH(x-1,z))+Math.abs(getH(x,z+1)-getH(x,z-1))}
+
+// ridged noise: sharp crests and soft valleys, like eroded mountain ridges
+const ridged=(x,z)=>{const n=1-Math.abs(noise(x,z)*2-1);return n*n};
+const massifs=[],ravines=[];
+function baseH(x,z){
+ // warp the coordinates a little so hills and shorelines don't line up on a grid
+ const wx=x+(noise(x/95+11,z/95-7)-0.5)*46,wz=z+(noise(x/95-23,z/95+31)-0.5)*46,r=Math.hypot(x,z),inner=smooth(70,170,r);
+ let h=3+(noise(wx/70,wz/70)-0.5)*3+(noise(wx/23+50,wz/23)-0.5)*1.2;
+ // rolling hills across the whole map, gentler near the starting lake
+ h+=((noise(wx/130+300,wz/130)-0.42)*9+(noise(wx/48-80,wz/48+15)-0.5)*3)*(0.35+0.65*inner);
+ const hl=noise(wx/170+100,wz/170-40);if(hl>0.54)h+=(hl-0.54)*(hl-0.54)*260*(0.3+0.7*inner);
+ // inland mountain ranges
+ for(const m of massifs){const dx=x-m.x,dz=z-m.z;const bnd=m.r*m.e*1.25+4;if(Math.abs(dx)>bnd||Math.abs(dz)>bnd)continue;
+  const ca=Math.cos(m.a),sa=Math.sin(m.a),u=(dx*ca+dz*sa)/m.e,v=-dx*sa+dz*ca,d=Math.hypot(u,v)/(m.r*(0.82+0.36*noise(x/40+m.s,z/40)));if(d>=1)continue;
+  const f=(1-d*d)*(1-d*d),pk=Math.pow(1-d,1.7),cr=0.55*ridged(wx/48+m.s,wz/48)+0.3*ridged(wx/19,wz/19+m.s)+0.15*noise(wx/7,wz/7);h+=m.h*(pk*(0.55+0.75*cr)+f*0.22)}
+ const mm=smooth(540,730,r);if(mm>0)h+=mm*(50+noise(wx/70,wz/70)*55+ridged(wx/40,wz/40)*30+noise(wx/19,wz/19)*12)+smooth(700,900,r)*40;return h}
+// ravines: deep, steep-walled chasms with a rocky floor; cross them by building a bridge
+function ravineCut(x,z,h){for(const rv of ravines){if(x<rv.bb[0]||x>rv.bb[2]||z<rv.bb[1]||z>rv.bb[3])continue;const q=riverNear(rv,x,z),s=(q.i+q.t)/(rv.P.length-1),w=rv.w*(0.85+0.3*noise(s*9+rv.id*7,1.7)),d=q.d;
+  if(d>w+45)continue;const tp=smooth(0,0.16,s)*smooth(1,0.84,s),dep=rv.dep*tp;
+  // the land around a ravine rises into an upland so the chasm floor stays dry and above lake level
+  const lift=Math.max(0,1.4-(h-dep))*(1-smooth(w+4,w+45,d));h+=lift;if(d>w+5)continue;
+  if(d<w){const wall=1-smooth(w*0.45,w,d+(noise(x/3.5,z/3.5)-0.5)*1.6);h=h-dep*wall-0.6*tp+(noise(x/6,z/6)-0.5)*1.4*wall*tp}else h+=0.5*tp*(1-(d-w)/5)}return h}
+
+const lakes=[],rivers=[],falls=[],caves=[];
+function segDist(pts,x,z){let best=1e9;for(let i=0;i<pts.length-1;i++){const ax=pts[i][0],az=pts[i][1],dx=pts[i+1][0]-ax,dz=pts[i+1][1]-az,l2=dx*dx+dz*dz;const t=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);const ex=ax+dx*t-x,ez=az+dz*t-z,d=ex*ex+ez*ez;if(d<best)best=d}return Math.sqrt(best)}
+// lakes get an irregular outline: a few lobes plus noise around the edge, so no two are round
+function mkLake(o){o.s=R()*50;o.hm=[[2,rr(0.06,0.17),R()*TAU],[3,rr(0.05,0.13),R()*TAU],[4,rr(0.02,0.07),R()*TAU],[6,rr(0.01,0.04),R()*TAU]];return o}
+function lakeRad(l,x,z){const a=Math.atan2(z-l.z,x-l.x);let f=1;for(const[h,amp,ph]of l.hm)f+=amp*Math.sin(h*a+ph);f+=0.26*(noise(Math.cos(a)*1.6+l.s,Math.sin(a)*1.6-l.s)-0.5)+0.08*(noise(Math.cos(a)*5+l.s,Math.sin(a)*5)-0.5);return l.r*clamp(f,0.6,1.42)}
+const lakeIn=(l,x,z)=>Math.hypot(x-l.x,z-l.z)<lakeRad(l,x,z);
+function genLayout(){
+ lakes.push(mkLake({x:40,z:30,r:32,lv:0}));
+ let tries=0;while(lakes.length<9&&tries<800){tries++;const a=R()*TAU,d=rr(130,470),x=Math.cos(a)*d,z=Math.sin(a)*d,r=rr(18,42);if(lakes.every(l=>Math.hypot(l.x-x,l.z-z)>l.r+r+85))lakes.push(mkLake({x,z,r,lv:0}))}
+ let mt=0;while(massifs.length<11&&mt<800){mt++;const a=R()*TAU,d=rr(150,480),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=rr(55,115);
+  if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+30))continue;if(massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r+rad*0.6))continue;massifs.push({x,z,r:rad,h:rr(32,64),a:R()*Math.PI,e:rr(1.1,2.2),s:R()*100})}
+ const nr=5,a0=R()*TAU,main=lakes.slice();
+ for(let k=0;k<nr;k++){const a=a0+k/nr*TAU+rr(-0.25,0.25),sx=Math.cos(a)*618,sz=Math.sin(a)*618;
+  let best=main[0],bd=1e9;for(const l of main){const d=Math.hypot(l.x-sx,l.z-sz);if(d<bd){bd=d;best=l}}
+  // the river wanders downhill toward its lake: heading drifts with two layers of noise (long bends and small wiggles)
+  const pts=[],ph=R()*100;let x=sx,z=sz,hd=Math.atan2(best.z-sz,best.x-sx),s=0;
+  for(let it=0;it<500;it++){pts.push([x,z]);const tx=best.x-x,tz=best.z-z,dl=Math.hypot(tx,tz);if(dl<best.r*0.45)break;
+   const want=Math.atan2(tz,tx),mean=clamp((noise(s/95+ph,k*7.3)-0.5)*3.6+(noise(s/30+ph,3.1+k)-0.5)*1.2,-1.25,1.25)*Math.min(1,dl/90);
+   const dA=Math.atan2(Math.sin(want+mean-hd),Math.cos(want+mean-hd));hd+=clamp(dA,-0.2,0.2);x+=Math.cos(hd)*6;z+=Math.sin(hd)*6;s+=6}
+  // dense samples every ~3 m, with a water surface that only ever flows downhill
+  const P=[];for(let i=0;i<pts.length-1;i++){const a1=pts[i],b1=pts[i+1],sl=Math.hypot(b1[0]-a1[0],b1[1]-a1[1]),st=Math.max(1,Math.ceil(sl/3));for(let s=0;s<st;s++)P.push([lerp(a1[0],b1[0],s/st),lerp(a1[1],b1[1],s/st)])}P.push(pts[pts.length-1]);
+  const S=new Float32Array(P.length),W=new Float32Array(P.length),w=rr(3.5,5);let prev=1e9,iEdge=P.length-1;
+  for(let i=0;i<P.length;i++){const inL=lakeIn(best,P[i][0],P[i][1]);if(inL&&iEdge===P.length-1)iEdge=i;const g=inL?0:baseH(P[i][0],P[i][1])-1.3;S[i]=Math.max(0,Math.min(prev,g));prev=S[i];W[i]=lerp(1.8,w,smooth(0,0.35,i/P.length))*(0.72+0.56*noise(i/28+k*3.7,8.1))}
+  const n70=Math.max(0,iEdge-23),s70=S[n70];for(let i=n70;i<P.length;i++){const de=Math.max(0,(iEdge-i)*3);S[i]=Math.min(S[i],s70*de/70)}
+  let bb=[1e9,1e9,-1e9,-1e9];for(const p of P){bb[0]=Math.min(bb[0],p[0]-w-14);bb[1]=Math.min(bb[1],p[1]-w-14);bb[2]=Math.max(bb[2],p[0]+w+14);bb[3]=Math.max(bb[3],p[1]+w+14)}
+  const rv={pts,P,S,W,w,bb,lake:lakes.indexOf(best),iEdge,id:k};rivers.push(rv);
+  lakes.push(mkLake({x:sx,z:sz,r:7,pool:true,lv:S[0]}));
+  for(let i=0;i<P.length-3;i++){if(S[i]-S[i+3]>2.2){falls.push({x:P[i+2][0],z:P[i+2][1],top:S[i],bot:S[i+3],rv:k,i:i+2,a:Math.atan2(P[i+3][1]-P[i][1],P[i+3][0]-P[i][0])});i+=6}}
+ }
+ for(let k=0;k<6;k++){const a=(k+0.5)/6*TAU+a0+rr(-0.15,0.15);caves.push({a,id:k,x:0,z:0,rocks:null,t:-1e9})}
+ let rt=0;while(ravines.length<6&&rt<500){rt++;let x=0,z=0;{const a=R()*TAU,d=rr(150,480);x=Math.cos(a)*d;z=Math.sin(a)*d}
+  let hd=R()*TAU;const len=rr(110,240),P=[];let ok=true;
+  for(let s=0;s<=len;s+=3){P.push([x,z]);hd+=(noise(s/60+rt,4.4)-0.5)*0.22;x+=Math.cos(hd)*3;z+=Math.sin(hd)*3;
+   if(Math.hypot(x,z)<120||Math.hypot(x,z)>520||lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+62)){ok=false;break}}
+  if(!ok)continue;for(const rv of rivers){for(let i=0;i<P.length&&ok;i+=3)if(riverNear(rv,P[i][0],P[i][1]).d<rv.w+55)ok=false}if(!ok)continue;
+  if(ravines.some(o=>P.some((p,i)=>i%4===0&&riverNear(o,p[0],p[1]).d<60)))continue;
+  const w=rr(7,11);let bb=[1e9,1e9,-1e9,-1e9];for(const p of P){bb[0]=Math.min(bb[0],p[0]-w-48);bb[1]=Math.min(bb[1],p[1]-w-48);bb[2]=Math.max(bb[2],p[0]+w+48);bb[3]=Math.max(bb[3],p[1]+w+48)}
+  ravines.push({P,w,dep:rr(14,22),bb,id:ravines.length})}
+}
+function riverNear(rv,x,z){let bd=1e18,bi=0,bt=0;const P=rv.P;for(let i=0;i<P.length-1;i++){const ax=P[i][0],az=P[i][1],dx=P[i+1][0]-ax,dz=P[i+1][1]-az,l2=dx*dx+dz*dz||1;const t=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);const ex=ax+dx*t-x,ez=az+dz*t-z,d=ex*ex+ez*ez;if(d<bd){bd=d;bi=i;bt=t}}return{d:Math.sqrt(bd),i:bi,t:bt}}
+function genRows(j0,j1){
+ for(let j=j0;j<j1;j++){const z=-HALF+j*GS;for(let i=0;i<GN;i++){const x=-HALF+i*GS;let h=ravineCut(x,z,baseH(x,z)),wt=0,ws=0,fl=-1;
+  for(const l of lakes){const dx=x-l.x,dz=z-l.z,B=l.r*1.45+13;if(Math.abs(dx)>B||Math.abs(dz)>B)continue;const d=Math.hypot(dx,dz),rA=lakeRad(l,x,z),lv=l.lv;
+   if(d<rA){const nd=d/rA,bed=lv-0.6-3.4*(1-nd*nd)*(0.8+0.4*noise(x/18+l.s,z/18));if(bed<h)h=bed;wt=1;ws=lv}else if(d<rA+12)h=Math.min(h,lerp(lv+0.5,h,smooth(0,1,(d-rA)/12)))}
+  for(const rv of rivers){if(x<rv.bb[0]||x>rv.bb[2]||z<rv.bb[1]||z>rv.bb[3])continue;const q=riverNear(rv,x,z),s=lerp(rv.S[q.i],rv.S[q.i+1],q.t),w=lerp(rv.W[q.i],rv.W[q.i+1],q.t)*(0.86+0.28*noise(x/13+rv.id*5,z/13)),d=q.d;
+   if(d<w){const bed=s-0.5-1.7*(1-(d/w)**2);h=Math.min(h,bed);if(!wt){wt=2;ws=s;fl=(rv.id<<16)|q.i}}else if(d<w+9)h=Math.min(h,lerp(s+0.5,h,smooth(0,1,(d-w)/9)))}
+  const k=j*GN+i;H[k]=h;WT[k]=wt;WS[k]=ws;FLOW[k]=fl}}
+}
+
+// ================= CHUNKS & NATURE =================
+const chunks=[];
+function chunkAt(x,z){const cx=clamp(Math.floor((x+HALF)/CS),0,CN-1),cz=clamp(Math.floor((z+HALF)/CS),0,CN-1);return chunks[cz*CN+cx]}
+function chunksNear(x,z,r){const out=[];const a=clamp(Math.floor((x-r+HALF)/CS),0,CN-1),b=clamp(Math.floor((x+r+HALF)/CS),0,CN-1),c=clamp(Math.floor((z-r+HALF)/CS),0,CN-1),d=clamp(Math.floor((z+r+HALF)/CS),0,CN-1);for(let cz=c;cz<=d;cz++)for(let cx=a;cx<=b;cx++)out.push(chunks[cz*CN+cx]);return out}
+function newTree(x,z,t,s,g){return{x,z,t,s,g,hp:5,alive:true,stump:0,res:0,ry:R()*TAU}}
+function newRock(x,z,kind,s){return{x,z,kind,s,hp:kind==='stone'?4:6,alive:true,res:0,ry:R()*TAU,dead:0}}
+function rockKind(x,z){const r=Math.hypot(x,z);if(r<460)return R()<0.07?'copper':'stone';const q=R();return q<0.4?'stone':q<0.58?'copper':q<0.72?'tin':q<0.86?'iron':q<0.96?'coal':'gold'}
+function treeBlocked(x,z){const k=cellK(x,z);return OCC[k]||FARM.has(k)}
+function canTree(x,z,strict){const h=getH(x,z);if(h<wsAt(x,z)+0.75||h>72)return false;if(slopeAt(x,z)>(strict?2.6:3.4))return false;if(treeBlocked(x,z))return false;
+ if(strict){for(const ch of chunksNear(x,z,3))for(const t of ch.trees)if((t.alive||t.stump>0)&&Math.abs(t.x-x)<2.6&&Math.abs(t.z-z)<2.6)return false}return true}
+function chunkBounds(ch){let mn=1e9,mx=-1e9;for(let j=0;j<=CC;j+=5)for(let i=0;i<=CC;i+=5){const h=H[(ch.cz*CC+j)*GN+ch.cx*CC+i];if(h<mn)mn=h;if(h>mx)mx=h}ch.minY=Math.min(mn,-4)-3;ch.maxY=mx+24}
+function initChunks(){
+ for(let cz=0;cz<CN;cz++)for(let cx=0;cx<CN;cx++){const ch={cx,cz,id:cz*CN+cx,x0:-HALF+cx*CS,z0:-HALF+cz*CS,trees:[],rocks:[],builds:[],farms:new Set(),fences:new Set(),near:null,far:null,lod:0,dirty:false,minY:0,maxY:0,cap:0,mod:false};chunkBounds(ch);chunks.push(ch)}
+}
+function populate(ch){const sp=5.5;
+ for(let gz=0;gz<CS-0.1;gz+=sp)for(let gx=0;gx<CS-0.1;gx+=sp){const x=ch.x0+gx+R()*sp,z=ch.z0+gz+R()*sp,fd=forestD(x,z),r=Math.hypot(x,z);let p=0.05+fd*0.82;if(r>560)p*=0.45;
+  if(R()>p||!canTree(x,z,false))continue;const h=getH(x,z);const q=R(),t=h>22||r>575?1:q<0.32?0:q<0.6?1:q<0.8?2:3;const tr=newTree(x,z,t,rr(0.8,1.25),1);ch.trees.push(tr);tOcc(tr,1)}
+ ch.cap=Math.ceil(ch.trees.length*1.1)+2;
+ const far=Math.hypot(ch.x0+25,ch.z0+25)>470,nr=ri(0,2)+(far?4:0);
+ for(let i=0;i<nr;i++){const x=ch.x0+R()*CS,z=ch.z0+R()*CS,h=getH(x,z);if(h<wsAt(x,z)+0.8)continue;ch.rocks.push(newRock(x,z,rockKind(x,z),rr(0.7,1.3)*(far?1.3:1)))}
+}
