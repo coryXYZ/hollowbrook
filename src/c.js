@@ -70,6 +70,19 @@ const TG=[
  [merge([part(G.cyl5,0,1.1,0,0.28,2.2,0.28)]),merge([part(G.cone6,0,2.4,0,2.2,2.5,2.2),part(G.cone6,0,3.55,0,1.75,2.2,1.75,null,0.5),part(G.cone6,0,4.6,0,1.3,2,1.3,null,0.2),part(G.cone6,0,5.65,0,0.8,1.7,0.8,null,0.7)])],
  [merge([part(G.cyl5,0,1.9,0,0.19,3.8,0.19),part(G.box,0.3,2.9,0,0.6,0.08,0.08,null,0,0,0.7)]),merge([part(G.ico,0,4.5,0,1.25,2.0,1.25),part(G.ico,0.5,3.6,0.3,0.9,1.2,0.9),part(G.ico,-0.4,5.4,-0.2,0.8,1.0,0.8)])],
  [merge([part(G.cyl6,0,1.1,0,0.4,2.2,0.4),part(G.box,0.55,2,0,1,0.18,0.18,null,0,0,0.5)]),merge([part(G.dode,0,3.5,0,2.3,1.8,2.3),part(G.ico,0.4,4.6,0.3,1.4,1.1,1.4),part(G.ico,-1.4,3.1,0.6,1.2,1,1.2),part(G.ico,1.3,3.2,-0.7,1.1,0.9,1.1)])]];
+// swamp cypress: flared trunk, low wide canopy with hanging moss
+TG.push([merge([part(G.cyl6,0,0.35,0,0.62,0.7,0.62),part(G.cyl6,0,0.9,0,0.42,0.6,0.42),part(G.cyl6,0,2.4,0,0.27,3,0.27),part(G.box,0.5,3.2,0.1,1.1,0.14,0.14,null,0,0,0.35),part(G.box,-0.5,3.4,-0.2,1.1,0.13,0.13,null,0.6,0,-0.35)]),
+ merge([part(G.ico,0,4.1,0,2.5,0.9,2.5),part(G.ico,1.2,3.7,0.8,1.5,0.7,1.5),part(G.ico,-1.3,3.8,-0.6,1.6,0.7,1.6),part(G.ico,0.2,4.8,-0.2,1.5,0.7,1.5)].concat([0,1,2,3,4,5,6,7].map(i=>part(G.box,Math.cos(i*0.8)*(1.3+i%3*0.35),3.05-(i%3)*0.2,Math.sin(i*0.8)*(1.3+i%3*0.35),0.1,1.3+(i%2)*0.6,0.1))))]);
+// meadow spire: very tall, thin trunk, canopy held high so you can see and walk between the trunks
+TG.push([merge([part(G.cyl5,0,3.2,0,0.2,6.4,0.2),part(G.cyl5,0,0.3,0,0.3,0.6,0.3)]),
+ merge([part(G.cone6,0,6.2,0,1.9,2.6,1.9),part(G.cone6,0,7.6,0,1.55,2.4,1.55,null,0.5),part(G.cone6,0,8.9,0,1.15,2.2,1.15,null,0.2),part(G.cone6,0,10.1,0,0.7,1.9,0.7,null,0.7),part(G.ico,0.9,5.6,0.4,0.8,0.6,0.8),part(G.ico,-0.8,5.8,-0.5,0.75,0.55,0.75)])]);
+// highland pine: short, leaning and wind-swept
+TG.push([merge([part(G.cyl5,0.15,0.9,0,0.22,1.9,0.22,null,0,0,-0.16),part(G.box,0.6,1.9,0,0.8,0.1,0.1,null,0,0,0.3)]),
+ merge([part(G.cone6,0.55,2.3,0,1.5,1.3,1.2,null,0,0,-0.25),part(G.cone6,0.85,3.0,0,1.1,1.1,0.9,null,0.5,0,-0.3),part(G.cone6,1.1,3.6,0,0.7,0.9,0.6,null,0.2,0,-0.35)])]);
+// heath thorn tree: forked trunk and a flat umbrella crown
+TG.push([merge([part(G.cyl5,0,0.9,0,0.2,1.8,0.2),part(G.box,0.45,2.2,0,0.12,1.3,0.12,null,0,0,-0.6),part(G.box,-0.4,2.2,0.1,0.12,1.2,0.12,null,0,0,0.55)]),
+ merge([part(G.cyl8,0,3.1,0,2.4,0.45,2.4),part(G.cyl8,0.4,3.45,0.2,1.5,0.35,1.5),part(G.ico,-1.2,2.95,-0.5,1,0.4,1)])]);
+aoY(TG[4][1],2.2,5,0.6);aoY(TG[5][1],5,10.5,0.62);aoY(TG[6][1],1.6,3.8,0.65);aoY(TG[7][1],2.7,3.6,0.7);
 aoY(TG[0][1],2.2,4.8,0.62);aoY(TG[1][1],1.4,5.5,0.6);aoY(TG[2][1],3.0,5.6,0.65);aoY(TG[3][1],1.9,4.8,0.6);for(const t of TG)aoY(t[0],0,1.2,0.7);
 const bareG=merge([0,1,2,3,4,5].map(i=>part(G.box,Math.cos(i*1.05)*0.7,2.9+(i%2)*0.6,Math.sin(i*1.05)*0.7,0.09,1.7,0.09,null,-i*1.05,0,0.75)).concat([part(G.box,0,3.6,0,0.12,1.6,0.12)]));
 const stumpG=merge([part(G.cyl6,0,0.25,0,0.34,0.5,0.34),part(G.cyl6,0,0.51,0,0.28,0.03,0.28,0xd9b98a)]);
@@ -92,15 +105,25 @@ const railG=merge([part(G.box,0,0.45,0,2,0.09,0.07,0x8b6a42),part(G.box,0,0.85,0
 const gateFrameG=merge([part(G.box,-1,0.65,0,0.2,1.3,0.2,0x6b4a2e),part(G.box,1,0.65,0,0.2,1.3,0.2,0x6b4a2e),part(G.box,-1.5,0.45,0,1,0.09,0.07,0x8b6a42),part(G.box,-1.5,0.85,0,1,0.09,0.07,0x8b6a42),part(G.box,1.5,0.45,0,1,0.09,0.07,0x8b6a42),part(G.box,1.5,0.85,0,1,0.09,0.07,0x8b6a42)]);
 const gatePanelG=merge([0,1,2,3,4].map(i=>part(G.box,0.18+i*0.36,0.6,0,0.3,0.95,0.06,0xa07a4a)).concat([part(G.box,0.9,0.35,0.04,1.8,0.1,0.05,0x7a5532),part(G.box,0.9,0.88,0.04,1.8,0.1,0.05,0x7a5532),part(G.box,0.9,0.6,0.06,1.9,0.09,0.04,0x7a5532,0,0,0.3)]));
 const ROCKC={stone:0x8d9096,copper:0xc27a4e,tin:0xb9c3cc,iron:0x9a6450,coal:0x34343a,gold:0xe9c34a,gems:0x9b6bff};
-const TRUNKC=[0x6b4a2e,0x5e3f26,0xe8e4da,0x5a3a24];
+const TRUNKC=[0x6b4a2e,0x5e3f26,0xe8e4da,0x5a3a24,0x4a4034,0x5a4a44,0x4a3a2c,0x8a7458];
+// ground and grass colours per biome: [spring/summer, fall]
+const BGRASS=[null,[[0x55683a,0x4c5e34,0x627442],[0x6a6234,0x5e5630,0x766c3c]],[[0x3fae8a,0x35a07e,0x4cba96],[0x7aa26a,0x6c965e,0x88ae76]],[[0x9aaa78,0x8c9c6c,0xa8b684],[0xa8a070,0x9a9264,0xb4ac7c]],[[0xc2b06a,0xb49e58,0xcfbc78],[0xc4a660,0xb69650,0xd0b470]]];
 const GRASS=[[0x7fd255,0x68c24a,0x8fdc66],[0x5db83c,0x4ea736,0x6cc248],[0xb9a446,0xa48c3a,0xc49a4a],[0xe6edf2,0xd5dee5,0xf2f6f8]];
-const deciduous=t=>t.t!==1;
+const deciduous=t=>t.t!==1&&t.t!==5&&t.t!==6;
+// how full a tree's leaves are, 0 to 1: they thin out through fall, are gone in winter and come back by early to mid spring
+const seasonFrac=()=>(totalT%SEASONLEN)/SEASONLEN;
+function leafAmt(t){if(!deciduous(t))return 1;const S=SEASON,f=seasonFrac(),h=hash3(t.x*3,t.z*3,11);
+ if(S===1)return 1;if(S===2){const f0=0.2+h*0.35;return 1-0.86*smooth(f0,f0+0.4,f)}if(S===3)return 0.14*(1-smooth(0,0.22,f));return smooth(h*0.22,0.28+h*0.3,f)}
 function crownCol(t){const h=hash3(t.x*10,t.z*10,7),S=SEASON;let c;
  if(t.t===0)c=S===0?(h<0.15?0xf3a9cc:h<0.6?0x8fdc5a:0xa6e86a):S===1?(h<0.5?0x4fae3a:0x5cbf43):S===2?[0xe0702c,0xf0a03a,0xc8402a,0xe8c040][Math.floor(h*4)]:0xe8f0f6;
  else if(t.t===1)c=S===3?(h<0.5?0x8fb3a2:0xa3c4b5):S===2?0x3a7344:(h<0.5?0x2f7a40:0x3b8a4a);
  else if(t.t===2)c=S===0?0xb9ec6e:S===1?0x7ccf4a:S===2?0xf2c840:0xdfe8ee;
- else c=S===0?(h<0.3?0xffc0d8:0x8fd45a):S===1?0x4c9e3a:S===2?[0xd8402a,0xe85a2a,0xf08a2a][Math.floor(h*3)]:0xdfe8ee;
- return _c.setHex(c).multiplyScalar(0.9+h*0.2)}
+ else if(t.t===3)c=S===0?(h<0.3?0xffc0d8:0x8fd45a):S===1?0x4c9e3a:S===2?[0xd8402a,0xe85a2a,0xf08a2a][Math.floor(h*3)]:0xdfe8ee;
+ else if(t.t===4)c=S===2?(h<0.5?0x8a7a34:0x6a6a30):S===3?0xcfd8d0:(h<0.5?0x4a6a3a:0x567a40);
+ else if(t.t===5)c=S===3?(h<0.5?0x7ab8b4:0x8ec8c2):(h<0.4?0x2a8f8c:h<0.75?0x34a39a:0x2f86a0);
+ else if(t.t===6)c=S===3?0x8aa69a:(h<0.5?0x2e5a3c:0x38684a);
+ else c=S===0?0xa8b84a:S===1?0x8a9a3a:S===2?0xc8a040:0xd8dcd0;
+ _c.setHex(c).multiplyScalar(0.9+h*0.2);if(S===2&&deciduous(t))_c.lerp(_gc2.setHex(0x8a5a2a),(1-leafAmt(t))*0.5);return _c}
 
 // ---- terrain ----
 const _gc=new THREE.Color(),_gc2=new THREE.Color();
@@ -113,7 +136,9 @@ function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
  else if(st===1&&OCC[k]===3)c=_gc.setHex(S===3?0xd8d2c8:0xb39066);
  else if(st===1&&OCC[k]===6)c=_gc.setHex(S===3?0xe0e6ea:0x7a9a48);
  else if((h>80&&sl<1.3)||(S===3&&sl<1.25))c=_gc.setHex(0xf2f6f8).multiplyScalar(0.94+noise(x/9,z/9)*0.08);
- else if(sl>1.05||h>36){c=_gc.setHex(0x7d838c).lerp(_gc2.setHex(0x978e7f),0.5+0.5*Math.sin(h*0.55));if(sl<1.4&&h<60)c.lerp(_gc2.setHex(S===2?0x9a8a4a:0x6f8a4a),0.35)}
+ else if(sl>1.05||(h>36&&BIO[k]!==3)){c=_gc.setHex(0x7d838c).lerp(_gc2.setHex(0x978e7f),0.5+0.5*Math.sin(h*0.55));if(sl<1.4&&h<60)c.lerp(_gc2.setHex(S===2?0x9a8a4a:0x6f8a4a),0.35)}
+ else if(BIO[k]&&S!==3){const b=BIO[k],n1=noise(x/14,z/14),n2=noise(x/4.5+30,z/4.5),P=BGRASS[b][S===2?1:0];c=_gc.setHex(n1>0.55?P[0]:n1<0.4?P[2]:P[1]);
+  if(b===1)c.lerp(_gc2.setHex(0x4a3c28),smooth(0.5,0.75,n2)*0.7);else if(b===3)c.lerp(_gc2.setHex(0x8c8a82),smooth(0.6,0.72,noise(x/7,z/7))*0.8);else if(b===4)c.lerp(_gc2.setHex(0xa08456),smooth(0.55,0.75,n2)*0.6);c.multiplyScalar(0.9+0.14*n2)}
  else{const g=GRASS[S],f=forestD(x,z),n1=noise(x/14,z/14),n2=noise(x/4.5+30,z/4.5);c=_gc.setHex(n1>0.55?g[0]:n1<0.4?g[2]:g[1]);
   if(st>1&&f>0.5&&S!==3)c.setHex(S===2?0xb0652e:S===0?0x4a9440:0x3f8a3a);else if(f>0.45&&S!==3){c.multiplyScalar(0.78+0.1*n2);c.lerp(_gc2.setHex(S===2?0x8a5a2a:0x5a6a30),0.2*f)}else c.multiplyScalar(0.92+0.12*n2)}
  return c.multiplyScalar(0.94+0.12*hash3(k,s,3))}
@@ -195,39 +220,58 @@ function crops3(ch,stalks,fruits){for(const k of ch.farms){const pl=FARM.get(k);
  if(pl.crop==='wheat'){for(const[a,b]of[[-0.45,-0.45],[0.45,-0.4],[-0.4,0.45],[0.4,0.45],[0,0]])stalks.push([x+a,y,z+b,0.55*sc,1.35*sc,col])}
  else{stalks.push([x-0.35,y,z,0.9*sc,0.7*sc,col],[x+0.4,y,z+0.2,0.8*sc,0.6*sc,col],[x,y,z-0.45,0.7*sc,0.55*sc,col]);if(C.fruit&&g>0.55){const fs=pl.crop==='pumpkin'?1.6*g:0.6;fruits.push([x,y,z-0.3,fs,fs,C.fruit])}}}}
 function instMesh(geo,list,fn,mat){const m=new THREE.InstancedMesh(geo,mat||MI,list.length);m.frustumCulled=false;m.receiveShadow=true;list.forEach((o,i)=>{fn(o,i,m)});m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;return m}
-function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bush:[],berry:[],fern:[],mush:[],log:[],pebble:[],reed:[],lily:[],lilyF:[]};
- const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};
- for(let i=0;i<230;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),h=getH(x,z);
-  if(h<0.9){if(h>-0.35&&h<0.7&&ra<0.35&&free(x,z))D.reed.push([x,Math.max(h,-0.3),z,ra]);else if(h<-0.6&&h>-2.4&&ra<0.2)D.lily.push([x,0.07,z,ra]);continue}
-  if(h>34||!free(x,z))continue;const f=forestD(x,z),sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra]);continue}
-  if(i<150){if(S!==3&&(f<0.55||ra<0.5))D.tuft.push([x,h,z,ra]);continue}
-  if(i<175){if(S===0||(S===1&&ra<0.6)||(S===2&&ra<0.15)){if(f<0.6)D.flower.push([x,h,z,[0xf06fb0,0xf4e04a,0xffffff,0xa77bff,0xff8a5a][Math.floor(ra*5)]])}continue}
-  if(i<188){D.bush.push([x,h,z,ra]);if(S===1&&ra<0.5)D.berry.push([x,h,z,ra]);continue}
-  if(i<206){if(f>0.45&&S!==3)D.fern.push([x,h,z,ra]);continue}
-  if(i<216){if(f>0.4&&(S===2||ra<0.25))D.mush.push([x,h,z,ra]);continue}
-  if(i<218){if(f>0.5&&rb<0.6)D.log.push([x,h,z,ra]);continue}
-  D.pebble.push([x,h,z,ra])}
+// ---- foliage ----
+// Every chunk has a fixed set of candidate spots. Each spot decides what grows there from its biome, and is far more likely to
+// be used when it is close to a tree, so undergrowth is thick around trunks and thins out into the open between them.
+// Each plant keeps its spot number, so ones the player breaks stay gone until the next season.
+// per biome: [kind, share of spots, chance in the open, extra chance beside a tree]
+const DECB=[[['tuft',.36,.3,.55],['fern',.16,.02,.95],['tall',.1,.18,.5],['flower',.1,.3,.2],['bush',.1,.2,.55],['mush',.08,0,.8],['log',.03,.25,.5],['pebble',.07,.45,0]],
+ [['reed',.3,.5,.3],['fern',.2,.15,.75],['mush',.14,.15,.75],['tall',.16,.4,.3],['log',.06,.45,.3],['bush',.08,.15,.5],['tuft',.06,.4,.3]],
+ [['fern',.28,.15,.85],['tall',.24,.4,.55],['flower',.15,.45,.35],['bush',.12,.15,.75],['mush',.08,.05,.85],['tuft',.11,.45,.3],['log',.02,.3,.5]],
+ [['tuft',.34,.4,.3],['flower',.24,.45,.2],['pebble',.24,.7,0],['bush',.1,.12,.5],['tall',.06,.2,.3],['log',.02,.3,.4]],
+ [['tall',.3,.45,.25],['bush',.2,.28,.45],['pebble',.2,.5,0],['tuft',.2,.4,.2],['log',.04,.3,.3],['flower',.06,.3,.2]]];
+const DECC={tuft:[null,[0x6a7a3c,0x5c6c34,0x78884a],[0x45b090,0x3aa282,0x55c0a0],[0xa4b27e,0x94a270,0xb0bc8a],[0xcdb86c,0xbea85c,0xd8c47c]],
+ fern:[0x3c7a34,0x3a6a34,0x2f8a72,0x5a7a4a,0x8a8a44],bush:[[0x3f8a3a,0x4f9a40],[0x3a5a32,0x46683a],[0x2f8a7a,0x3a9a88],[0x4a6a4a,0x567858],[0x9a8a4a,0xa89a58]],
+ flower:[[0xf06fb0,0xf4e04a,0xffffff,0xa77bff,0xff8a5a],[0xf4f0d0,0xc8e06a,0xffffff,0xd0a0ff,0xf4f0d0],[0x6ab8ff,0x9a8aff,0xffffff,0x5ae0e0,0xc0a0ff],[0xb070d0,0xc88ae0,0xf0e8ff,0xa060c0,0xe0a0d0],[0xf4c84a,0xf0a03a,0xf4e8a0,0xe07a3a,0xf4c84a]],
+ mush:[[0xd83a3a,0xc8a070],[0x7ae0b0,0x8a6a9a],[0x6ab0e8,0xe8e0f0],[0xc8a070,0xc8a070],[0xc8a070,0xb08a5a]],reed:[0x5f9a3a,0x58803a,0x5f9a3a,0x5f9a3a,0x5f9a3a]};
+function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bush:[],berry:[],fern:[],mush:[],log:[],pebble:[],reed:[],lily:[],lilyF:[]},cut=ch.cut;
+ const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};const tr=ch.trees.filter(t=>t.alive||t.stump>0);
+ for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=biomeAt(x,z);
+  if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
+  if((h>34&&b!==3)||!free(x,z))continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
+  let dn=9;for(const t of tr){const dx=t.x-x,dz=t.z-z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const d=Math.hypot(dx,dz);if(d<dn)dn=d}const prox=dn<0.7?0:Math.exp(-(dn-0.7)/1.9);
+  let kind=null,acc=0;for(const e of DECB[b]){acc+=e[1];if(rb<acc){if(rc<e[2]+e[3]*prox)kind=e[0];break}}if(!kind)continue;
+  if(S===3&&(kind==='tuft'||kind==='tall'||kind==='fern'||kind==='flower'))continue;
+  if(kind==='tuft'){const g=b?DECC.tuft[b]:GRASS[S];D.tuft.push([x,h,z,ra,i,(S===2&&b?BGRASS[b][1]:g)[Math.floor(ra*3)],0.7+ra*0.9])}
+  else if(kind==='tall'){const g=b?DECC.tuft[b]:GRASS[S];D.tuft.push([x,h,z,ra,i,(S===2&&b?BGRASS[b][1]:g)[Math.floor(ra*3)],1.7+ra*0.9,1])}
+  else if(kind==='flower'){if(S===0||(S===1&&ra<0.7)||(S===2&&ra<0.2))D.flower.push([x,h,z,ra,i,DECC.flower[b][Math.floor(ra*5)]])}
+  else if(kind==='bush'){D.bush.push([x,h,z,ra,i,S===3?0xc8d4cf:S===2&&b!==2?(ra<0.5?0xb0652e:0x8a7a2e):DECC.bush[b][ra<0.5?0:1]]);if(S===1&&ra<0.5&&b!==4)D.berry.push([x,h,z,ra,i])}
+  else if(kind==='fern')D.fern.push([x,h,z,ra,i,S===2&&b!==2?0xa06a2a:DECC.fern[b]]);
+  else if(kind==='mush'){if(b||S===2||ra<0.3)D.mush.push([x,h,z,ra,i,DECC.mush[b][ra<0.5?0:1]])}
+  else if(kind==='log')D.log.push([x,h,z,ra,i]);
+  else if(kind==='reed')D.reed.push([x,h,z,ra,i,S===3?0xb8b0a0:DECC.reed[b]]);
+  else D.pebble.push([x,h,z,ra,i])}
  for(const o of D.lily)if(o[3]<0.35)D.lilyF.push(o);return D}
 function buildNear(ch){const grp=new THREE.Group();grp.userData.gates=[];const tm=new THREE.Mesh(terrainGeo(ch,1),MT);tm.userData.own=1;tm.receiveShadow=true;grp.add(tm);
- const L=[[],[],[],[]],stumps=[],bare=[];for(const t of ch.trees){if(t.alive){L[t.t].push(t);if(SEASON===3&&deciduous(t))bare.push(t)}else if(t.stump>0)stumps.push(t)}
+ const L=TG.map(()=>[]),stumps=[],bare=[];for(const t of ch.trees){if(t.alive){t.lf=leafAmt(t);L[t.t].push(t);if(t.lf<0.8&&(t.t===0||t.t===2||t.t===3))bare.push(t)}else if(t.stump>0)stumps.push(t)}
  const tpos=(t,i,m)=>{const s=t.s*(0.25+0.75*t.g);setM(t.x,getH(t.x,t.z)-0.15,t.z,s,s,s,t.ry);m.setMatrixAt(i,_m)};
- for(let ty=0;ty<4;ty++){const l=L[ty];if(!l.length)continue;
+ for(let ty=0;ty<TG.length;ty++){const l=L[ty];if(!l.length)continue;
   grp.add(instMesh(TG[ty][0],l,(t,i,m)=>{tpos(t,i,m);m.setColorAt(i,_c.setHex(TRUNKC[ty]))}));
-  const cl=SEASON===3&&ty!==1?[]:l;if(cl.length)grp.add(instMesh(TG[ty][1],cl,(t,i,m)=>{tpos(t,i,m);m.setColorAt(i,crownCol(t))},MF))}
+  const cl=l.filter(t=>t.lf>0.05);if(cl.length)grp.add(instMesh(TG[ty][1],cl,(t,i,m)=>{const s=t.s*(0.25+0.75*t.g),w=s*(0.5+0.5*t.lf);setM(t.x,getH(t.x,t.z)-0.15+s*(1-t.lf)*0.5,t.z,w,s*(0.82+0.18*t.lf),w,t.ry);m.setMatrixAt(i,_m);m.setColorAt(i,crownCol(t))},MF))}
  if(bare.length)grp.add(instMesh(bareG,bare,(t,i,m)=>{tpos(t,i,m);m.setColorAt(i,_c.setHex(TRUNKC[t.t]).multiplyScalar(0.9))}));
  if(stumps.length)grp.add(instMesh(stumpG,stumps,(t,i,m)=>{setM(t.x,getH(t.x,t.z)-0.1,t.z,t.s,t.s,t.s,t.ry);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0x7a5532))}));
  const rk=ch.rocks.filter(r=>r.alive);if(rk.length)grp.add(instMesh(rockG,rk,(r,i,m)=>{setM(r.x,getH(r.x,r.z)-0.2,r.z,r.s,r.s,r.s,r.ry);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(ROCKC[r.kind]).multiplyScalar(0.92+hash3(r.x*7,r.z*7,2)*0.16))}));
- const D=decorFor(ch),S=SEASON,gc=GRASS[S];
+ const D=decorFor(ch),S=SEASON,gc=GRASS[S];ch.decor=D;
  const add=(geo,list,fn,mat)=>{if(list.length)grp.add(instMesh(geo,list,fn,mat))};
- add(tuftG,D.tuft,(o,i,m)=>{const s=0.7+o[3]*0.9;setM(o[0],o[1]-0.05,o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(gc[Math.floor(o[3]*3)]).multiplyScalar(0.85+o[3]*0.3))},MG);
- add(flowerG,D.flower,(o,i,m)=>{setM(o[0],o[1],o[2],1,1,1,0);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[3]))},MG);
- add(bushG,D.bush,(o,i,m)=>{const s=0.7+o[3]*0.7;setM(o[0],o[1]-0.1,o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(S===3?0xc8d4cf:S===2?(o[3]<0.5?0xb0652e:0x8a7a2e):o[3]<0.5?0x3f8a3a:0x4f9a40))});
+ add(tuftG,D.tuft,(o,i,m)=>{const s=o[6];setM(o[0],o[1]-0.05,o[2],o[7]?s*0.75:s,s,o[7]?s*0.75:s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[5]).multiplyScalar(0.85+o[3]*0.3))},MG);
+ add(flowerG,D.flower,(o,i,m)=>{setM(o[0],o[1],o[2],1,1,1,0);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[5]))},MG);
+ add(bushG,D.bush,(o,i,m)=>{const s=0.7+o[3]*0.7;setM(o[0],o[1]-0.1,o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[5]))});
  add(berryG,D.berry,(o,i,m)=>{const s=0.7+o[3]*0.7;setM(o[0],o[1]-0.1,o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[3]<0.25?0xd83a3a:0x5a6ad8))});
- add(fernG,D.fern,(o,i,m)=>{const s=0.8+o[3]*0.6;setM(o[0],o[1],o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(S===2?0xa06a2a:0x3c7a34))},MG);
- add(mushG,D.mush,(o,i,m)=>{const s=0.8+o[3]*1.2;setM(o[0],o[1],o[2],s,s,s,0);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[3]<0.5?0xd83a3a:0xc8a070))});
+ add(fernG,D.fern,(o,i,m)=>{const s=0.8+o[3]*0.6;setM(o[0],o[1],o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[5]))},MG);
+ add(mushG,D.mush,(o,i,m)=>{const s=0.8+o[3]*1.2;setM(o[0],o[1],o[2],s,s,s,0);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[5]))});
  add(logG,D.log,(o,i,m)=>{setM(o[0],o[1]-0.12,o[2],1,1,1,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(S===3?0x9a9088:0x6b4a2e))});
  add(pebbleG,D.pebble,(o,i,m)=>{const s=0.8+o[3]*1.6;setM(o[0],o[1],o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0x8d9096).multiplyScalar(0.8+o[3]*0.3))});
- add(reedG,D.reed,(o,i,m)=>{const s=0.8+o[3]*0.5;setM(o[0],o[1],o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(S===3?0xb8b0a0:S===2?0xb09a4a:0x5f9a3a))},MG);
+ add(reedG,D.reed,(o,i,m)=>{const s=0.8+o[3]*0.5;setM(o[0],o[1],o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(S===2?0xb09a4a:o[5]))},MG);
  if(S!==3){add(lilyG,D.lily,(o,i,m)=>{const s=0.7+o[3]*0.8;setM(o[0],o[1],o[2],s,1,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0x4f9a3a))});add(lilyFlowerG,D.lilyF,(o,i,m)=>{setM(o[0]+0.1,o[1],o[2],1,1,1,0);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0xf3a9cc))})}
  const st=[],fr=[];crops3(ch,st,fr);
  add(stalkG,st,(o,i,m)=>{setM(o[0],o[1]-0.05,o[2],o[3],o[4],o[3],i);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[5]))},MG);

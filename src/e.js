@@ -145,6 +145,9 @@ function pickTarget(){camera.getWorldPosition(eye);camera.getWorldDirection(dir)
  // building pieces
  let piece=null;if(!inCave)for(const ch of chunksNear(player.x,player.z,9))for(const p of ch.pieces||[]){if(Math.abs(p.x-eye.x)>10||Math.abs(p.z-eye.z)>10)continue;for(const b of pieceBoxes(p,true)){const h=rayOBB(eye,dir,b);if(h&&h.t<9&&(!piece||h.t<piece.t))piece={t:h.t,top:h.top,p}}}
  if(piece&&piece.t<bt){bt=piece.t;best={kind:'piece',obj:piece.p,t:piece.t}}
+ // breakable plants, logs and pebbles close by
+ if(!inCave&&bt>0.6){let db=3.4,dh=null;for(const ch of chunksNear(player.x,player.z,5)){const D=ch.decor;if(!D||ch.lod!==1)continue;for(const kind of DKINDS){const rad=DRAD[kind],hy=DHY[kind];for(const o of D[kind]){const dx=o[0]-eye.x,dz=o[2]-eye.z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const sc=kind==='tuft'?Math.min(1.6,o[6]):1,cy=o[1]+hy*sc-eye.y,t=dx*dir.x+cy*dir.y+dz*dir.z;if(t<0.3||t>=db)continue;const px=dx-dir.x*t,py=cy-dir.y*t,pz=dz-dir.z*t;if(px*px+py*py+pz*pz<rad*rad*sc*sc){db=t;dh={ch,kind,o}}}}}
+  if(dh&&db<bt){bt=db;best={kind:'decor',obj:dh,t:db}}}
  // terrain and water surface (rivers flow downhill, so the surface height changes along the ray)
  let ter=null,wat=null;for(let t=0.3;t<18;t+=t<8?0.15:0.3){const x=eye.x+dir.x*t,y=eye.y+dir.y*t,z=eye.z+dir.z*t;
   if(!wat&&!player.swim){const wl=inCave?CY-0.3:wsAt(x,z);if(y<wl){const wt=isWaterAt(x,z);if(wt)wat={t,x,z,wt,y:wl}}}
@@ -166,6 +169,7 @@ function useTool(alt){const p=player;if(p.cd>0||p.dead)return;const s=held(),d=s
  if(d&&d.place){if(alt){ghostRot+=Math.PI/2;if(ghostRot>Math.PI*1.99)ghostRot=0;p.cd=0.15;return}placeHeld();p.cd=0.2;return}
  if(!alt&&o&&o.kind==='enemy'&&o.t<(kind==='spear'?4.2:3.4)){hurtEnemy(o.obj,weaponDmg(d),p.x,p.z,true);chips(o.obj.x,o.obj.y+1,o.obj.z,0x3a2a55,5);swing(kind==='spear'?0.55:0.42);sfx('hit');return}
  if(!alt&&o&&o.kind==='animal'&&o.t<3.4){hurtAnimal(o.obj,weaponDmg(d));swing(0.42);sfx('hit');return}
+ if(!alt&&o&&o.kind==='decor'&&!(d&&(d.place||d.cat==='seed'))&&kind!=='hoe'&&kind!=='shovel'&&kind!=='hammer')return hitDecor(o.obj,d);
  if(kind==='hammer'){if(o&&o.kind==='piece'&&o.t<6){hammerPiece(o.obj);swing(0.4)}else{toast('Aim at something you built to take it down.');p.cd=0.4}return}
  // food and seeds in hand
  if(d&&d.food&&alt)return eatItem(player.sel);
@@ -185,6 +189,14 @@ function useTool(alt){const p=player;if(p.cd>0||p.dead)return;const s=held(),d=s
    if(keys.ShiftLeft||keys.ShiftRight)terraform(ter.x,ter.z,0,p.y);else if(alt){if(!removeItem('dirt',1)){toast('You need dirt to raise ground. Dig some first.');p.cd=0.4;break}terraform(ter.x,ter.z,0.35+0.1*tier)}else{giveOrDrop('dirt',1);terraform(ter.x,ter.z,-(0.35+0.12*tier))}sfx('dig');chips(ter.x,ter.y+0.2,ter.z,0x7a5532,4);swing(0.35);break;
  default:swing(0.35)}}
 // small forage from the ground around you
+const DKINDS=['bush','log','mush','reed','fern','tuft','flower','pebble'],DRAD={bush:0.75,log:0.6,mush:0.3,reed:0.45,fern:0.5,tuft:0.34,flower:0.25,pebble:0.3},DHY={bush:0.5,log:0.3,mush:0.2,reed:0.8,fern:0.3,tuft:0.3,flower:0.3,pebble:0.1};
+// breaking foliage: grass, ferns and reeds give plant fiber, bushes give berries or sticks, logs give wood
+function hitDecor(dh,d){const{ch,kind,o}=dh,id=o[4],kindT=d&&d.tool,x=o[0],y=o[1],z=o[2];ch.dhp=ch.dhp||new Map();const need=kind==='log'?(kindT==='axe'?2:4):kind==='bush'?2:1,n=(ch.dhp.get(id)||0)+1;
+ const colr=kind==='log'?0xc8a070:kind==='pebble'?0x8d9096:o[5]||0x5a9a40;chips(x,y+DHY[kind],z,colr,kind==='log'?4:6);sfx(kind==='log'?'chop':kind==='pebble'?'pickup':'rustle',x,y+0.4,z);swing(kind==='log'?0.42:0.3);
+ if(n<need){ch.dhp.set(id,n);return}ch.dhp.delete(id);ch.cut=ch.cut||new Set();ch.cut.add(id);ch.dirty=true;const give=(it,q)=>{if(q>0&&IT[it]){spawnDrop(it,q,x,y+0.5,z)}};
+ if(kind==='log')give('wood',ri(2,3));else if(kind==='bush'){const berry=ch.decor.berry.some(q=>q[4]===id);if(berry)give('berries',ri(1,3));else if(R()<0.5)give('wood',1);if(R()<0.4)give('fiber',1)}
+ else if(kind==='mush')give('mushroom',1);else if(kind==='reed')give('fiber',ri(1,2));else if(kind==='fern'){if(R()<0.5)give('fiber',1)}
+ else if(kind==='tuft'){if(R()<(o[7]?0.7:0.4))give('fiber',1);if(R()<0.06)give('seed_wheat',1)}else if(kind==='pebble')give('stone',1)}
 function decorNear(x,z){const f=forestD(x,z);if(SEASON===3)return null;if(f>0.6&&R()<0.4)return'mushroom';if(f>0.3&&R()<0.5)return'berries';return null}
 function terraform(x,z,amt,flatTo){let blocked=false;forCells(x,z,2.6,k=>{if(OCC[k]===1||OCC[k]===3||OCC[k]===7)blocked=true});if(blocked){toast('Too close to a building to reshape the ground.');return}
  forVerts(x,z,2.6,(k,vx,vz)=>{const d=Math.hypot(vx-x,vz-z);if(d>2.6)return;const f=1-d/2.6;if(flatTo!=null)H[k]=lerp(H[k],flatTo,f*0.6);else H[k]+=amt*f;H[k]=clamp(H[k],-6,130);if(H[k]<WS[k]-0.05&&!WT[k])WT[k]=1});
@@ -245,7 +257,7 @@ function fishClick(){const f=fishing,p=player;
   const h=hourNow(),dd=(h>5&&h<8)||(h>17&&h<20);f.st='wait';f.x=w.x;f.z=w.z;f.y=w.y!=null?w.y:waterLevel(w.x,w.z);f.wt=w.wt;f.t=rr(4,12)/(1+rodTier()*0.2)*(dd?0.7:1)*(weather.cur.rain>0.2?0.75:1);swing(0.5);sfx('cast');return}
  if(f.st==='wait'){endFish();p.cd=0.3;return}
  if(f.st==='bite'){f.st='reel';f.sp=chooseFish(f.wt);f.ten=20;f.prog=0;f.pt=0;f.idle=0;$('fishui').hidden=false;return}}
-function chooseFish(wt){const night=isNight(),rod=rodTier();const cw=inCave&&cd?cd.th.deco:'';const ok=FISH.filter(f=>(f.w==='any'?wt!==3:f.w==='lake'?wt===1:f.w==='river'?wt===2:f.w==='cave'?wt===3:wt===3&&f.w===cw)&&f.s.includes(SEASON)&&(f.t==='any'||(f.t==='night')===night));const L=ok.length?ok:[FISHBY.Perch];
+function chooseFish(wt){const night=isNight(),rod=rodTier();const cw=inCave&&cd?cd.th.deco:'';const ok=FISH.filter(f=>(f.w==='any'?wt!==3:f.w==='lake'?wt===1:f.w==='river'?wt===2:f.w==='cave'?wt===3:wt===3&&f.w===cw)&&f.s.includes(SEASON)&&(f.t==='any'||(f.t==='night')===night)&&(inCave||((f.b==null||f.b===biomeAt(fishing.x,fishing.z))&&(!f.hi||wsAt(fishing.x,fishing.z)>18||biomeAt(fishing.x,fishing.z)===3))));const L=ok.length?ok:[FISHBY.Perch];
  let tot=0;const w=L.map(f=>{const x=f.r*(f.r<10?1+rod*0.25:1);tot+=x;return x});let q=R()*tot;for(let i=0;i<L.length;i++){q-=w[i];if(q<=0)return L[i]}return L[0]}
 function fishUpdate(dt){const f=fishing;if(f.st==='none')return;const wl=inCave?waterLevel():wsAt(f.x,f.z);
  // the river current slowly drags the bobber downstream
@@ -381,6 +393,7 @@ $('pcard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  renderPanel();updHotbar()});
 function openHelp(){openPanel('help');$('pcard').innerHTML='<button class="close" data-a="close">Close</button><h2>Field guide</h2>'
  +'<h3>Controls</h3><p>WASD to move, mouse to look, left click to use what you hold, right click for its second use. 1–8 or the mouse wheel pick a hotbar slot. Tab or I opens your inventory and crafting. E uses things, F eats, Q drops one item, R turns a building piece, M opens the map, J opens your journal, Esc pauses.</p>'
+ +'<h3>Biomes</h3><p>The land changes as you travel. Woodland surrounds your starting lake. Swamps lie low beside water, full of reeds, pools and cypress trees. Meadows are dense groves of tall blue-green trees you can walk between. Highlands are flat-topped rises with cliff edges, a ramp or two leading up, and long views from the rim. Dry heath lies far from water, with straw grass and thorn trees. Each has its own plants, animals, shades, ores and, where there is water, fish. Bushes, tall grass, ferns, reeds, mushrooms and fallen logs can all be broken for fiber, berries, mushrooms and wood, and grow back next season. Leafy trees thin out through fall, stand bare in winter and are green again by mid spring.</p>'
  +'<h3>Requests and standing</h3><p>Each village posts requests on its Requests tab: fish, cooked food, materials, or bounties on shades. Accept up to six, then hand them in at the village that asked. Each one pays gold and raises your standing there. Higher standing gets you better market prices and makes those villagers keener to buy from your stand. Dropping a request or letting it run out lowers your standing a little.</p>'
  +'<h3>Inventory and crafting</h3><p>You have 16 slots that each hold up to 16 of an item, plus four armor slots. Drag items between slots; right click splits a stack and shift click moves it. Craft tools, weapons, armor and building pieces from the crafting list. Some recipes need a workbench, furnace or anvil close by, which you build yourself.</p>'
  +'<h3>Building</h3><p>Hold a building piece and an aqua outline shows where it will go. Walls snap to the edges of floors and foundations, and pieces can sit on top of each other. Left click places it, R or right click turns it. A builder\'s hammer takes a piece down and gives it back.</p>'
@@ -544,7 +557,7 @@ function renderChars(){let used=0;if(!inCave){const c=[];for(const n of npcs){if
   u.legL.rotation.x=sw;u.legR.rotation.x=-sw;u.armL.rotation.x=-sw*0.7;u.armR.rotation.x=work?-1.3+Math.sin(totalT*9+n.id)*0.9:n.st==='act'&&n.act==='fish'?-1.1:sw*0.7}}
  for(let i=used;i<charPool.length;i++)charPool[i].visible=false;
  let su=0;if(!inCave)for(const e of enemies){if(su>=shadePool.length)break;_sph.center.set(e.x,e.y+1,e.z);_sph.radius=1.6;if(!frustum.intersectsSphere(_sph))continue;const g=shadePool[su++],u=g.userData;g.visible=true;
-  g.position.set(e.x,e.y-(e.burn?e.burn*0.8:0),e.z);g.rotation.y=e.ry;const E=ETIER[e.tier||0],sc=(e.dying?Math.max(0.01,1-e.dying*1.25):1)*E.sc;g.scale.set(sc,sc,sc);u.mat.emissive.setHex(e.hit>0?0x884444:0x000000);if(u.tier!==e.tier){u.tier=e.tier;u.eyes.material.color.setHex(E.eye);u.mat.color.setHex(e.tier>=2?0xc8a8a8:0xffffff)}
+  g.position.set(e.x,e.y-(e.burn?e.burn*0.8:0),e.z);g.rotation.y=e.ry;const E=ETIER[e.tier||0],sc=(e.dying?Math.max(0.01,1-e.dying*1.25):1)*E.sc;g.scale.set(sc,sc,sc);u.mat.emissive.setHex(e.hit>0?0x884444:0x000000);const tk2=e.tier*10+(e.bi||0);if(u.tier!==tk2){u.tier=tk2;u.eyes.material.color.setHex(e.bi?BVAR[e.bi].eye:E.eye);u.mat.color.setHex(e.tier>=2?0xc8a8a8:0xffffff)}
   const sw=Math.sin(e.walk)*0.6;u.legs[0].rotation.x=u.legs[3].rotation.x=sw;u.legs[1].rotation.x=u.legs[2].rotation.x=-sw}
  for(let i=su;i<shadePool.length;i++)shadePool[i].visible=false}
 
@@ -562,7 +575,7 @@ const hbKey=[];
 function updHotbar(){const P=player;if(!$('hotbar').children.length)buildHotbar();[...$('hotbar').children].forEach((el,i)=>{const s=P.inv[i];el.className=i===P.sel?'sel':'';const k=s?s.id+'|'+s.n:'';if(hbKey[i]===k)return;hbKey[i]=k;
   el.querySelector('.ic').innerHTML=s?iconSVG(s.id):'';el.querySelector('b').textContent=s&&s.n>1?s.n:'';el.title=s?itemName(s):''});
  if(uiOpen&&panelKind==='inv'&&!heldStack)renderInvPanel()}
-function crossState(){const o=tgt.obj;if(fishing.st==='bite')return'bite';if(o&&o.kind==='piece'&&o.t<4.8&&(PIECES[o.obj.t].inter||PIECES[o.obj.t].door||o.obj===stand.b))return'on';if(o&&o.kind==='animal'&&o.t<4)return'on';if(o&&o.t<4.8&&o.kind!=='tree'&&o.kind!=='rock')return'on';if(o&&o.t<3.6)return'on';if(tgt.crop>=0&&FARM.get(tgt.crop).crop&&FARM.get(tgt.crop).g>=1)return'on';return''}
+function crossState(){const o=tgt.obj;if(fishing.st==='bite')return'bite';if(o&&o.kind==='decor')return'on';if(o&&o.kind==='piece'&&o.t<4.8&&(PIECES[o.obj.t].inter||PIECES[o.obj.t].door||o.obj===stand.b))return'on';if(o&&o.kind==='animal'&&o.t<4)return'on';if(o&&o.t<4.8&&o.kind!=='tree'&&o.kind!=='rock')return'on';if(o&&o.t<3.6)return'on';if(tgt.crop>=0&&FARM.get(tgt.crop).crop&&FARM.get(tgt.crop).g>=1)return'on';return''}
 let hudAcc=0;
 // health as 10 hearts, each worth 10 health; half and partial hearts fill from the left
 const HEART='M1 0H3V1H4V0H6V1H7V3H6V4H5V5H4V6H3V5H2V4H1V3H0V1H1Z';
@@ -580,7 +593,7 @@ function updHud(dt){const P=player;updHearts(P.hp);$('fdf').style.width=P.food+'
 
 // ================= MAIN LOOP =================
 let last=performance.now(),simAcc=0,wasNight=false,autoT=0,mistT=0;
-function onSeason(s){SEASON=s;for(const ch of chunks)ch.dirty=true;if(s===3){for(const[k,pl]of FARM)if(pl.crop){pl.crop=null;pl.g=0}log('Winter has come. Fields freeze and crops wither.')}else log(SEAS[s]+' has arrived.');
+function onSeason(s){SEASON=s;for(const ch of chunks){ch.dirty=true;ch.cut=null;ch.dhp=null}if(s===3){for(const[k,pl]of FARM)if(pl.crop){pl.crop=null;pl.g=0}log('Winter has come. Fields freeze and crops wither.')}else log(SEAS[s]+' has arrived.');
  for(const v of villages){if(v.elder)elect(v,true);assignJobs(v)}}
 function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.drinkCd-=dt;
  if(p.dead){p.deadT-=dt;if(p.deadT<=0)respawn();return}
@@ -601,7 +614,7 @@ function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.dri
  if(p.food<=0||p.water<=0)hurtPlayer(dt*0.8,true);else if(p.food>40&&p.water>40&&p.hp<100)p.hp=Math.min(100,p.hp+dt*0.5);
  camera.position.set(p.x,p.y+1.65+(p.moving&&p.ground?Math.sin(p.bob*2)*0.05:0),p.z);camera.rotation.set(p.pitch,p.yaw,0);
  if(shakeT>0){shakeT=Math.max(0,shakeT-dt);const k=shakeT*shakeT*0.5;camera.position.y+=Math.sin(totalT*61)*k;camera.rotation.x+=Math.sin(totalT*47)*k*0.12;camera.rotation.z=Math.sin(totalT*53)*k*0.08}}
-let shakeT=0;
+let shakeT=0,leafStep=-1;
 function collide(x,z){const push=(ox,oz,r)=>{const dx=x-ox,dz=z-oz,d=Math.hypot(dx,dz),m=r+0.35;if(d<m&&d>1e-4){x=ox+dx/d*m;z=oz+dz/d*m}};
  if(inCave){for(const r of curCave.rocks)if(r.alive)push(r.x,r.z,0.85*r.s);return[x,z]}
  for(const ch of chunksNear(x,z,3)){for(const t of ch.trees)if(t.alive&&t.g>0.45&&Math.abs(t.x-x)<2&&Math.abs(t.z-z)<2)push(t.x,t.z,0.32*t.s);
@@ -614,7 +627,7 @@ function animGates(dt){for(const ch of chunks){if(!ch.near)continue;for(const g 
 function updFireLight(){if(inCave){fireLight.intensity=0;return}let best=null,bd=70;for(const v of villages){const d=Math.hypot(v.x-player.x,v.z-player.z);if(d<bd){bd=d;best=v}}
  const dark=isNight()||weather.cur.dark>0.4;if(best&&dark){fireLight.position.set(best.x,getH(best.x,best.z)+1.6,best.z);fireLight.intensity=1.6+Math.sin(totalT*13)*0.25+Math.sin(totalT*7.3)*0.2}else fireLight.intensity=0}
 function frame(now){requestAnimationFrame(frame);const rdt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
- if(running&&!paused){const dt=rdt*timeScale;totalT+=dt;const s=seasonOf(totalT);if(s!==SEASON)onSeason(s);
+ if(running&&!paused){const dt=rdt*timeScale;totalT+=dt;const s=seasonOf(totalT);if(s!==SEASON)onSeason(s);{const ls=Math.floor(seasonFrac()*14);if(ls!==leafStep){leafStep=ls;if(SEASON!==1)for(const ch of chunks)if(ch.lod===1)ch.dirty=true}}
   const n=isNight();if(n!==wasNight){wasNight=n;log(n?'Night falls. Shades stir in the deep forest.':'Dawn breaks over the forest.')}
   weatherTick(dt);playerUpdate(rdt);fishUpdate(rdt);pathTick();
   for(let i=0;i<npcs.length;i++)npcUpdate(npcs[i],dt);for(const e of enemies)enemyUpdate(e,dt);for(const a of animals)animalUpdate(a,dt);boatsTick(dt);burnUpdate(dt);dropsUpdate(rdt);birdsUpdate(rdt);audioTick(rdt);
@@ -638,7 +651,7 @@ async function init(){const btn=$('start'),tick=()=>new Promise(r=>setTimeout(r,
  loadSettings();titleInit();try{musicStart()}catch(e){}
  try{genLayout();assignCaveThemes();
  for(let j=0;j<GN;j+=40){genRows(j,Math.min(GN,j+40));btn.textContent='LOADING '+Math.round(j/GN*80)+'%';await tick()}
- initChunks();for(const ch of chunks)populate(ch);btn.textContent='LOADING 90%';await tick();
+ initChunks();finishWorld();for(const ch of chunks)populate(ch);btn.textContent='LOADING 90%';await tick();
  buildFalls();buildCaveEntrances();H0=H.slice();WT0=WT.slice();
  btn.textContent='NEW GAME';btn.disabled=false;initStore().then(checkSave);checkSave()}catch(err){btn.textContent='ERROR';console.error(err)}}
 let saveStr=null,checking=false;

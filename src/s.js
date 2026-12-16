@@ -33,6 +33,8 @@ const grains=(dest,t,n,span,o)=>{for(let i=0;i<n;i++)nz(dest,t+R()*span,Object.a
 
 const SND={
  chop:(d,t)=>{tone(d,t,{f0:150,f1:70,dur:0.1,vol:0.5});nz(d,t,{f0:rr(240,290),Q:6,dur:0.16,vol:0.6,c:'p'});nz(d,t,{f0:rr(620,760),Q:5,dur:0.09,vol:0.4,c:'p'});nz(d,t,{ft:'lowpass',f0:3200,f1:900,Q:0.7,dur:0.035,vol:0.35});if(R()<0.5)nz(d,t+rr(0.03,0.07),{f0:rr(1400,2200),Q:3,dur:0.03,vol:0.08,c:'p'})},
+ rustle:(d,t)=>{nz(d,t,{f0:rr(1800,2600),f1:900,Q:0.6,dur:0.2,vol:0.16,a:0.03,c:'p'});nz(d,t+0.04,{ft:'lowpass',f0:1200,f1:500,Q:0.5,dur:0.18,vol:0.14,a:0.03,c:'b'});if(R()<0.5)nz(d,t+0.03,{f0:rr(900,1400),Q:3,dur:0.03,vol:0.06,c:'p'})},
+ boar:(d,t)=>SND.pig(d,t),goat:(d,t)=>SND.sheep(d,t),
  punch:(d,t)=>{tone(d,t,{f0:95,f1:55,dur:0.09,vol:0.35});nz(d,t,{ft:'lowpass',f0:700,Q:0.8,dur:0.07,vol:0.3,c:'b'});nz(d,t,{f0:320,Q:4,dur:0.08,vol:0.2,c:'p'})},
  mine:(d,t)=>{metal(d,t,rr(1900,2300),0.35,0.16);nz(d,t,{ft:'highpass',f0:3000,Q:0.7,dur:0.05,vol:0.45});tone(d,t,{f0:140,f1:70,dur:0.1,vol:0.35});grains(d,t+0.02,6,0.12,{f0:3200,vol:0.07,c:'w'})},
  rockbreak:(d,t)=>{nz(d,t,{f0:600,f1:200,Q:0.8,dur:0.5,vol:0.5,c:'b'});grains(d,t,14,0.35,{f0:2200,vol:0.12});tone(d,t,{f0:90,f1:40,dur:0.3,vol:0.5})},

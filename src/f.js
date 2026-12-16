@@ -10,16 +10,17 @@ const FISH=[
  {n:'Eel',w:'river',s:[0,1,2],t:'night',r:9,v:20,sz:[40,110],d:1.4},{n:'Ice Cod',w:'any',s:[3],t:'any',r:22,v:18,sz:[30,60],d:1.2},
  {n:'Moonfin',w:'any',s:[0,1,2,3],t:'night',r:3,v:60,sz:[25,40],d:1.8},{n:'Golden Koi',w:'lake',s:[0,1],t:'day',r:2,v:90,sz:[30,55],d:1.9},
  {n:'Prism Tetra',w:'crystal',s:[0,1,2,3],t:'any',r:12,v:45,sz:[8,16],d:1.2},{n:'Frost Pike',w:'ice',s:[0,1,2,3],t:'any',r:12,v:50,sz:[40,80],d:1.6},{n:'Ember Koi',w:'ember',s:[0,1,2,3],t:'any',r:12,v:55,sz:[25,50],d:1.6},{n:'Moss Loach',w:'moss',s:[0,1,2,3],t:'any',r:14,v:40,sz:[15,30],d:1.2},{n:'Blind Cavefish',w:'drip',s:[0,1,2,3],t:'any',r:14,v:42,sz:[20,40],d:1.3},
+ {n:'Mudfin',w:'any',b:1,s:[0,1,2,3],t:'any',r:34,v:11,sz:[12,24],d:0.9},{n:'Bog Gar',w:'any',b:1,s:[0,1,2],t:'any',r:18,v:26,sz:[50,110],d:1.5},{n:'Azure Darter',w:'any',b:2,s:[0,1,2,3],t:'any',r:32,v:17,sz:[10,20],d:1.0},{n:'Glass Trout',w:'any',b:2,s:[0,1,2],t:'day',r:14,v:34,sz:[25,50],d:1.5},{n:'Highland Char',w:'any',hi:1,s:[0,1,2,3],t:'any',r:30,v:28,sz:[30,60],d:1.4},
  {n:'Glowfish',w:'cave',s:[0,1,2,3],t:'any',r:30,v:35,sz:[15,30],d:1.3},{n:'Crystal Eel',w:'cave',s:[0,1,2,3],t:'any',r:6,v:80,sz:[50,90],d:1.9}];
 const FISHBY={};for(const f of FISH)FISHBY[f.n]=f;
-const FISHC=[0x5aa0d8,0x7aa04a,0x9a7a5a,0xc8a050,0x6a6a5a,0x5a8a5a,0xe07a5a,0xe8c040,0x4a5a4a,0xa8c8e0,0xb8c8ff,0xf0b030,0xc8a0ff,0xbfe6ff,0xff7a3a,0x7ab060,0xe0e0e8,0x6fe0d0,0xb48cff];
+const FISHC=[0x5aa0d8,0x7aa04a,0x9a7a5a,0xc8a050,0x6a6a5a,0x5a8a5a,0xe07a5a,0xe8c040,0x4a5a4a,0xa8c8e0,0xb8c8ff,0xf0b030,0xc8a0ff,0xbfe6ff,0xff7a3a,0x7ab060,0xe0e0e8,0x7a6a4a,0x5a7a3a,0x4ab8ff,0xc8f0ff,0xe8a0a0,0x6fe0d0,0xb48cff];
 const IT={};
 function defItem(id,o){return IT[id]=Object.assign({id,n:id,stack:16,price:2,col:0x9a9aa6,ic:'chunk'},o)}
 const SIZEN={S:'Small',M:'',L:'Large'},SIZEM={S:0.9,M:1,L:1.15};
 [['wood','Wood','log',0x8b5a2b,2,'wood'],['plank','Planks','plank',0xc8955a,1,'wood'],['stone','Stone','chunk',0x8d9096,2,'stone'],['brick','Stone bricks','brick',0xa9a196,3,'stone'],['dirt','Dirt','chunk',0x7a5532,0,null],
  ['copper_ore','Copper ore','ore',0xd07a45,6,'copper'],['tin_ore','Tin ore','ore',0xd8dee4,7,'tin'],['iron_ore','Iron ore','ore',0xb0705a,10,'iron'],['coal','Coal','chunk',0x2a2a30,4,'coal'],['gold_ore','Gold ore','ore',0xe9c34a,30,'gold'],['gems','Gems','gem',0x9b6bff,40,'gems'],
  ['copper','Copper ingot','ingot',0xd07a45,14,'copper'],['bronze','Bronze ingot','ingot',0xc89a3a,20,'bronze'],['iron','Iron ingot','ingot',0xb8bcc4,24,'iron'],['steel','Steel ingot','ingot',0xdde3ea,40,'steel'],
- ['hide','Hide','hide',0x9a6b3c,6,'leather'],['leather','Leather','hide',0x6e4024,10,'leather'],['wool','Wool','wool',0xf2efe6,4,'wool'],['cloth','Cloth','plank',0xe8e0cc,9,'wool'],['feather','Feather','feather',0xffffff,1,null],['essence','Shade essence','orb',0x9b6bff,12,'essence']
+ ['hide','Hide','hide',0x9a6b3c,6,'leather'],['leather','Leather','hide',0x6e4024,10,'leather'],['wool','Wool','wool',0xf2efe6,4,'wool'],['cloth','Cloth','plank',0xe8e0cc,9,'wool'],['feather','Feather','feather',0xffffff,1,null],['fiber','Plant fiber','wool',0x9ab86a,1,null],['essence','Shade essence','orb',0x9b6bff,12,'essence']
 ].forEach(([id,n,ic,col,price,good])=>defItem(id,{n,ic,col,price,good,cat:'mat'}));
 [['beef','Raw beef','meat',0xc0392b,6,6],['pork','Raw pork','meat',0xe88a8a,6,6],['mutton','Raw mutton','meat',0xb85a4a,5,5],['chicken','Raw chicken','meat',0xf2c0a0,4,5],['egg','Egg','egg',0xf6eedb,2,4],['milk','Milk','bottle',0xffffff,3,6],
  ['berries','Berries','berry',0x7a3ad8,2,5],['mushroom','Mushroom','mush',0xc8a070,3,4],['wheat','Wheat','grain',0xe8c860,2,3],['carrot','Carrot','carrot',0xf08a2a,3,8],['potato','Potato','round',0xc8a46a,3,6],['pumpkin','Pumpkin','round',0xf08a1a,6,10],['flour','Flour','sack',0xf2efe6,3,0]
@@ -115,7 +116,7 @@ function dropsUpdate(dt){let used=0;for(let i=drops.length-1;i>=0;i--){const o=d
 // ================= CRAFTING =================
 const RECIPES=[];
 function rec(out,n,inp,st,cat){RECIPES.push({out,n:n||1,in:inp,st:st||null,cat:cat||(IT[out]&&IT[out].cat)||'mat'})}
-rec('plank',4,{wood:1},null,'mat');rec('brick',2,{stone:2},'bench','mat');rec('flour',1,{wheat:3},null,'mat');rec('leather',1,{hide:1},'bench','mat');rec('cloth',1,{wool:2},'bench','mat');
+rec('plank',4,{wood:1},null,'mat');rec('brick',2,{stone:2},'bench','mat');rec('flour',1,{wheat:3},null,'mat');rec('leather',1,{hide:1},'bench','mat');rec('cloth',1,{wool:2},'bench','mat');rec('cloth',1,{fiber:5},'bench','mat');
 rec('copper',1,{copper_ore:2,wood:1},'furnace','mat');rec('bronze',2,{copper:1,tin_ore:2},'furnace','mat');rec('iron',1,{iron_ore:2,coal:1},'furnace','mat');rec('steel',1,{iron:2,coal:2},'furnace','mat');
 rec('hammer',1,{plank:2,stone:2},null,'tool');rec('pot',1,{copper:3},'bench','tool');rec('bucket',1,{plank:4},'bench','tool');
 for(const k of['axe','pick','hoe','shovel','sword','rod','spear'])for(let t=0;t<6;t++){if(k==='spear'&&t<2)continue;const id=k+'_'+t,m={axe:3,pick:3,hoe:2,shovel:2,sword:4,rod:1,spear:2}[k];
