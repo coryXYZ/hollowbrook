@@ -40,7 +40,7 @@ function villageDaily(v){const ppl=v.people;if(!ppl.length)return;
  for(const p of ppl){const pay=Math.min(v.wage,Math.max(0,v.gold)/ppl.length*0.3);v.gold-=pay;const tax=pay*v.tax;p.wallet=(p.wallet||0)+pay-tax;v.gold+=tax;
   const fp=Math.max(1,price(v,'crops')*0.5);if(p.wallet>=fp){p.wallet-=fp;v.gold+=fp}}
  if(v.lord>=0&&villages[v.lord]&&villages[v.lord].people.length){const tr=Math.max(0,v.gold*0.12);v.gold-=tr;villages[v.lord].gold+=tr}
- shopDesire(v);expansion(v);planInfra(v);livestock(v)}
+ shopDesire(v);expansion(v);planInfra(v);livestock(v);requestsDaily(v)}
 function societyTick(v,dt){const ev=elderVec(v);v.tax=clamp(0.08+ev[1]*0.15-ev[2]*0.06,0.02,0.35);v.wage=Math.max(1,2+ev[2]*1.5+ev[4]*0.5+(v.gold>300?1:0)-(v.gold<40?1.5:0));
  const day=Math.floor(totalT/DAYLEN);if(v.lastDay!==day&&!isNight()){v.lastDay=day;villageDaily(v)}
  v.peaceT=Math.max(0,(v.peaceT||0)-dt);milTick(v,dt);

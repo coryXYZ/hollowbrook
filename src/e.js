@@ -110,7 +110,7 @@ addEventListener('mouseup',e=>{if(e.button===0)mouseL=false});
 addEventListener('wheel',e=>{if(!running||paused||uiOpen)return;player.sel=(player.sel+(e.deltaY>0?1:-1)+8)%8;onSel()},{passive:true});
 addEventListener('keydown',e=>{if(!running)return;const tag=e.target&&e.target.tagName;if(tag==='INPUT')return;
  if(e.code==='Tab')e.preventDefault();
- if(uiOpen){if(e.code==='Escape'||e.code==='KeyE'||e.code==='KeyH'||((e.code==='Tab'||e.code==='KeyI')&&(panelKind==='inv'||panelKind==='cook')))closePanel();return}
+ if(uiOpen){if(e.code==='Escape'||e.code==='KeyE'||e.code==='KeyH'||(e.code==='KeyJ'&&panelKind==='journal')||((e.code==='Tab'||e.code==='KeyI')&&(panelKind==='inv'||panelKind==='cook')))closePanel();return}
  if(mapOpen){if(e.code==='KeyM'||e.code==='Escape'){mapOpen=false;$('mapw').hidden=true;requestLock()}return}
  if(paused){if(e.code==='Escape')resume();return}
  keys[e.code]=true;
@@ -119,7 +119,7 @@ addEventListener('keydown',e=>{if(!running)return;const tag=e.target&&e.target.t
  else if(e.code==='KeyQ')dropOne();
  else if(e.code==='Tab'||e.code==='KeyI')openInventory(null);
  else if(e.code==='KeyM'){mapOpen=true;drawMap();$('mapw').hidden=false;unlockSelf()}
- else if(e.code==='KeyH')openHelp();else if(e.code==='Escape'&&noLock)showPause();
+ else if(e.code==='KeyH')openHelp();else if(e.code==='KeyJ')openJournal();else if(e.code==='Escape'&&noLock)showPause();
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=false});
@@ -286,7 +286,7 @@ function sendCustomer(){const sx=stand.b.x,sz=stand.b.z,c=[];for(const v of vill
 function shopVisit(n,v){stand.customers=Math.max(0,stand.customers-1);n.shopping=false;if(!stand.b)return;
  const P=standProducts(),avail=Object.keys(P);if(!avail.length){n.say='Sold out? Oh well.';n.sayT=3;return}
  let bestK=null,bp=-1;for(const k of avail){if(stand.price[k]==null)stand.price[k]=Math.round(fairPrice(k));const p=buyChance(stand.price[k],fairPrice(k))*(0.6+R()*0.8);if(p>bp){bp=p;bestK=k}}
- const p=buyChance(stand.price[bestK],fairPrice(bestK)),name=prodName(bestK);
+ const p=buyChance(stand.price[bestK],fairPrice(bestK)*(v?1+repMul(v)*0.2:1)),name=prodName(bestK);
  if(R()<p){const id=pick(P[bestK]),paid=Math.max(1,Math.round(stand.price[bestK]*sizeMul(id)));stand.stock[id]--;if(!stand.stock[id])delete stand.stock[id];player.gold+=paid;if(v){v.gold-=paid;n.carry='fish';n.cn=1}else n.wallet=Math.max(0,(n.wallet||0)-paid);stand.recent[bestK]=(stand.recent[bestK]||0)+1;
   floatText(stand.b.x,stand.b.y+3,stand.b.z,'+'+paid+'g '+IT[id].n,'g');sfx('coin');n.say=pick(['Thanks!','Looks fresh!','Dinner sorted.','Good price.']);n.sayT=3;if(uiOpen&&panelKind==='stand')renderStand()}
  else{n.say=p<0.25?'Way too pricey!':p<0.5?'Hmm, a bit much.':'Maybe next time.';n.sayT=3;floatText(stand.b.x,stand.b.y+3,stand.b.z,'No sale: '+name,'r')}}
@@ -317,14 +317,14 @@ function renderStand(){const P=player,lb=localBuyers(),Pr=standProducts(),ks=Obj
 function openVillage(v,tab){panelV=v;panelTab=tab;openPanel('village');renderVillage()}
 // village market prices follow the village's own supply and demand
 const mktMul=(v,id)=>{const d=IT[id];return d&&d.good&&BASEP[d.good]?price(v,d.good)/BASEP[d.good]:1};
-const buyPrice=(v,id)=>Math.max(1,Math.round(IT[id].price*mktMul(v,id)*1.1*T(v).price));
-const sellPrice=(v,id)=>Math.max(1,Math.floor(IT[id].price*mktMul(v,id)*(IT[id].cat==='fish'?0.5:0.75)));
+const buyPrice=(v,id)=>Math.max(1,Math.round(IT[id].price*mktMul(v,id)*1.1*T(v).price*(1-repMul(v)*0.15)));
+const sellPrice=(v,id)=>Math.max(1,Math.floor(IT[id].price*mktMul(v,id)*(IT[id].cat==='fish'?0.5:0.75)*(1+repMul(v)*0.15)));
 function marketGoods(v){const o=[];for(const k of['axe','pick','hoe','shovel','sword','rod','spear'])for(let t=0;t<=Math.min(5,v.tier);t++)if(IT[k+'_'+t])o.push(k+'_'+t);
  for(const s of ARMSL)for(let t=0;t<=Math.max(0,gearOf(v));t++)o.push(s+'_'+t);o.push('hammer','bucket','pot','seed_wheat','seed_carrot','seed_potato','seed_pumpkin','plank','p_campfire','p_bench','p_chest','p_bed');return o}
 const relRow=(v,o)=>{const[l,c]=relLabel(v,o);return'<div class="row"><span class="nm">'+esc(o.name)+' <span class="mute">('+titleOf(o)+', '+o.people.length+' people'+(o.lord>=0&&villages[o.lord]?', under '+esc(villages[o.lord].name):'')+')</span></span><b style="color:'+c+'">'+l+'</b><span class="mute">'+Math.round(relOf(v,o))+'</span></div>'};
 function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=v.lord>=0?villages[v.lord]:null;
  let h='<button class="close" data-a="close">Close</button><h2>'+esc(v.name)+'</h2><p class="mute">'+titleOf(v)+' · '+tierName(v)+' Age · Treasury '+Math.round(v.gold)+'g'+(lord?' · Part of the realm of '+esc(lord.name):'')+(vassalsOf(v).length?' · Rules '+vassalsOf(v).map(o=>esc(o.name)).join(', '):'')+'</p>';
- h+='<div class="tabs">'+[['info','Overview'],['eco','Economy'],['pol','Politics'],['market','Market']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
+ h+='<div class="tabs">'+[['info','Overview'],['req','Requests'],['eco','Economy'],['pol','Politics'],['market','Market']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
  if(panelTab==='info'){const food=Math.round(v.stock.crops+v.stock.fish+(v.stock.meat||0)),cap=housing(v);
   h+='<div class="grid"><div>Population<b>'+pop+'</b></div><div>Housing<b>'+cap+' beds</b></div><div>Happiness<b>'+Math.round(v.happy*100)+'%</b><div class="bar"><i style="width:'+v.happy*100+'%"></i></div></div><div>Food<b>'+food+(v.starving?' (starving)':'')+'</b></div><div>Waiting to move in<b>'+v.pending+'</b></div><div>Guard gear<b>'+(gearOf(v)<0?'None yet':ARMN[gearOf(v)])+'</b></div></div>';
   h+='<h3>Leadership</h3>';if(v.elder){const e=v.elder;h+='<p><b>'+rulerTitle(v,e.fem)+' '+esc(e.name)+'</b> — '+e.trait.n+'. '+e.trait.d+'</p><p class="mute">Goal: '+e.goal.n+'. Elections are held each new season.</p>'}else h+='<p class="mute">No leader yet. The village elects an elder once it reaches 8 people.</p>';
@@ -334,6 +334,7 @@ function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=
   h+='<h3>Stockpile</h3><div class="grid">'+Object.keys(v.stock).filter(k=>v.stock[k]>=1).map(k=>'<div>'+GNAME[k]+'<b>'+Math.floor(v.stock[k])+'</b></div>').join('')+'</div>';
   const jc={};for(const n of v.people)jc[n.job]=(jc[n.job]||0)+1;h+='<h3>Jobs</h3><p>'+Object.keys(jc).map(j=>jc[j]+' '+(JOBN[j]||j)+(jc[j]>1?'s':'')).join(' · ')+'</p>';
   h+='<h3>Recent events</h3>'+(v.log.length?v.log.slice(0,12).map(l=>'<p class="mute">'+esc(l)+'</p>').join(''):'<p class="mute">Quiet so far.</p>')}
+ else if(panelTab==='req')h+=requestsHTML(v);
  else if(panelTab==='eco'){const ppl=v.people,wal=ppl.reduce((s,p)=>s+(p.wallet||0),0),rich=ppl.slice().sort((a,b)=>(b.wallet||0)-(a.wallet||0)).slice(0,5);
   h+='<div class="grid"><div>Treasury<b>'+Math.round(v.gold)+'g</b></div><div>Daily wage<b>'+v.wage.toFixed(1)+'g</b></div><div>Tax<b>'+Math.round(v.tax*100)+'%</b></div><div>People\'s savings<b>'+Math.round(wal)+'g</b></div></div>';
   h+='<p class="mute">Everyone is paid a wage from the treasury each morning and pays tax back. Villagers buy food from the village market and spend their savings at shops here and in allied villages. Workers who bring goods to the market are paid for them.'+(lord?' A share of the treasury goes to '+esc(lord.name)+' as tribute.':'')+'</p>';
@@ -361,7 +362,7 @@ function openShop(b){panelShop=b;openPanel('shop');renderShop()}
 function renderShop(){const b=panelShop,v=villages[b.v],o=npcById(b.owner),P=player;let h='<button class="close" data-a="close">Close</button><h2>'+SHOPK[b.kind].n+'</h2><p class="mute">'+(o?esc(o.name)+"'s shop in ":'A shop in ')+esc(v?v.name:'')+'. Your gold: '+P.gold+'</p>';
  for(const id of shopItems(b)){const pr=shopPrice(b,id);h+='<div class="crow"><div class="sl small">'+iconSVG(id)+'</div><div class="cinfo"><b>'+esc(IT[id].n)+'</b><span>'+(IT[id].food?'food '+IT[id].food:IT[id].armor?'armor '+IT[id].armor:'')+'</span></div><button data-a="sbuy" data-k="'+id+'" '+(P.gold>=pr?'':'disabled')+'>'+pr+'g</button></div>'}
  $('pcard').innerHTML=h}
-function renderPanel(){if(panelKind==='stand')renderStand();else if(panelKind==='village')renderVillage();else if(panelKind==='shop')renderShop();else if(panelKind==='inv')renderInvPanel();else if(panelKind==='cook')renderCook()}
+function renderPanel(){if(panelKind==='journal')return renderJournal();if(panelKind==='stand')renderStand();else if(panelKind==='village')renderVillage();else if(panelKind==='shop')renderShop();else if(panelKind==='inv')renderInvPanel();else if(panelKind==='cook')renderCook()}
 $('pcard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const a=b.dataset.a,P=player,v=panelV,k=b.dataset.k;
  if(a==='close')return closePanel();
  if(panelKind==='inv'||panelKind==='cook')return;
@@ -375,10 +376,12 @@ $('pcard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  else if(a==='meal'){const mp=Math.max(3,Math.round(price(v,'crops')*2));if(P.gold>=mp){P.gold-=mp;v.gold+=mp;P.food=Math.min(100,P.food+35);v.stock.crops=Math.max(0,v.stock.crops-2)}}
  else if(a==='sell'){const pr=sellPrice(v,k);let n=b.dataset.n==='all'?countItem(k):1;n=Math.min(n,Math.floor(Math.max(0,v.gold)/pr));if(n<1){toast(v.name+" can't afford that right now.");return}removeItem(k,n);const g=IT[k].good;if(g&&BASEP[g])v.stock[g]=(v.stock[g]||0)+n*Math.max(0.2,IT[k].price/BASEP[g]);P.gold+=n*pr;v.gold-=n*pr;sfx('coin')}
  else if(a==='sellf'){let got=0;const arr=contArr('bucket');for(let i=0;i<arr.length;i++){const s=arr[i];if(!s)continue;const pr=sellPrice(v,s.id);while(s.n>0&&v.gold>=pr){s.n--;v.gold-=pr;P.gold+=pr;got+=pr;v.stock.fish++}if(!s.n)arr[i]=null}if(got)sfx('coin');else toast(v.name+" can't afford that right now.")}
- else if(a==='give'){const g=b.dataset.g;if(removeItem(g,10)){v.stock[g]+=10;v.happy=Math.min(1,v.happy+0.02);toast(v.name+' thanks you for the '+g+'.')}}
+ else if(a==='qacc')questAccept(v,+b.dataset.q);else if(a==='qturn')questTurnIn(v,+b.dataset.q);else if(a==='qdrop'){const qv=villages[+b.dataset.v];if(qv)questDrop(qv,+b.dataset.q)}
+ else if(a==='give'){const g=b.dataset.g;if(removeItem(g,10)){v.stock[g]+=10;v.happy=Math.min(1,v.happy+0.02);addRep(v,2);toast(v.name+' thanks you for the '+g+'.')}}
  renderPanel();updHotbar()});
 function openHelp(){openPanel('help');$('pcard').innerHTML='<button class="close" data-a="close">Close</button><h2>Field guide</h2>'
- +'<h3>Controls</h3><p>WASD to move, mouse to look, left click to use what you hold, right click for its second use. 1–8 or the mouse wheel pick a hotbar slot. Tab or I opens your inventory and crafting. E uses things, F eats, Q drops one item, R turns a building piece, M opens the map, Esc pauses.</p>'
+ +'<h3>Controls</h3><p>WASD to move, mouse to look, left click to use what you hold, right click for its second use. 1–8 or the mouse wheel pick a hotbar slot. Tab or I opens your inventory and crafting. E uses things, F eats, Q drops one item, R turns a building piece, M opens the map, J opens your journal, Esc pauses.</p>'
+ +'<h3>Requests and standing</h3><p>Each village posts requests on its Requests tab: fish, cooked food, materials, or bounties on shades. Accept up to six, then hand them in at the village that asked. Each one pays gold and raises your standing there. Higher standing gets you better market prices and makes those villagers keener to buy from your stand. Dropping a request or letting it run out lowers your standing a little.</p>'
  +'<h3>Inventory and crafting</h3><p>You have 16 slots that each hold up to 16 of an item, plus four armor slots. Drag items between slots; right click splits a stack and shift click moves it. Craft tools, weapons, armor and building pieces from the crafting list. Some recipes need a workbench, furnace or anvil close by, which you build yourself.</p>'
  +'<h3>Building</h3><p>Hold a building piece and an aqua outline shows where it will go. Walls snap to the edges of floors and foundations, and pieces can sit on top of each other. Left click places it, R or right click turns it. A builder\'s hammer takes a piece down and gives it back.</p>'
  +'<h3>Fishing, cooking and your stand</h3><p>Cast into lakes, rivers or cave pools. Rivers flow downhill and carry your bobber with the current. Fish go into your bucket. Grill fish and meat on a campfire, hang a pot over it for stews and soups, or smoke fish and meat on a smoker. At your stand, each kind of fish has one price; small ones sell for a little less and large ones for a little more.</p>'
@@ -648,6 +651,7 @@ function newGame(){const l0=lakes[0];let sp=null;for(let a=0;a<96&&!sp;a++){cons
  for(const n of npcs){const v=villages[n.v];if(v){n.x=v.x+rr(-6,6);n.z=v.z+rr(-6,6);n.y=getH(n.x,n.z)}else n.gone=true}
  for(const v of villages)tryCreateField(v);SEASON=seasonOf(totalT);
  player.inv=Array(16).fill(null);player.armor={helm:null,chest:null,legs:null,boots:null};
+ player.rep={};player.qDone=0;qid=1;for(const v of villages)requestsDaily(v);
  for(const[id,n,d]of[['rod_0',1],['bucket',1,{cap:3}],['p_stand',1],['seed_wheat',4],['seed_carrot',4]])if(IT[id]&&n)addItem(id,n,d);addItem('berries',6);addItem('p_campfire',1);
  begin()}
 function begin(){drawMapBase();buildHotbar();updHotbar();camera.position.set(player.x,player.y+1.65,player.z);camera.rotation.set(player.pitch,player.yaw,0);wasNight=isNight();

@@ -31,6 +31,7 @@ To share the game, zip that whole folder. F11 toggles fullscreen. Saves are kept
 | `f.js` | Items, inventory, crafting, building, cooking |
 | `g.js` | Animals, birds, enemy tiers |
 | `h.js` | Village society: elections, economy, shops, diplomacy, war, bridges, boats |
+| `q.js` | Village requests (quests) and your standing |
 | `s.js` | Sound and music |
 | `t.js` | Title screen scene |
 | `e.js` | Player, controls, panels, main loop |

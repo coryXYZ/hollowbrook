@@ -242,7 +242,7 @@ function tradeArrive(n,v){const o=villages[n.tv];if(o&&n.carry&&n.carry!=='coin'
 function spawnEnemy(){for(let t=0;t<14;t++){const a=R()*TAU,d=rr(45,110),x=player.x+Math.cos(a)*d,z=player.z+Math.sin(a)*d,r=Math.hypot(x,z);if(forestD(x,z)<(r>450?0.35:0.72))continue;const h=getH(x,z);if(h<wsAt(x,z)+0.8||r>600)continue;if(villages.some(v=>Math.hypot(v.x-x,v.z-z)<90))continue;
  const tr=tierAt(x,z),E=ETIER[tr];enemies.push({x,z,y:h,tier:tr,hp:E.hp,max:E.hp,dmg:E.dmg,sp:E.sp,t:0,tx:x,tz:z,ry:0,walk:0,atk:0,home:{x,z},hit:0,dying:0,burn:0,kx:0,kz:0});return}}
 function hurtEnemy(e,dmg,fx,fz,byPlayer){if(e.dying||e.burn)return;e.hp-=dmg;e.hit=0.25;const dx=e.x-fx,dz=e.z-fz,d=Math.hypot(dx,dz)||1;e.kx=dx/d*9;e.kz=dz/d*9;
- if(e.hp<=0){e.dying=0.01;sfx('shadeDie',e.x,e.y+1,e.z);if(byPlayer){const k=(e.tier||0)+1;spawnDrop('essence',k,e.x,e.y+1,e.z);if((e.tier||0)>=3&&R()<0.4)spawnDrop('gems',1,e.x,e.y+1,e.z);floatText(e.x,e.y+1.5,e.z,ETIER[e.tier||0].n+' defeated','g')}}}
+ if(e.hp<=0){e.dying=0.01;sfx('shadeDie',e.x,e.y+1,e.z);if(byPlayer){questKill(e);const k=(e.tier||0)+1;spawnDrop('essence',k,e.x,e.y+1,e.z);if((e.tier||0)>=3&&R()<0.4)spawnDrop('gems',1,e.x,e.y+1,e.z);floatText(e.x,e.y+1.5,e.z,ETIER[e.tier||0].n+' defeated','g')}}}
 function enemyUpdate(e,dt){if(e.dying){e.dying+=dt;if(e.dying>0.8)e.gone=true;return}if(!isNight()&&!e.burn)e.burn=0.01;if(e.burn){e.burn+=dt;if(e.burn>2)e.gone=true;return}
  e.atk-=dt;e.hit=Math.max(0,e.hit-dt);let tx=null,tz=0,tg=null;const pd=inCave||player.dead?1e9:Math.hypot(player.x-e.x,player.z-e.z);
  if(pd<30){tx=player.x;tz=player.z;tg='p'}else{const n=nearestNPC(e.x,e.z,18);if(n){tx=n.x;tz=n.z;tg=n}}
@@ -275,7 +275,7 @@ function worldTick(dt){for(const v of villages)villageTick(v,dt);
  natureAcc+=dt;if(natureAcc>=4){natureTick(natureAcc);natureAcc=0}
  if(isNight()&&!inCave&&cyc()<DAYLEN-60){const maxE=Math.min(10,5+Math.floor(dayNum()/3));if(enemies.length<maxE&&R()<0.07*dt)spawnEnemy()}
  settleT-=dt;if(settleT<=0){settleT=rr(420,640);if(villages.length<12)spawnSettlers()}
- standTick(dt);diplomacyTick(dt);warTick(dt);firesTick(dt);animalsTick(dt);
+ standTick(dt);diplomacyTick(dt);warTick(dt);questsTick();firesTick(dt);animalsTick(dt);
  for(let i=npcs.length-1;i>=0;i--)if(npcs[i].gone)npcs.splice(i,1);
  for(let i=enemies.length-1;i>=0;i--)if(enemies[i].gone)enemies.splice(i,1)}
 
@@ -322,7 +322,7 @@ function weatherTick(dt){weather.t-=dt;if(weather.t<=0||!(weather.id in WXW[SEAS
  const ready=smooth(Math.max(0.3,tg.cloud-0.35),Math.max(0.35,tg.cloud-0.05),c.cloud);for(const k of['rain','snow','thunder','dark'])if(tg[k]>0)c[k]=Math.min(c[k],tg[k]*(k==='dark'?Math.max(ready,c.cloud*0.6):ready))}
 
 // ================= SAVE / LOAD =================
-const SAVE_V=6;
+const SAVE_V=6;// requests and standing were added without changing the save format: older saves just start with none
 function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100,r3=x=>Math.round(x*1000)/1000;
  const Hd=[];for(let k=0;k<H.length;k++)if(H[k]!==H0[k])Hd.push(k,r3(H[k]));
  const Wd=[];for(let k=0;k<WT.length;k++)if(WT[k]!==WT0[k])Wd.push(k,WT[k]);
@@ -331,13 +331,13 @@ function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100
  const fence=[];for(const[k,e]of FENCE)fence.push([k,e.v,e.f,e.gate?1:0,e.built?1:0]);
  const ch=[];for(const c of chunks)if(c.mod){const tr=[];for(const t of c.trees)tr.push(r1(t.x),r1(t.z),t.t,r2(t.s),r2(t.g),t.alive?1:0,Math.round(t.stump),r2(t.ry));const rk=[];for(const r of c.rocks)rk.push(r1(r.x),r1(r.z),r.kind,r2(r.s),r.alive?1:0,Math.round(r.dead),r2(r.ry));ch.push([c.id,tr,rk])}
  const builds=[];for(const c of chunks)for(const b of c.builds)builds.push([b.type,r2(b.x),r2(b.z),r2(b.y),r2(b.ry),r3(b.prog),b.tier,b.v,b.cap,b.cost,b.funded?1:0,b.work,0,b.kind||null,b.owner||null,b.len||null]);
- const vs=villages.map(v=>({id:v.id,name:v.name,x:v.x,z:v.z,stock:v.stock,gold:v.gold,tier:v.tier,mastery:v.mastery,tp:v.tp,people:v.people.map(p=>p.id),plots:v.plots,happy:v.happy,pending:v.pending,log:v.log,tMig:v.tMig,tLeave:v.tLeave,tSlow:v.tSlow,tDis:v.tDis,fishSpot:v.fishSpot,lastElect:v.lastElect,title:v.title,quarry:v.quarry,fields:v.fields,rel:v.rel,al:v.al,lord:v.lord,mil:v.mil,milPts:v.milPts,war:v.war,battle:v.battle,peaceT:v.peaceT,lastDay:v.lastDay,lastVote:v.lastVote,lastPlan:v.lastPlan,colonyT:v.colonyT,joinT:v.joinT,
+ const vs=villages.map(v=>({id:v.id,name:v.name,x:v.x,z:v.z,stock:v.stock,gold:v.gold,tier:v.tier,mastery:v.mastery,tp:v.tp,people:v.people.map(p=>p.id),plots:v.plots,happy:v.happy,pending:v.pending,log:v.log,tMig:v.tMig,tLeave:v.tLeave,tSlow:v.tSlow,tDis:v.tDis,fishSpot:v.fishSpot,lastElect:v.lastElect,title:v.title,quarry:v.quarry,fields:v.fields,rel:v.rel,al:v.al,lord:v.lord,mil:v.mil,milPts:v.milPts,war:v.war,battle:v.battle,peaceT:v.peaceT,lastDay:v.lastDay,lastVote:v.lastVote,reqs:v.reqs||[],lastPlan:v.lastPlan,colonyT:v.colonyT,joinT:v.joinT,
   elder:v.elder?{id:v.elder.id,name:v.elder.name,fem:v.elder.fem,tr:TRAITS.indexOf(v.elder.trait),g:GOALS.indexOf(v.elder.goal),since:v.elder.since}:null}));
  const ns=npcs.filter(n=>!n.gone&&n.v>=0).map(n=>({id:n.id,v:n.v,name:n.name,fem:n.fem,x:r2(n.x),z:r2(n.z),job:n.job,shirt:n.shirt,hair:n.hair,skin:n.skin,speed:n.speed,hp:n.hp,elder:n.elder,side:n.side,carry:n.carry==='coin'?null:n.carry,cn:n.cn,loot:n.loot,wallet:Math.round(n.wallet||0),pers:n.pers,tw:n.tw,soldier:n.soldier,shopOwn:n.shopOwn,maxhp:n.maxhp}));
  const pcs=[];for(const c of chunks)for(const p of c.pieces||[])pcs.push([p.t,r2(p.x),r2(p.y),r2(p.z),r2(p.ry),p.d?JSON.parse(JSON.stringify(p.d)):null,p===stand.b?1:0]);
  const ans=animals.filter(a=>a.v>=0).map(a=>[a.sp,r1(a.x),r1(a.z),a.v,a.pen?villages[a.v].fields.indexOf(a.pen):-1]);
  const P=player,ret=inCave&&P.ret;
- const pl={x:ret?ret.x:P.x,z:ret?ret.z:P.z,yaw:P.yaw,pitch:P.pitch,hp:Math.max(P.hp,20),food:P.food,water:P.water,gold:P.gold,inv:P.inv,armor:P.armor,sel:P.sel,seedSel:P.seedSel,spawn:P.spawn};
+ const pl={x:ret?ret.x:P.x,z:ret?ret.z:P.z,yaw:P.yaw,pitch:P.pitch,hp:Math.max(P.hp,20),food:P.food,water:P.water,gold:P.gold,inv:P.inv,armor:P.armor,rep:P.rep||{},qDone:P.qDone||0,qid,sel:P.sel,seedSel:P.seedSel,spawn:P.spawn};
  return{v:SAVE_V,at:Date.now(),totalT,nid,settleT,usedV:[...usedV],weather:{id:weather.id,t:weather.t},Hd,Wd,Od,farm,fence,ch,builds,vs,ns,pl,pcs,ans,stand:{stock:stand.stock,price:stand.price,recent:stand.recent},caves:caves.map(c=>({rocks:c.rocks,t:c.t}))}}
 function applySave(S){totalT=S.totalT;nid=S.nid;settleT=S.settleT;for(const n of S.usedV)usedV.add(n);weather.id=S.weather.id;weather.t=S.weather.t;Object.assign(weather.cur,WXT[weather.id]);SEASON=seasonOf(totalT);
  for(let i=0;i<S.Hd.length;i+=2)H[S.Hd[i]]=S.Hd[i+1];for(let i=0;i<S.Wd.length;i+=2)WT[S.Wd[i]]=S.Wd[i+1];OCC.fill(0);for(let i=0;i<S.Od.length;i+=2)OCC[S.Od[i]]=S.Od[i+1];
@@ -355,7 +355,7 @@ function applySave(S){totalT=S.totalT;nid=S.nid;settleT=S.settleT;for(const n of
  animals.length=0;for(const[sp,x,z,vid,pi]of S.ans||[]){const v=villages[vid];animals.push(makeAnimal(sp,x,z,vid,v&&pi>=0?v.fields[pi]:null))}
  npcs.length=0;enemies.length=0;for(const d of S.ns){const n=Object.assign(makePerson(d.v,d.x,d.z),d);n.st='idle';n.t=rr(0.2,2);n.y=getH(n.x,n.z);npcs.push(n);const v=villages[n.v];if(v)v.people.push(n)}
  for(const v of villages)recalcMods(v);
- Object.assign(player,S.pl);if(!player.armor)player.armor={helm:null,chest:null,legs:null,boots:null};player.y=getH(player.x,player.z);player.ret=null;player.dead=false;
+ Object.assign(player,S.pl);if(!player.armor)player.armor={helm:null,chest:null,legs:null,boots:null};if(S.pl.qid)qid=S.pl.qid;delete player.qid;if(!player.rep)player.rep={};player.y=getH(player.x,player.z);player.ret=null;player.dead=false;
  stand.stock=S.stand.stock||{};stand.price=S.stand.price||{};stand.recent=S.stand.recent||{};stand.customers=0;
  S.caves.forEach((c,i)=>{if(caves[i]){caves[i].rocks=c.rocks;caves[i].t=c.t}});
  for(const c of chunks){chunkBounds(c);c.dirty=true}}

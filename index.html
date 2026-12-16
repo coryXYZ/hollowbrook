@@ -95,6 +95,8 @@ input[type=number]{width:72px;font:700 16px Silkscreen;background:#0e0e12;color:
 .scale{position:relative;height:12px;border-radius:3px;background:linear-gradient(90deg,#3ddc6a,#e8d24a 50%,#ef4444);flex:1 1 160px}
 .scale u{position:absolute;top:-4px;width:4px;height:20px;background:#fff;border:1px solid #000;margin-left:-2px}
 .close{float:right}
+.qrow{display:flex;gap:10px;align-items:center;padding:9px 10px;margin:6px 0;border:1px solid #2f2f3a;border-radius:8px;background:#17171d}.qrow.on{border-color:var(--pur);background:#1d1a2a}
+.qt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:13px}.qt b{font-size:15px}.qt .bar{margin-top:4px}.qp{min-width:60px;text-align:center}
 #pcard.wide{width:min(1180px,96vw)}
 .invwrap{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(280px,380px);gap:18px;align-items:start}
 @media (max-width:900px){.invwrap{grid-template-columns:1fr}}
@@ -1089,7 +1091,7 @@ function tradeArrive(n,v){const o=villages[n.tv];if(o&&n.carry&&n.carry!=='coin'
 function spawnEnemy(){for(let t=0;t<14;t++){const a=R()*TAU,d=rr(45,110),x=player.x+Math.cos(a)*d,z=player.z+Math.sin(a)*d,r=Math.hypot(x,z);if(forestD(x,z)<(r>450?0.35:0.72))continue;const h=getH(x,z);if(h<wsAt(x,z)+0.8||r>600)continue;if(villages.some(v=>Math.hypot(v.x-x,v.z-z)<90))continue;
  const tr=tierAt(x,z),E=ETIER[tr];enemies.push({x,z,y:h,tier:tr,hp:E.hp,max:E.hp,dmg:E.dmg,sp:E.sp,t:0,tx:x,tz:z,ry:0,walk:0,atk:0,home:{x,z},hit:0,dying:0,burn:0,kx:0,kz:0});return}}
 function hurtEnemy(e,dmg,fx,fz,byPlayer){if(e.dying||e.burn)return;e.hp-=dmg;e.hit=0.25;const dx=e.x-fx,dz=e.z-fz,d=Math.hypot(dx,dz)||1;e.kx=dx/d*9;e.kz=dz/d*9;
- if(e.hp<=0){e.dying=0.01;sfx('shadeDie',e.x,e.y+1,e.z);if(byPlayer){const k=(e.tier||0)+1;spawnDrop('essence',k,e.x,e.y+1,e.z);if((e.tier||0)>=3&&R()<0.4)spawnDrop('gems',1,e.x,e.y+1,e.z);floatText(e.x,e.y+1.5,e.z,ETIER[e.tier||0].n+' defeated','g')}}}
+ if(e.hp<=0){e.dying=0.01;sfx('shadeDie',e.x,e.y+1,e.z);if(byPlayer){questKill(e);const k=(e.tier||0)+1;spawnDrop('essence',k,e.x,e.y+1,e.z);if((e.tier||0)>=3&&R()<0.4)spawnDrop('gems',1,e.x,e.y+1,e.z);floatText(e.x,e.y+1.5,e.z,ETIER[e.tier||0].n+' defeated','g')}}}
 function enemyUpdate(e,dt){if(e.dying){e.dying+=dt;if(e.dying>0.8)e.gone=true;return}if(!isNight()&&!e.burn)e.burn=0.01;if(e.burn){e.burn+=dt;if(e.burn>2)e.gone=true;return}
  e.atk-=dt;e.hit=Math.max(0,e.hit-dt);let tx=null,tz=0,tg=null;const pd=inCave||player.dead?1e9:Math.hypot(player.x-e.x,player.z-e.z);
  if(pd<30){tx=player.x;tz=player.z;tg='p'}else{const n=nearestNPC(e.x,e.z,18);if(n){tx=n.x;tz=n.z;tg=n}}
@@ -1122,7 +1124,7 @@ function worldTick(dt){for(const v of villages)villageTick(v,dt);
  natureAcc+=dt;if(natureAcc>=4){natureTick(natureAcc);natureAcc=0}
  if(isNight()&&!inCave&&cyc()<DAYLEN-60){const maxE=Math.min(10,5+Math.floor(dayNum()/3));if(enemies.length<maxE&&R()<0.07*dt)spawnEnemy()}
  settleT-=dt;if(settleT<=0){settleT=rr(420,640);if(villages.length<12)spawnSettlers()}
- standTick(dt);diplomacyTick(dt);warTick(dt);firesTick(dt);animalsTick(dt);
+ standTick(dt);diplomacyTick(dt);warTick(dt);questsTick();firesTick(dt);animalsTick(dt);
  for(let i=npcs.length-1;i>=0;i--)if(npcs[i].gone)npcs.splice(i,1);
  for(let i=enemies.length-1;i>=0;i--)if(enemies[i].gone)enemies.splice(i,1)}
 
@@ -1169,7 +1171,7 @@ function weatherTick(dt){weather.t-=dt;if(weather.t<=0||!(weather.id in WXW[SEAS
  const ready=smooth(Math.max(0.3,tg.cloud-0.35),Math.max(0.35,tg.cloud-0.05),c.cloud);for(const k of['rain','snow','thunder','dark'])if(tg[k]>0)c[k]=Math.min(c[k],tg[k]*(k==='dark'?Math.max(ready,c.cloud*0.6):ready))}
 
 // ================= SAVE / LOAD =================
-const SAVE_V=6;
+const SAVE_V=6;// requests and standing were added without changing the save format: older saves just start with none
 function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100,r3=x=>Math.round(x*1000)/1000;
  const Hd=[];for(let k=0;k<H.length;k++)if(H[k]!==H0[k])Hd.push(k,r3(H[k]));
  const Wd=[];for(let k=0;k<WT.length;k++)if(WT[k]!==WT0[k])Wd.push(k,WT[k]);
@@ -1178,13 +1180,13 @@ function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100
  const fence=[];for(const[k,e]of FENCE)fence.push([k,e.v,e.f,e.gate?1:0,e.built?1:0]);
  const ch=[];for(const c of chunks)if(c.mod){const tr=[];for(const t of c.trees)tr.push(r1(t.x),r1(t.z),t.t,r2(t.s),r2(t.g),t.alive?1:0,Math.round(t.stump),r2(t.ry));const rk=[];for(const r of c.rocks)rk.push(r1(r.x),r1(r.z),r.kind,r2(r.s),r.alive?1:0,Math.round(r.dead),r2(r.ry));ch.push([c.id,tr,rk])}
  const builds=[];for(const c of chunks)for(const b of c.builds)builds.push([b.type,r2(b.x),r2(b.z),r2(b.y),r2(b.ry),r3(b.prog),b.tier,b.v,b.cap,b.cost,b.funded?1:0,b.work,0,b.kind||null,b.owner||null,b.len||null]);
- const vs=villages.map(v=>({id:v.id,name:v.name,x:v.x,z:v.z,stock:v.stock,gold:v.gold,tier:v.tier,mastery:v.mastery,tp:v.tp,people:v.people.map(p=>p.id),plots:v.plots,happy:v.happy,pending:v.pending,log:v.log,tMig:v.tMig,tLeave:v.tLeave,tSlow:v.tSlow,tDis:v.tDis,fishSpot:v.fishSpot,lastElect:v.lastElect,title:v.title,quarry:v.quarry,fields:v.fields,rel:v.rel,al:v.al,lord:v.lord,mil:v.mil,milPts:v.milPts,war:v.war,battle:v.battle,peaceT:v.peaceT,lastDay:v.lastDay,lastVote:v.lastVote,lastPlan:v.lastPlan,colonyT:v.colonyT,joinT:v.joinT,
+ const vs=villages.map(v=>({id:v.id,name:v.name,x:v.x,z:v.z,stock:v.stock,gold:v.gold,tier:v.tier,mastery:v.mastery,tp:v.tp,people:v.people.map(p=>p.id),plots:v.plots,happy:v.happy,pending:v.pending,log:v.log,tMig:v.tMig,tLeave:v.tLeave,tSlow:v.tSlow,tDis:v.tDis,fishSpot:v.fishSpot,lastElect:v.lastElect,title:v.title,quarry:v.quarry,fields:v.fields,rel:v.rel,al:v.al,lord:v.lord,mil:v.mil,milPts:v.milPts,war:v.war,battle:v.battle,peaceT:v.peaceT,lastDay:v.lastDay,lastVote:v.lastVote,reqs:v.reqs||[],lastPlan:v.lastPlan,colonyT:v.colonyT,joinT:v.joinT,
   elder:v.elder?{id:v.elder.id,name:v.elder.name,fem:v.elder.fem,tr:TRAITS.indexOf(v.elder.trait),g:GOALS.indexOf(v.elder.goal),since:v.elder.since}:null}));
  const ns=npcs.filter(n=>!n.gone&&n.v>=0).map(n=>({id:n.id,v:n.v,name:n.name,fem:n.fem,x:r2(n.x),z:r2(n.z),job:n.job,shirt:n.shirt,hair:n.hair,skin:n.skin,speed:n.speed,hp:n.hp,elder:n.elder,side:n.side,carry:n.carry==='coin'?null:n.carry,cn:n.cn,loot:n.loot,wallet:Math.round(n.wallet||0),pers:n.pers,tw:n.tw,soldier:n.soldier,shopOwn:n.shopOwn,maxhp:n.maxhp}));
  const pcs=[];for(const c of chunks)for(const p of c.pieces||[])pcs.push([p.t,r2(p.x),r2(p.y),r2(p.z),r2(p.ry),p.d?JSON.parse(JSON.stringify(p.d)):null,p===stand.b?1:0]);
  const ans=animals.filter(a=>a.v>=0).map(a=>[a.sp,r1(a.x),r1(a.z),a.v,a.pen?villages[a.v].fields.indexOf(a.pen):-1]);
  const P=player,ret=inCave&&P.ret;
- const pl={x:ret?ret.x:P.x,z:ret?ret.z:P.z,yaw:P.yaw,pitch:P.pitch,hp:Math.max(P.hp,20),food:P.food,water:P.water,gold:P.gold,inv:P.inv,armor:P.armor,sel:P.sel,seedSel:P.seedSel,spawn:P.spawn};
+ const pl={x:ret?ret.x:P.x,z:ret?ret.z:P.z,yaw:P.yaw,pitch:P.pitch,hp:Math.max(P.hp,20),food:P.food,water:P.water,gold:P.gold,inv:P.inv,armor:P.armor,rep:P.rep||{},qDone:P.qDone||0,qid,sel:P.sel,seedSel:P.seedSel,spawn:P.spawn};
  return{v:SAVE_V,at:Date.now(),totalT,nid,settleT,usedV:[...usedV],weather:{id:weather.id,t:weather.t},Hd,Wd,Od,farm,fence,ch,builds,vs,ns,pl,pcs,ans,stand:{stock:stand.stock,price:stand.price,recent:stand.recent},caves:caves.map(c=>({rocks:c.rocks,t:c.t}))}}
 function applySave(S){totalT=S.totalT;nid=S.nid;settleT=S.settleT;for(const n of S.usedV)usedV.add(n);weather.id=S.weather.id;weather.t=S.weather.t;Object.assign(weather.cur,WXT[weather.id]);SEASON=seasonOf(totalT);
  for(let i=0;i<S.Hd.length;i+=2)H[S.Hd[i]]=S.Hd[i+1];for(let i=0;i<S.Wd.length;i+=2)WT[S.Wd[i]]=S.Wd[i+1];OCC.fill(0);for(let i=0;i<S.Od.length;i+=2)OCC[S.Od[i]]=S.Od[i+1];
@@ -1202,7 +1204,7 @@ function applySave(S){totalT=S.totalT;nid=S.nid;settleT=S.settleT;for(const n of
  animals.length=0;for(const[sp,x,z,vid,pi]of S.ans||[]){const v=villages[vid];animals.push(makeAnimal(sp,x,z,vid,v&&pi>=0?v.fields[pi]:null))}
  npcs.length=0;enemies.length=0;for(const d of S.ns){const n=Object.assign(makePerson(d.v,d.x,d.z),d);n.st='idle';n.t=rr(0.2,2);n.y=getH(n.x,n.z);npcs.push(n);const v=villages[n.v];if(v)v.people.push(n)}
  for(const v of villages)recalcMods(v);
- Object.assign(player,S.pl);if(!player.armor)player.armor={helm:null,chest:null,legs:null,boots:null};player.y=getH(player.x,player.z);player.ret=null;player.dead=false;
+ Object.assign(player,S.pl);if(!player.armor)player.armor={helm:null,chest:null,legs:null,boots:null};if(S.pl.qid)qid=S.pl.qid;delete player.qid;if(!player.rep)player.rep={};player.y=getH(player.x,player.z);player.ret=null;player.dead=false;
  stand.stock=S.stand.stock||{};stand.price=S.stand.price||{};stand.recent=S.stand.recent||{};stand.customers=0;
  S.caves.forEach((c,i)=>{if(caves[i]){caves[i].rocks=c.rocks;caves[i].t=c.t}});
  for(const c of chunks){chunkBounds(c);c.dirty=true}}
@@ -1618,7 +1620,7 @@ function villageDaily(v){const ppl=v.people;if(!ppl.length)return;
  for(const p of ppl){const pay=Math.min(v.wage,Math.max(0,v.gold)/ppl.length*0.3);v.gold-=pay;const tax=pay*v.tax;p.wallet=(p.wallet||0)+pay-tax;v.gold+=tax;
   const fp=Math.max(1,price(v,'crops')*0.5);if(p.wallet>=fp){p.wallet-=fp;v.gold+=fp}}
  if(v.lord>=0&&villages[v.lord]&&villages[v.lord].people.length){const tr=Math.max(0,v.gold*0.12);v.gold-=tr;villages[v.lord].gold+=tr}
- shopDesire(v);expansion(v);planInfra(v);livestock(v)}
+ shopDesire(v);expansion(v);planInfra(v);livestock(v);requestsDaily(v)}
 function societyTick(v,dt){const ev=elderVec(v);v.tax=clamp(0.08+ev[1]*0.15-ev[2]*0.06,0.02,0.35);v.wage=Math.max(1,2+ev[2]*1.5+ev[4]*0.5+(v.gold>300?1:0)-(v.gold<40?1.5:0));
  const day=Math.floor(totalT/DAYLEN);if(v.lastDay!==day&&!isNight()){v.lastDay=day;villageDaily(v)}
  v.peaceT=Math.max(0,(v.peaceT||0)-dt);milTick(v,dt);
@@ -1758,6 +1760,47 @@ function dockGeo(len,stage){const p=[],L=stage<4?len*(stage+1)/4:len;p.push(part
 const boatGeo=merge([part(G.box,0,0.12,0,1.1,0.3,2.6,0x8b5a2b),part(G.box,0.52,0.32,0,0.08,0.3,2.6,0x6b4a2e),part(G.box,-0.52,0.32,0,0.08,0.3,2.6,0x6b4a2e),part(G.box,0,0.32,1.25,1.1,0.3,0.1,0x6b4a2e),part(G.cone4,0,0.2,1.55,0.55,0.6,0.3,0x8b5a2b,Math.PI/4,Math.PI/2),part(G.box,0,0.3,0.4,1,0.06,0.3,0xa07a4a),part(G.box,0.75,0.4,0,0.05,0.05,1.8,0xc8a070,0,0,0.3),part(G.box,-0.75,0.4,0,0.05,0.05,1.8,0xc8a070,0,0,-0.3)]);
 const boatPool=[];for(let i=0;i<8;i++){const m=new THREE.Mesh(boatGeo,MV);m.castShadow=true;m.visible=false;scene.add(m);boatPool.push(m)}
 function renderBoats(){let u=0;if(!inCave)for(const v of villages){const bt=v.boat;if(!bt||u>=boatPool.length)continue;if(Math.hypot(bt.x-player.x,bt.z-player.z)>220)continue;const m=boatPool[u++];m.visible=true;m.position.set(bt.x,wsAt(bt.x,bt.z)-0.05+Math.sin(totalT*1.5+v.id)*0.04,bt.z);m.rotation.set(Math.sin(totalT*1.2)*0.03,bt.ry,0)}for(;u<boatPool.length;u++)boatPool[u].visible=false}
+// ================= REQUESTS (quests) AND YOUR STANDING WITH EACH VILLAGE =================
+// Every village posts up to three requests: deliveries of fish, cooked food or materials, and bounties on shades.
+// Finishing them pays gold and raises your standing there, which improves market prices and how readily villagers buy from your stand.
+let qid=1;
+const REPN=[[-100,'Distrusted','#ff8a7a'],[-15,'Stranger','#cccccc'],[10,'Known','#d8e8a0'],[30,'Liked','#b8f0a0'],[55,'Trusted','#7aff9a'],[80,'Honored','#ffd84a']];
+const repOf=v=>(player.rep&&player.rep[v.id])||0;
+function repLabel(v){const r=repOf(v);let o=REPN[0];for(const e of REPN)if(r>=e[0])o=e;return o}
+function addRep(v,d){if(!v)return;player.rep=player.rep||{};const b=repLabel(v)[1];player.rep[v.id]=clamp(repOf(v)+d,-100,100);const a=repLabel(v)[1];if(a!==b&&d>0)toast(v.name+' now sees you as '+a.toLowerCase()+'.')}
+const repMul=v=>repOf(v)/100;// -1..1
+const QASK=['{who} wants {n} {what} for {why}.','{who} is asking for {n} {what}. It\'s for {why}.','{who} needs {n} {what} for {why}.'];
+const QWHY={fish:['a family dinner','the tavern','a feast','drying for winter'],dish:['a sick neighbour','the builders\' lunch','a birthday','the elder\'s table'],mat:['a new roof','fence repairs','the workshop','a cart'],crop:['the bakery','seed stock','the market stall','winter stores']};
+function qName(q){if(q.type==='bounty')return ETIER[q.tier].n+(q.n>1?'s':'');return prodName(q.k)}
+function qHave(q){if(q.type==='bounty')return q.have||0;let n=countItem(s=>prodOf(s.id)===q.k);const b=bucketOf();if(b)for(const s of contArr('bucket'))if(s&&prodOf(s.id)===q.k)n+=s.n;return n}
+function genRequest(v){const d0=Math.hypot(v.x,v.z),ppl=v.people.filter(p=>!p.soldier);if(!ppl.length)return null;const who=pick(ppl),roll=R();let q;
+ if(roll<0.36){const pool=FISH.filter(f=>(f.w==='any'||f.w==='lake'||f.w==='river')&&f.s.includes(SEASON)&&f.r>=8);if(!pool.length)return null;const f=pick(pool),n=f.r>=20?ri(2,4):ri(1,2);q={type:'deliver',cat:'fish',k:f.n,n,gold:Math.round(f.v*n*1.9+6)}}
+ else if(roll<0.56){const ds=['grilled_fish','fish_stew','flatbread','veggie_soup','baked_potato','roast_carrot','porridge','fried_egg','steak','roast_chicken','mushroom_soup','berry_jam'].filter(k=>IT[k]);const k=pick(ds),n=ri(1,3);q={type:'deliver',cat:'dish',k,n,gold:Math.round(IT[k].price*n*2+8)}}
+ else if(roll<0.74){const k=pick(['wood','wood','stone','plank','leather','brick'].filter(k=>IT[k])),n=k==='leather'?ri(2,4):k==='plank'||k==='brick'?ri(6,10):ri(10,16);q={type:'deliver',cat:'mat',k,n,gold:Math.round(Math.max(1.2,IT[k].price)*n*1.6+6)}}
+ else if(roll<0.86){const k=pick(['wheat','carrot','potato','pumpkin','berries','mushroom','egg','milk'].filter(k=>IT[k])),n=ri(3,6);q={type:'deliver',cat:'crop',k,n,gold:Math.round(Math.max(2,IT[k].price)*n*1.8+5)}}
+ else{const tier=d0>330?2:d0>200?1:R()<0.3?1:0,n=tier?ri(1,2):ri(2,4);q={type:'bounty',tier,n,have:0,gold:(18+tier*22)*n}}
+ q.id=qid++;q.v=v.id;q.who=who.name;q.rep=q.type==='bounty'?8+q.tier*4:6;q.exp=totalT+DAYLEN*rr(2.5,4);
+ q.text=q.type==='bounty'?who.name+' wants '+q.n+' '+qName(q).toLowerCase()+' hunted down. They have been prowling near '+v.name+' at night.':pick(QASK).replace('{who}',who.name).replace('{n}',q.n).replace('{what}',qName(q).toLowerCase()).replace('{why}',pick(QWHY[q.cat]));return q}
+function requestsDaily(v){v.reqs=(v.reqs||[]).filter(q=>q.exp>totalT||q.taken);if(v.people.length<3)return;let guard=0;while(v.reqs.filter(q=>!q.taken).length<3&&guard++<8){const q=genRequest(v);if(q&&!v.reqs.some(o=>o.type===q.type&&o.k===q.k&&o.tier===q.tier))v.reqs.push(q)}}
+const activeQ=()=>{const o=[];for(const v of villages)for(const q of v.reqs||[])if(q.taken)o.push(q);return o};
+function questAccept(v,id){const q=(v.reqs||[]).find(q=>q.id===id);if(!q||q.taken)return;if(activeQ().length>=6){toast('You already have six requests. Finish or drop one first.');return}q.taken=true;q.exp=Math.max(q.exp,totalT+DAYLEN*3);if(q.type==='bounty')q.have=0;sfx('ui');toast('Accepted: '+q.n+' '+qName(q).toLowerCase()+' for '+v.name+'.')}
+function questDrop(v,id){const q=(v.reqs||[]).find(q=>q.id===id);if(!q)return;v.reqs=v.reqs.filter(o=>o!==q);addRep(v,-2)}
+function questTurnIn(v,id){const q=(v.reqs||[]).find(q=>q.id===id);if(!q||!q.taken||qHave(q)<q.n)return;
+ if(q.type==='deliver'){let left=q.n;const b=bucketOf();if(b){const arr=contArr('bucket');for(let i=0;i<arr.length&&left>0;i++){const s=arr[i];if(s&&prodOf(s.id)===q.k){const k=Math.min(left,s.n);s.n-=k;left-=k;if(!s.n)arr[i]=null}}}if(left>0)removeItem(s=>prodOf(s.id)===q.k,left);
+  const g=q.cat==='fish'?'fish':q.cat==='crop'||q.cat==='dish'?'crops':IT[q.k]&&IT[q.k].good;if(g&&v.stock[g]!=null)v.stock[g]+=q.n}
+ player.gold+=q.gold;v.gold=Math.max(0,v.gold-q.gold*0.5);v.happy=Math.min(1,v.happy+0.02);v.reqs=v.reqs.filter(o=>o!==q);addRep(v,q.rep);player.qDone=(player.qDone||0)+1;sfx('coin');toast('Request complete! +'+q.gold+' gold from '+q.who+'.');log('You completed a request for '+q.who+' of '+v.name+'.',v);updHotbar()}
+function questKill(e){for(const q of activeQ())if(q.type==='bounty'&&(e.tier||0)>=q.tier&&q.have<q.n){q.have++;const v=villages[q.v];toast(q.have>=q.n?'Bounty done. Collect your reward in '+(v?v.name:'the village')+'.':'Bounty: '+q.have+' of '+q.n+' '+qName(q).toLowerCase()+'.');break}}
+function questsTick(){for(const v of villages){if(!v.reqs)continue;for(const q of v.reqs)if(q.taken&&q.exp<totalT){toast('A request for '+q.who+' of '+v.name+' ran out of time.');addRep(v,-3);q.dead=true}v.reqs=v.reqs.filter(q=>!q.dead)}}
+const qRow=(v,q,inV)=>{const have=Math.min(q.n,qHave(q)),done=have>=q.n,days=Math.max(0,(q.exp-totalT)/DAYLEN);
+ return'<div class="qrow'+(q.taken?' on':'')+'"><div class="qt"><b>'+(q.type==='bounty'?'Bounty: ':'')+q.n+' × '+esc(qName(q))+'</b><span>'+esc(q.text)+'</span><span class="mute">Reward '+q.gold+' gold · standing +'+q.rep+' · '+(days<1?'ends today':Math.ceil(days)+' days left')+(inV?'':' · '+esc(v.name))+'</span>'
+  +(q.taken?'<div class="bar"><i style="width:'+have/q.n*100+'%"></i></div>':'')+'</div>'
+  +(q.taken?(inV?'<button class="pri" data-a="qturn" data-q="'+q.id+'" '+(done?'':'disabled')+'>'+(done?'Hand in':have+' / '+q.n)+'</button>':'<b class="qp">'+have+' / '+q.n+'</b>')+'<button data-a="qdrop" data-q="'+q.id+'" data-v="'+v.id+'" aria-label="Drop this request">Drop</button>':'<button class="pri" data-a="qacc" data-q="'+q.id+'">Accept</button>')+'</div>'};
+function requestsHTML(v){const[,lab,col]=repLabel(v),r=repOf(v);let h='<div class="grid"><div>Your standing<b style="color:'+col+'">'+lab+'</b><div class="bar"><i style="width:'+(r+100)/2+'%"></i></div></div><div>Market prices<b>'+(r>=0?Math.round(r*0.15)+'% better':Math.round(-r*0.15)+'% worse')+'</b></div></div>';
+ const qs=v.reqs||[];h+='<h3>Requests</h3>'+(qs.length?qs.slice().sort((a,b)=>(b.taken?1:0)-(a.taken?1:0)).map(q=>qRow(v,q,true)).join(''):'<p class="mute">Nobody needs anything right now. New requests are posted each morning.</p>');return h}
+function openJournal(){openPanel('journal');renderJournal()}
+function renderJournal(){const qs=activeQ();let h='<button class="close" data-a="close">Close</button><h2>Journal</h2><p class="mute">Requests you have accepted. Hand them in at the village that asked. Requests completed so far: '+(player.qDone||0)+'.</p>';
+ h+=qs.length?qs.map(q=>qRow(villages[q.v],q,false)).join(''):'<p>You have no requests. Visit a village and look at its Requests tab.</p>';
+ h+='<h3>Standing</h3>'+villages.filter(v=>v.people.length).map(v=>{const[,lab,col]=repLabel(v);return'<div class="row"><span class="nm">'+esc(v.name)+'</span><b style="color:'+col+'">'+lab+'</b></div>'}).join('');$('pcard').innerHTML=h}
 // ================= SOUND: everything is synthesised live with Web Audio (no sound files) =================
 let AC=null,MASTER=null,SFXB=null,AMBB=null,REVIN=null,NBUF={},BED={},audioVol=0.8;
 try{const v=localStorage.getItem('hbvol');if(v!=null)audioVol=+v}catch(e){}
@@ -2133,7 +2176,7 @@ addEventListener('mouseup',e=>{if(e.button===0)mouseL=false});
 addEventListener('wheel',e=>{if(!running||paused||uiOpen)return;player.sel=(player.sel+(e.deltaY>0?1:-1)+8)%8;onSel()},{passive:true});
 addEventListener('keydown',e=>{if(!running)return;const tag=e.target&&e.target.tagName;if(tag==='INPUT')return;
  if(e.code==='Tab')e.preventDefault();
- if(uiOpen){if(e.code==='Escape'||e.code==='KeyE'||e.code==='KeyH'||((e.code==='Tab'||e.code==='KeyI')&&(panelKind==='inv'||panelKind==='cook')))closePanel();return}
+ if(uiOpen){if(e.code==='Escape'||e.code==='KeyE'||e.code==='KeyH'||(e.code==='KeyJ'&&panelKind==='journal')||((e.code==='Tab'||e.code==='KeyI')&&(panelKind==='inv'||panelKind==='cook')))closePanel();return}
  if(mapOpen){if(e.code==='KeyM'||e.code==='Escape'){mapOpen=false;$('mapw').hidden=true;requestLock()}return}
  if(paused){if(e.code==='Escape')resume();return}
  keys[e.code]=true;
@@ -2142,7 +2185,7 @@ addEventListener('keydown',e=>{if(!running)return;const tag=e.target&&e.target.t
  else if(e.code==='KeyQ')dropOne();
  else if(e.code==='Tab'||e.code==='KeyI')openInventory(null);
  else if(e.code==='KeyM'){mapOpen=true;drawMap();$('mapw').hidden=false;unlockSelf()}
- else if(e.code==='KeyH')openHelp();else if(e.code==='Escape'&&noLock)showPause();
+ else if(e.code==='KeyH')openHelp();else if(e.code==='KeyJ')openJournal();else if(e.code==='Escape'&&noLock)showPause();
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=false});
@@ -2309,7 +2352,7 @@ function sendCustomer(){const sx=stand.b.x,sz=stand.b.z,c=[];for(const v of vill
 function shopVisit(n,v){stand.customers=Math.max(0,stand.customers-1);n.shopping=false;if(!stand.b)return;
  const P=standProducts(),avail=Object.keys(P);if(!avail.length){n.say='Sold out? Oh well.';n.sayT=3;return}
  let bestK=null,bp=-1;for(const k of avail){if(stand.price[k]==null)stand.price[k]=Math.round(fairPrice(k));const p=buyChance(stand.price[k],fairPrice(k))*(0.6+R()*0.8);if(p>bp){bp=p;bestK=k}}
- const p=buyChance(stand.price[bestK],fairPrice(bestK)),name=prodName(bestK);
+ const p=buyChance(stand.price[bestK],fairPrice(bestK)*(v?1+repMul(v)*0.2:1)),name=prodName(bestK);
  if(R()<p){const id=pick(P[bestK]),paid=Math.max(1,Math.round(stand.price[bestK]*sizeMul(id)));stand.stock[id]--;if(!stand.stock[id])delete stand.stock[id];player.gold+=paid;if(v){v.gold-=paid;n.carry='fish';n.cn=1}else n.wallet=Math.max(0,(n.wallet||0)-paid);stand.recent[bestK]=(stand.recent[bestK]||0)+1;
   floatText(stand.b.x,stand.b.y+3,stand.b.z,'+'+paid+'g '+IT[id].n,'g');sfx('coin');n.say=pick(['Thanks!','Looks fresh!','Dinner sorted.','Good price.']);n.sayT=3;if(uiOpen&&panelKind==='stand')renderStand()}
  else{n.say=p<0.25?'Way too pricey!':p<0.5?'Hmm, a bit much.':'Maybe next time.';n.sayT=3;floatText(stand.b.x,stand.b.y+3,stand.b.z,'No sale: '+name,'r')}}
@@ -2340,14 +2383,14 @@ function renderStand(){const P=player,lb=localBuyers(),Pr=standProducts(),ks=Obj
 function openVillage(v,tab){panelV=v;panelTab=tab;openPanel('village');renderVillage()}
 // village market prices follow the village's own supply and demand
 const mktMul=(v,id)=>{const d=IT[id];return d&&d.good&&BASEP[d.good]?price(v,d.good)/BASEP[d.good]:1};
-const buyPrice=(v,id)=>Math.max(1,Math.round(IT[id].price*mktMul(v,id)*1.1*T(v).price));
-const sellPrice=(v,id)=>Math.max(1,Math.floor(IT[id].price*mktMul(v,id)*(IT[id].cat==='fish'?0.5:0.75)));
+const buyPrice=(v,id)=>Math.max(1,Math.round(IT[id].price*mktMul(v,id)*1.1*T(v).price*(1-repMul(v)*0.15)));
+const sellPrice=(v,id)=>Math.max(1,Math.floor(IT[id].price*mktMul(v,id)*(IT[id].cat==='fish'?0.5:0.75)*(1+repMul(v)*0.15)));
 function marketGoods(v){const o=[];for(const k of['axe','pick','hoe','shovel','sword','rod','spear'])for(let t=0;t<=Math.min(5,v.tier);t++)if(IT[k+'_'+t])o.push(k+'_'+t);
  for(const s of ARMSL)for(let t=0;t<=Math.max(0,gearOf(v));t++)o.push(s+'_'+t);o.push('hammer','bucket','pot','seed_wheat','seed_carrot','seed_potato','seed_pumpkin','plank','p_campfire','p_bench','p_chest','p_bed');return o}
 const relRow=(v,o)=>{const[l,c]=relLabel(v,o);return'<div class="row"><span class="nm">'+esc(o.name)+' <span class="mute">('+titleOf(o)+', '+o.people.length+' people'+(o.lord>=0&&villages[o.lord]?', under '+esc(villages[o.lord].name):'')+')</span></span><b style="color:'+c+'">'+l+'</b><span class="mute">'+Math.round(relOf(v,o))+'</span></div>'};
 function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=v.lord>=0?villages[v.lord]:null;
  let h='<button class="close" data-a="close">Close</button><h2>'+esc(v.name)+'</h2><p class="mute">'+titleOf(v)+' · '+tierName(v)+' Age · Treasury '+Math.round(v.gold)+'g'+(lord?' · Part of the realm of '+esc(lord.name):'')+(vassalsOf(v).length?' · Rules '+vassalsOf(v).map(o=>esc(o.name)).join(', '):'')+'</p>';
- h+='<div class="tabs">'+[['info','Overview'],['eco','Economy'],['pol','Politics'],['market','Market']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
+ h+='<div class="tabs">'+[['info','Overview'],['req','Requests'],['eco','Economy'],['pol','Politics'],['market','Market']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
  if(panelTab==='info'){const food=Math.round(v.stock.crops+v.stock.fish+(v.stock.meat||0)),cap=housing(v);
   h+='<div class="grid"><div>Population<b>'+pop+'</b></div><div>Housing<b>'+cap+' beds</b></div><div>Happiness<b>'+Math.round(v.happy*100)+'%</b><div class="bar"><i style="width:'+v.happy*100+'%"></i></div></div><div>Food<b>'+food+(v.starving?' (starving)':'')+'</b></div><div>Waiting to move in<b>'+v.pending+'</b></div><div>Guard gear<b>'+(gearOf(v)<0?'None yet':ARMN[gearOf(v)])+'</b></div></div>';
   h+='<h3>Leadership</h3>';if(v.elder){const e=v.elder;h+='<p><b>'+rulerTitle(v,e.fem)+' '+esc(e.name)+'</b> — '+e.trait.n+'. '+e.trait.d+'</p><p class="mute">Goal: '+e.goal.n+'. Elections are held each new season.</p>'}else h+='<p class="mute">No leader yet. The village elects an elder once it reaches 8 people.</p>';
@@ -2357,6 +2400,7 @@ function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=
   h+='<h3>Stockpile</h3><div class="grid">'+Object.keys(v.stock).filter(k=>v.stock[k]>=1).map(k=>'<div>'+GNAME[k]+'<b>'+Math.floor(v.stock[k])+'</b></div>').join('')+'</div>';
   const jc={};for(const n of v.people)jc[n.job]=(jc[n.job]||0)+1;h+='<h3>Jobs</h3><p>'+Object.keys(jc).map(j=>jc[j]+' '+(JOBN[j]||j)+(jc[j]>1?'s':'')).join(' · ')+'</p>';
   h+='<h3>Recent events</h3>'+(v.log.length?v.log.slice(0,12).map(l=>'<p class="mute">'+esc(l)+'</p>').join(''):'<p class="mute">Quiet so far.</p>')}
+ else if(panelTab==='req')h+=requestsHTML(v);
  else if(panelTab==='eco'){const ppl=v.people,wal=ppl.reduce((s,p)=>s+(p.wallet||0),0),rich=ppl.slice().sort((a,b)=>(b.wallet||0)-(a.wallet||0)).slice(0,5);
   h+='<div class="grid"><div>Treasury<b>'+Math.round(v.gold)+'g</b></div><div>Daily wage<b>'+v.wage.toFixed(1)+'g</b></div><div>Tax<b>'+Math.round(v.tax*100)+'%</b></div><div>People\'s savings<b>'+Math.round(wal)+'g</b></div></div>';
   h+='<p class="mute">Everyone is paid a wage from the treasury each morning and pays tax back. Villagers buy food from the village market and spend their savings at shops here and in allied villages. Workers who bring goods to the market are paid for them.'+(lord?' A share of the treasury goes to '+esc(lord.name)+' as tribute.':'')+'</p>';
@@ -2384,7 +2428,7 @@ function openShop(b){panelShop=b;openPanel('shop');renderShop()}
 function renderShop(){const b=panelShop,v=villages[b.v],o=npcById(b.owner),P=player;let h='<button class="close" data-a="close">Close</button><h2>'+SHOPK[b.kind].n+'</h2><p class="mute">'+(o?esc(o.name)+"'s shop in ":'A shop in ')+esc(v?v.name:'')+'. Your gold: '+P.gold+'</p>';
  for(const id of shopItems(b)){const pr=shopPrice(b,id);h+='<div class="crow"><div class="sl small">'+iconSVG(id)+'</div><div class="cinfo"><b>'+esc(IT[id].n)+'</b><span>'+(IT[id].food?'food '+IT[id].food:IT[id].armor?'armor '+IT[id].armor:'')+'</span></div><button data-a="sbuy" data-k="'+id+'" '+(P.gold>=pr?'':'disabled')+'>'+pr+'g</button></div>'}
  $('pcard').innerHTML=h}
-function renderPanel(){if(panelKind==='stand')renderStand();else if(panelKind==='village')renderVillage();else if(panelKind==='shop')renderShop();else if(panelKind==='inv')renderInvPanel();else if(panelKind==='cook')renderCook()}
+function renderPanel(){if(panelKind==='journal')return renderJournal();if(panelKind==='stand')renderStand();else if(panelKind==='village')renderVillage();else if(panelKind==='shop')renderShop();else if(panelKind==='inv')renderInvPanel();else if(panelKind==='cook')renderCook()}
 $('pcard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const a=b.dataset.a,P=player,v=panelV,k=b.dataset.k;
  if(a==='close')return closePanel();
  if(panelKind==='inv'||panelKind==='cook')return;
@@ -2398,10 +2442,12 @@ $('pcard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  else if(a==='meal'){const mp=Math.max(3,Math.round(price(v,'crops')*2));if(P.gold>=mp){P.gold-=mp;v.gold+=mp;P.food=Math.min(100,P.food+35);v.stock.crops=Math.max(0,v.stock.crops-2)}}
  else if(a==='sell'){const pr=sellPrice(v,k);let n=b.dataset.n==='all'?countItem(k):1;n=Math.min(n,Math.floor(Math.max(0,v.gold)/pr));if(n<1){toast(v.name+" can't afford that right now.");return}removeItem(k,n);const g=IT[k].good;if(g&&BASEP[g])v.stock[g]=(v.stock[g]||0)+n*Math.max(0.2,IT[k].price/BASEP[g]);P.gold+=n*pr;v.gold-=n*pr;sfx('coin')}
  else if(a==='sellf'){let got=0;const arr=contArr('bucket');for(let i=0;i<arr.length;i++){const s=arr[i];if(!s)continue;const pr=sellPrice(v,s.id);while(s.n>0&&v.gold>=pr){s.n--;v.gold-=pr;P.gold+=pr;got+=pr;v.stock.fish++}if(!s.n)arr[i]=null}if(got)sfx('coin');else toast(v.name+" can't afford that right now.")}
- else if(a==='give'){const g=b.dataset.g;if(removeItem(g,10)){v.stock[g]+=10;v.happy=Math.min(1,v.happy+0.02);toast(v.name+' thanks you for the '+g+'.')}}
+ else if(a==='qacc')questAccept(v,+b.dataset.q);else if(a==='qturn')questTurnIn(v,+b.dataset.q);else if(a==='qdrop'){const qv=villages[+b.dataset.v];if(qv)questDrop(qv,+b.dataset.q)}
+ else if(a==='give'){const g=b.dataset.g;if(removeItem(g,10)){v.stock[g]+=10;v.happy=Math.min(1,v.happy+0.02);addRep(v,2);toast(v.name+' thanks you for the '+g+'.')}}
  renderPanel();updHotbar()});
 function openHelp(){openPanel('help');$('pcard').innerHTML='<button class="close" data-a="close">Close</button><h2>Field guide</h2>'
- +'<h3>Controls</h3><p>WASD to move, mouse to look, left click to use what you hold, right click for its second use. 1–8 or the mouse wheel pick a hotbar slot. Tab or I opens your inventory and crafting. E uses things, F eats, Q drops one item, R turns a building piece, M opens the map, Esc pauses.</p>'
+ +'<h3>Controls</h3><p>WASD to move, mouse to look, left click to use what you hold, right click for its second use. 1–8 or the mouse wheel pick a hotbar slot. Tab or I opens your inventory and crafting. E uses things, F eats, Q drops one item, R turns a building piece, M opens the map, J opens your journal, Esc pauses.</p>'
+ +'<h3>Requests and standing</h3><p>Each village posts requests on its Requests tab: fish, cooked food, materials, or bounties on shades. Accept up to six, then hand them in at the village that asked. Each one pays gold and raises your standing there. Higher standing gets you better market prices and makes those villagers keener to buy from your stand. Dropping a request or letting it run out lowers your standing a little.</p>'
  +'<h3>Inventory and crafting</h3><p>You have 16 slots that each hold up to 16 of an item, plus four armor slots. Drag items between slots; right click splits a stack and shift click moves it. Craft tools, weapons, armor and building pieces from the crafting list. Some recipes need a workbench, furnace or anvil close by, which you build yourself.</p>'
  +'<h3>Building</h3><p>Hold a building piece and an aqua outline shows where it will go. Walls snap to the edges of floors and foundations, and pieces can sit on top of each other. Left click places it, R or right click turns it. A builder\'s hammer takes a piece down and gives it back.</p>'
  +'<h3>Fishing, cooking and your stand</h3><p>Cast into lakes, rivers or cave pools. Rivers flow downhill and carry your bobber with the current. Fish go into your bucket. Grill fish and meat on a campfire, hang a pot over it for stews and soups, or smoke fish and meat on a smoker. At your stand, each kind of fish has one price; small ones sell for a little less and large ones for a little more.</p>'
@@ -2671,6 +2717,7 @@ function newGame(){const l0=lakes[0];let sp=null;for(let a=0;a<96&&!sp;a++){cons
  for(const n of npcs){const v=villages[n.v];if(v){n.x=v.x+rr(-6,6);n.z=v.z+rr(-6,6);n.y=getH(n.x,n.z)}else n.gone=true}
  for(const v of villages)tryCreateField(v);SEASON=seasonOf(totalT);
  player.inv=Array(16).fill(null);player.armor={helm:null,chest:null,legs:null,boots:null};
+ player.rep={};player.qDone=0;qid=1;for(const v of villages)requestsDaily(v);
  for(const[id,n,d]of[['rod_0',1],['bucket',1,{cap:3}],['p_stand',1],['seed_wheat',4],['seed_carrot',4]])if(IT[id]&&n)addItem(id,n,d);addItem('berries',6);addItem('p_campfire',1);
  begin()}
 function begin(){drawMapBase();buildHotbar();updHotbar();camera.position.set(player.x,player.y+1.65,player.z);camera.rotation.set(player.pitch,player.yaw,0);wasNight=isNight();
