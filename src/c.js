@@ -114,6 +114,8 @@ const fernG=merge([0,1,2,3,4,5].map(i=>part(G.cone4,Math.cos(i*1.05)*0.35,0.25,M
 const flowerG=merge([part(G.cyl5,0,0.2,0,0.025,0.4,0.025,0x4f9a3a),part(G.ico,0,0.45,0,0.12,0.1,0.12)]);
 const mushG=merge([part(G.cyl6,0,0.12,0,0.06,0.24,0.06,0xf2ead8),part(G.cone6,0,0.3,0,0.2,0.16,0.2)]);
 const logG=merge([part(G.cyl6,0,0.32,0,0.32,3.2,0.32,null,0,0,Math.PI/2),part(G.cyl6,1.62,0.32,0,0.27,0.04,0.27,0xd9b98a,0,0,Math.PI/2),part(G.box,0.6,0.5,0.25,0.12,0.5,0.12,null,0,0.6)]);
+// rock outcrops that jut from cliff faces: slabs, blocks and wedges
+const cragG=aoY(merge([part(G.dode,0,0.5,0,1.5,1.1,1.2,null,0.3),part(G.box,0.9,0.9,0.2,1.6,0.7,1.3,null,0.5,0.15,0.2),part(G.box,-0.8,0.25,0.5,1.3,0.9,1,null,-0.4,-0.1,0.1),part(G.dode,0.2,1.3,-0.5,0.9,0.7,0.8,null,1)]),-0.3,1.4,0.55);
 const pebbleG=merge([part(G.dode,0,0.05,0,0.22,0.14,0.18)]);
 const reedG=merge([0,1,2,3,4].map(i=>part(G.cyl5,Math.cos(i*1.3)*0.25,0.75,Math.sin(i*1.3)*0.25,0.035,1.5+(i%2)*0.4,0.035,null,0,Math.cos(i)*0.12,Math.sin(i)*0.12)).concat([part(G.cyl5,0.25,1.55,0,0.07,0.3,0.07,0x6b4423),part(G.cyl5,-0.2,1.7,0.1,0.07,0.3,0.07,0x6b4423)]));
 const lilyG=merge([part(G.cyl8,0,0,0,0.55,0.03,0.55)]);
@@ -156,7 +158,7 @@ function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
  else if(st===1&&OCC[k]===3)c=_gc.setHex(S===3?0xd8d2c8:0xb39066);
  else if(st===1&&OCC[k]===6)c=_gc.setHex(S===3?0xe0e6ea:0x7a9a48);
  else if((h>80&&sl<1.3)||(S===3&&sl<1.25))c=_gc.setHex(0xf2f6f8).multiplyScalar(0.94+noise(x/9,z/9)*0.08);
- else if(sl>1.05||(h>36&&BIO[k]!==3)){c=_gc.setHex(0x7d838c).lerp(_gc2.setHex(0x978e7f),0.5+0.5*Math.sin(h*0.55));if(sl<1.4&&h<60)c.lerp(_gc2.setHex(S===2?0x9a8a4a:0x6f8a4a),0.35)}
+ else if(sl>1.05||(h>36&&BIO[k]!==3)){c=_gc.setHex(0x7d838c).lerp(_gc2.setHex(0x978e7f),0.5+0.5*Math.sin(h*0.55));if(BW[3][k]>20){const band=Math.sin(h*1.9+noise(x/9,z/9)*3);c.lerp(_gc2.setHex(band>0.3?0xa89a80:band<-0.4?0x6a6660:0x8a8478),0.6).multiplyScalar(0.9+0.2*noise(x/3,z/3))}if(sl<1.4&&h<60)c.lerp(_gc2.setHex(S===2?0x9a8a4a:0x6f8a4a),0.35)}
  else{const g=GRASS[S],f=forestD(x,z),n1=noise(x/14,z/14),n2=noise(x/4.5+30,z/4.5);c=_gc.setHex(n1>0.55?g[0]:n1<0.4?g[2]:g[1]);
   if(st>1&&f>0.5&&S!==3)c.setHex(S===2?0xb0652e:S===0?0x4a9440:0x3f8a3a);else if(f>0.45&&S!==3){c.multiplyScalar(0.78+0.1*n2);c.lerp(_gc2.setHex(S===2?0x8a5a2a:0x5a6a30),0.2*f)}else c.multiplyScalar(0.92+0.12*n2);
   // blend in the other biomes by how strongly each applies here, so colours drift from one to the next
@@ -256,11 +258,11 @@ const DECC={tuft:[null,[0x6a7a3c,0x5c6c34,0x78884a],[0x45b090,0x3aa282,0x55c0a0]
  fern:[0x3c7a34,0x3a6a34,0x2f8a72,0x5a7a4a,0x8a8a44],bush:[[0x3f8a3a,0x4f9a40],[0x3a5a32,0x46683a],[0x2f8a7a,0x3a9a88],[0x4a6a4a,0x567858],[0x9a8a4a,0xa89a58]],
  flower:[[0xf06fb0,0xf4e04a,0xffffff,0xa77bff,0xff8a5a],[0xf4f0d0,0xc8e06a,0xffffff,0xd0a0ff,0xf4f0d0],[0x6ab8ff,0x9a8aff,0xffffff,0x5ae0e0,0xc0a0ff],[0xb070d0,0xc88ae0,0xf0e8ff,0xa060c0,0xe0a0d0],[0xf4c84a,0xf0a03a,0xf4e8a0,0xe07a3a,0xf4c84a]],
  mush:[[0xd83a3a,0xc8a070],[0x7ae0b0,0x8a6a9a],[0x6ab0e8,0xe8e0f0],[0xc8a070,0xc8a070],[0xc8a070,0xb08a5a]],reed:[0x5f9a3a,0x58803a,0x5f9a3a,0x5f9a3a,0x5f9a3a]};
-function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bush:[],berry:[],fern:[],mush:[],log:[],pebble:[],reed:[],lily:[],lilyF:[]},cut=ch.cut;
+function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bush:[],berry:[],fern:[],mush:[],log:[],pebble:[],reed:[],lily:[],lilyF:[],crag:[]},cut=ch.cut;
  const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};const tr=ch.trees.filter(t=>t.alive||t.stump>0);
  for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=bioPick(vK(x,z),(ra*7919+rb*104729)%1);
   if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
-  if((h>34&&b!==3)||!free(x,z))continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
+  if((h>34&&b!==3)||!free(x,z))continue;const sl=slopeAt(x,z);if(sl>1.7&&BW[3][vK(x,z)]>12){if(ra<0.75)D.crag.push([x,h,z,ra,i,rb]);continue}if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
   let dn=9;for(const t of tr){const dx=t.x-x,dz=t.z-z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const d=Math.hypot(dx,dz);if(d<dn)dn=d}const prox=dn<0.7?0:Math.exp(-(dn-0.7)/1.9);
   let kind=null,acc=0;for(const e of DECB[b]){acc+=e[1];if(rb<acc){if(rc<e[2]+e[3]*prox)kind=e[0];break}}if(!kind)continue;
   if(S===3&&(kind==='tuft'||kind==='tall'||kind==='fern'||kind==='flower'))continue;
@@ -295,6 +297,7 @@ function buildNear(ch){const grp=new THREE.Group();grp.userData.gates=[];const t
  add(mushG,D.mush,(o,i,m)=>{const s=0.8+o[3]*1.2;setM(o[0],o[1],o[2],s,s,s,0);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(o[5]))});
  add(logG,D.log,(o,i,m)=>{setM(o[0],o[1]-0.12,o[2],1,1,1,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(S===3?0x9a9088:0x6b4a2e))});
  add(pebbleG,D.pebble,(o,i,m)=>{const s=0.8+o[3]*1.6;setM(o[0],o[1],o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0x8d9096).multiplyScalar(0.8+o[3]*0.3))});
+ add(cragG,D.crag,(o,i,m)=>{const s=1+o[5]*1.6;setM(o[0],o[1]-0.5*s,o[2],s*(0.8+o[3]*0.6),s*(0.7+o[5]*0.7),s,o[3]*12);m.setMatrixAt(i,_m);const band=Math.sin(o[1]*1.9);m.setColorAt(i,_c.setHex(band>0.3?0xa89a80:band<-0.4?0x6e6a64:0x8a8478).multiplyScalar(0.85+o[5]*0.3))});
  add(reedG,D.reed,(o,i,m)=>{const s=0.8+o[3]*0.5;setM(o[0],o[1],o[2],s,s,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(S===2?0xb09a4a:o[5]))},MG);
  if(S!==3){add(lilyG,D.lily,(o,i,m)=>{const s=0.7+o[3]*0.8;setM(o[0],o[1],o[2],s,1,s,o[3]*6);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0x4f9a3a))});add(lilyFlowerG,D.lilyF,(o,i,m)=>{setM(o[0]+0.1,o[1],o[2],1,1,1,0);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0xf3a9cc))})}
  const st=[],fr=[];crops3(ch,st,fr);

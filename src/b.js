@@ -56,8 +56,17 @@ function baseH(x,z){
 // ravines: deep, steep-walled chasms with a rocky floor; cross them by building a bridge
 // highland plateaus: wide flat-topped rises with cliff edges, a couple of ramps up, and a long view from the rim
 const plateaus=[];
-function platMask(P,x,z){const dx=x-P.x,dz=z-P.z,B=P.r*1.5;if(Math.abs(dx)>B||Math.abs(dz)>B)return 0;const d=Math.hypot(dx,dz)+(noise(x/8+P.s,z/8)-0.5)*5,rA=lakeRad(P,x,z);if(d>=rA)return 0;
- const a=Math.atan2(dz,dx);let rw=5;for(const ra of P.ramps){const da=Math.abs(Math.atan2(Math.sin(a-ra),Math.cos(a-ra)));rw=Math.max(rw,5+34*smooth(0.3,0.05,da))}return smooth(rA,rA-rw,d)}
+// The rim wanders in and out (buttresses and coves), and the face is broken into rock steps and ledges of uneven
+// height with gullies cut into it, over a short scree slope at the foot. Ramps stay smooth so you can walk up.
+function platMask(P,x,z){const dx=x-P.x,dz=z-P.z,B=P.r*1.6;if(Math.abs(dx)>B||Math.abs(dz)>B)return 0;
+ const d=Math.hypot(dx,dz)+(noise(x/30+P.s,z/30-P.s)-0.5)*26+(noise(x/9+P.s,z/9)-0.5)*7,rA=lakeRad(P,x,z);if(d>=rA+12)return 0;
+ const a=Math.atan2(dz,dx);let ramp=0;for(const ra of P.ramps){const da=Math.abs(Math.atan2(Math.sin(a-ra),Math.cos(a-ra)));ramp=Math.max(ramp,smooth(0.34,0.08,da))}
+ const rw=14+24*ramp,scree=d>rA?0.07*(1-(d-rA)/12)*(1-(d-rA)/12):0.07;if(d>=rA)return scree*(1-ramp);
+ let t=clamp((rA-d)/rw+(noise(x/4.5,z/4.5+P.s)-0.5)*0.3*(1-ramp),0,1);
+ // gullies: narrow notches that run down the face
+ t=Math.max(0,t-smooth(0.62,0.8,noise(a*P.r/7+P.s,3.3))*0.3*(1-ramp)*(1-t));
+ const j=(noise(a*P.r/16+P.s,7.7)-0.5)*0.22,l0=0.22+j*0.4,l1=0.62+j,lh=0.42+j*0.6,stepped=t<l0?lh*smooth(0,l0,t):t<l1?lh+0.1*(t-l0)/(l1-l0):t<l1+0.24?lh+0.1+(0.9-lh)*smooth(l1,l1+0.24,t):1;
+ return lerp(0.07,1,lerp(stepped,smooth(0,1,t),ramp))}
 function plateauLift(x,z,h){for(const P of plateaus){const m=platMask(P,x,z);if(m<=0)continue;const top=P.top+(noise(x/45+P.s,z/45)-0.5)*3.5+(noise(x/12,z/12+P.s)-0.5)*0.8;h=lerp(h,top+Math.max(0,h-top)*0.3,m)}return h}
 function ravineCut(x,z,h){for(const rv of ravines){if(x<rv.bb[0]||x>rv.bb[2]||z<rv.bb[1]||z>rv.bb[3])continue;const q=riverNear(rv,x,z),s=(q.i+q.t)/(rv.P.length-1),w=rv.w*(0.85+0.3*noise(s*9+rv.id*7,1.7)),d=q.d;
   if(d>w+45)continue;const tp=smooth(0,0.16,s)*smooth(1,0.84,s),dep=rv.dep*tp;
@@ -139,7 +148,7 @@ function finishWorld(){
   for(let j=DWN-1;j>=0;j--)for(let i=DWN-1;i>=0;i--){relax(i,j,1,0,DWC);relax(i,j,0,1,DWC);relax(i,j,1,1,DWC*1.414);relax(i,j,-1,1,DWC*1.414)}}
  for(let j=0;j<GN;j++){const z=-HALF+j*GS;for(let i=0;i<GN;i++){const x=-HALF+i*GS,k=j*GN+i,r=Math.hypot(x,z);let b=0;
   let pm=0;for(const P of plateaus)pm=Math.max(pm,platMask(P,x,z));
-  if(pm>0.45)b=3;else if(r<545){const q=dwAt(x,z),dist=DW[q],rel=H[k]-DWL[q],n2=noise(x/90+5,z/90+60);
+  if(pm>0.8)b=3;else if(r<545){const q=dwAt(x,z),dist=DW[q],rel=H[k]-DWL[q],n2=noise(x/90+5,z/90+60);
    if(r>150&&dist<50+n2*40&&rel<3.4&&noise(x/230+40,z/230-17)>0.4)b=1;
    else if(r>170&&dist>135+n2*50&&pm<0.05&&noise(x/280-70,z/280+22)>0.38)b=4;
    else if(r>135&&noise(x/230+90,z/230+13)>0.6)b=2}
