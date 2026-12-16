@@ -64,26 +64,46 @@ function matC(c){let m=matCache.get(c);if(!m){m=new THREE.MeshLambertMaterial({c
 function setM(x,y,z,sx,sy,sz,ry,rx){_e.set(rx||0,ry,0);_q.setFromEuler(_e);_m.compose(_v.set(x,y,z),_q,_s.set(sx,sy,sz))}
 
 // ---- nature geometry (tinted per instance) ----
-const TG=[
- [merge([part(G.cyl5,0,1.3,0,0.3,2.6,0.3),part(G.box,0.45,2.3,0,0.9,0.14,0.14,null,0,0,0.6),part(G.box,-0.4,2.5,0.2,0.8,0.12,0.12,null,0.5,0,-0.6)]),
-  merge([part(G.ico,0,3.7,0,1.9,1.6,1.9),part(G.ico,1.05,3.2,0.5,1.25,1.1,1.25),part(G.ico,-0.95,3.35,-0.5,1.35,1.15,1.35),part(G.ico,0.2,4.7,0.15,1.25,1.05,1.25),part(G.ico,-0.3,3.1,1,1,0.9,1)])],
- [merge([part(G.cyl5,0,1.1,0,0.28,2.2,0.28)]),merge([part(G.cone6,0,2.4,0,2.2,2.5,2.2),part(G.cone6,0,3.55,0,1.75,2.2,1.75,null,0.5),part(G.cone6,0,4.6,0,1.3,2,1.3,null,0.2),part(G.cone6,0,5.65,0,0.8,1.7,0.8,null,0.7)])],
- [merge([part(G.cyl5,0,1.9,0,0.19,3.8,0.19),part(G.box,0.3,2.9,0,0.6,0.08,0.08,null,0,0,0.7)]),merge([part(G.ico,0,4.5,0,1.25,2.0,1.25),part(G.ico,0.5,3.6,0.3,0.9,1.2,0.9),part(G.ico,-0.4,5.4,-0.2,0.8,1.0,0.8)])],
- [merge([part(G.cyl6,0,1.1,0,0.4,2.2,0.4),part(G.box,0.55,2,0,1,0.18,0.18,null,0,0,0.5)]),merge([part(G.dode,0,3.5,0,2.3,1.8,2.3),part(G.ico,0.4,4.6,0.3,1.4,1.1,1.4),part(G.ico,-1.4,3.1,0.6,1.2,1,1.2),part(G.ico,1.3,3.2,-0.7,1.1,0.9,1.1)])]];
-// swamp cypress: flared trunk, low wide canopy with hanging moss
-TG.push([merge([part(G.cyl6,0,0.35,0,0.62,0.7,0.62),part(G.cyl6,0,0.9,0,0.42,0.6,0.42),part(G.cyl6,0,2.4,0,0.27,3,0.27),part(G.box,0.5,3.2,0.1,1.1,0.14,0.14,null,0,0,0.35),part(G.box,-0.5,3.4,-0.2,1.1,0.13,0.13,null,0.6,0,-0.35)]),
- merge([part(G.ico,0,4.1,0,2.5,0.9,2.5),part(G.ico,1.2,3.7,0.8,1.5,0.7,1.5),part(G.ico,-1.3,3.8,-0.6,1.6,0.7,1.6),part(G.ico,0.2,4.8,-0.2,1.5,0.7,1.5)].concat([0,1,2,3,4,5,6,7].map(i=>part(G.box,Math.cos(i*0.8)*(1.3+i%3*0.35),3.05-(i%3)*0.2,Math.sin(i*0.8)*(1.3+i%3*0.35),0.1,1.3+(i%2)*0.6,0.1))))]);
-// meadow spire: very tall, thin trunk, canopy held high so you can see and walk between the trunks
-TG.push([merge([part(G.cyl5,0,3.2,0,0.2,6.4,0.2),part(G.cyl5,0,0.3,0,0.3,0.6,0.3)]),
- merge([part(G.cone6,0,6.2,0,1.9,2.6,1.9),part(G.cone6,0,7.6,0,1.55,2.4,1.55,null,0.5),part(G.cone6,0,8.9,0,1.15,2.2,1.15,null,0.2),part(G.cone6,0,10.1,0,0.7,1.9,0.7,null,0.7),part(G.ico,0.9,5.6,0.4,0.8,0.6,0.8),part(G.ico,-0.8,5.8,-0.5,0.75,0.55,0.75)])]);
-// highland pine: short, leaning and wind-swept
-TG.push([merge([part(G.cyl5,0.15,0.9,0,0.22,1.9,0.22,null,0,0,-0.16),part(G.box,0.6,1.9,0,0.8,0.1,0.1,null,0,0,0.3)]),
- merge([part(G.cone6,0.55,2.3,0,1.5,1.3,1.2,null,0,0,-0.25),part(G.cone6,0.85,3.0,0,1.1,1.1,0.9,null,0.5,0,-0.3),part(G.cone6,1.1,3.6,0,0.7,0.9,0.6,null,0.2,0,-0.35)])]);
-// heath thorn tree: forked trunk and a flat umbrella crown
-TG.push([merge([part(G.cyl5,0,0.9,0,0.2,1.8,0.2),part(G.box,0.45,2.2,0,0.12,1.3,0.12,null,0,0,-0.6),part(G.box,-0.4,2.2,0.1,0.12,1.2,0.12,null,0,0,0.55)]),
- merge([part(G.cyl8,0,3.1,0,2.4,0.45,2.4),part(G.cyl8,0.4,3.45,0.2,1.5,0.35,1.5),part(G.ico,-1.2,2.95,-0.5,1,0.4,1)])]);
-aoY(TG[4][1],2.2,5,0.6);aoY(TG[5][1],5,10.5,0.62);aoY(TG[6][1],1.6,3.8,0.65);aoY(TG[7][1],2.7,3.6,0.7);
-aoY(TG[0][1],2.2,4.8,0.62);aoY(TG[1][1],1.4,5.5,0.6);aoY(TG[2][1],3.0,5.6,0.65);aoY(TG[3][1],1.9,4.8,0.6);for(const t of TG)aoY(t[0],0,1.2,0.7);
+// ---- trees are grown, not assembled: a tapering trunk that bends a little, root flares, branches that start inside the
+// trunk and curve outward, and foliage placed on the branch tips so everything is joined. Each kind has several shapes.
+const UPV=new THREE.Vector3(0,1,0);G.tapA=nx(new THREE.CylinderGeometry(0.8,1,1,6,1,true));G.tapB=nx(new THREE.CylinderGeometry(0.55,1,1,5,1,true));
+function seg(a,b,r,g){const A=new THREE.Vector3(a[0],a[1],a[2]),d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=d.length();d.normalize();const q=new THREE.Quaternion().setFromUnitVectors(UPV,d);return{g:g||G.tapA,m:new THREE.Matrix4().compose(A.addScaledVector(d,L/2),q,new THREE.Vector3(r,L,r)),c:null}}
+const NV=3;
+function growTree(seed,P){const r=RNG(seed),rf=(a,b)=>a+r()*(b-a),sk=[],cr=[];const n=P.segs||5,H=P.h*rf(0.94,1.06),pts=[[0,-0.35,0]];let x=0,z=0;const bend=P.bend==null?0.13:P.bend,la=rf(0,TAU),lean=(P.lean||0)*rf(0.7,1.2);
+ for(let i=1;i<=n;i++){x+=rf(-bend,bend)+Math.cos(la)*lean*H/n*(i/n*1.6);z+=rf(-bend,bend)+Math.sin(la)*lean*H/n*(i/n*1.6);pts.push([x,H*i/n,z])}
+ const tipR=P.tip||0.4,rad=f=>P.r*(1-f*(1-tipR));
+ for(let i=0;i<n;i++){const a=pts[i],b=pts[i+1];sk.push(seg(a,[b[0],b[1]+0.04,b[2]],rad(i/n)*(i===0?1.3:1),G.tapA))}
+ const nr=P.roots==null?3:P.roots;for(let i=0;i<nr;i++){const a=i/nr*TAU+rf(0,1.2),l=P.r*rf(1.7,2.4);sk.push(seg([Math.cos(a)*P.r*0.3,0.6,Math.sin(a)*P.r*0.3],[Math.cos(a)*l,-0.3,Math.sin(a)*l],P.r*0.55,G.tapB))}
+ const at=f=>{const u=clamp(f,0,0.999)*n,i=Math.floor(u),t=u-i,a=pts[i],b=pts[i+1];return[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)]};
+ const tips=[];let az=rf(0,TAU);
+ for(let i=0;i<P.nb;i++){const f=clamp(P.b0+(P.b1-P.b0)*(P.nb>1?i/(P.nb-1):0.5)+rf(-0.05,0.05),0.12,0.97),o=at(f);az+=2.4+rf(-0.6,0.6);const el=P.up+rf(-0.22,0.22),L=P.bl*(1-0.35*(f-P.b0)/(P.b1-P.b0+0.01))*rf(0.78,1.18),br=rad(f)*0.6;
+  const dx=Math.cos(az)*Math.cos(el),dy=Math.sin(el),dz=Math.sin(az)*Math.cos(el),m=[o[0]+dx*L*0.55,o[1]+dy*L*0.55,o[2]+dz*L*0.55],e=[m[0]+dx*L*0.45+rf(-0.12,0.12),m[1]+(dy+(P.curl||0))*L*0.45,m[2]+dz*L*0.45+rf(-0.12,0.12)];
+  sk.push(seg(o,m,br,G.tapB),seg(m,e,br*0.55,G.tapB));
+  if(P.twig&&r()<0.7){const ta=az+rf(0.7,1.2)*(r()<0.5?-1:1),tl=L*0.5,t2=[m[0]+Math.cos(ta)*tl*0.8,m[1]+tl*0.55,m[2]+Math.sin(ta)*tl*0.8];sk.push(seg(m,t2,br*0.5,G.tapB));tips.push([t2,0.72])}
+  tips.push([e,1])}
+ P.crown(cr,tips,pts[n],at,rf,P);
+ const mk=k=>{const g=merge(cr.map(q=>part(q[0],q[1],q[2],q[3],q[4]*k,q[5]*k,q[6]*k,null,q[7]||0,q[8]||0)));g.computeBoundingBox();const bb=g.boundingBox;return aoY(g,bb.min.y,lerp(bb.min.y,bb.max.y,0.75),0.6)};
+ const skg=merge(sk);return[aoY(skg,0,1.4,0.72),mk(1),mk(0.62)]}
+// foliage styles: each adds [geometry, x,y,z, sx,sy,sz, ry, rx] entries centred on branch tips
+const CR={blob:(cr,tips,top,at,rf,P)=>{const S=P.cs;for(const[t,w]of tips)cr.push([r2g(rf),t[0],t[1]+S*0.15,t[2],S*w*rf(0.85,1.15),S*w*(P.cy||0.8)*rf(0.85,1.1),S*w*rf(0.85,1.15),rf(0,6)]);
+  cr.push([G.ico,top[0],top[1]+S*0.25,top[2],S*1.1,S*(P.cy||0.8)*1.05,S*1.1,rf(0,6)]);const m=at(0.8);cr.push([G.dode,m[0]+rf(-0.3,0.3),m[1],m[2]+rf(-0.3,0.3),S*1.15,S*0.8,S*1.15,rf(0,6)])},
+ cone:(cr,tips,top,at,rf,P)=>{const k=P.tiers,hh=(top[1]*(1-P.c0)+P.over)/k*1.9;for(let i=0;i<k;i++){const f=P.c0+(1-P.c0)*i/k,o=at(f),y=top[1]*P.c0+(top[1]*(1-P.c0)+P.over)*(i+0.5)/k,R=P.cs*(1-i/k*0.68)*rf(0.9,1.1);cr.push([G.cone6,o[0]+(i===k-1?top[0]-o[0]:0),y,o[2]+(i===k-1?top[2]-o[2]:0),R,hh,R,rf(0,6)])}
+  for(const[t]of tips)cr.push([G.cone5,t[0],t[1],t[2],P.cs*0.42,P.cs*0.5,P.cs*0.42,rf(0,6)])},
+ willow:(cr,tips,top,at,rf,P)=>{const S=P.cs;cr.push([G.ico,top[0],top[1]+0.2,top[2],S*1.5,S*0.55,S*1.5,rf(0,6)]);for(const[t,w]of tips){cr.push([G.ico,t[0],t[1]+0.15,t[2],S*w*1.05,S*w*0.5,S*w*1.05,rf(0,6)]);
+   for(let j=0;j<3;j++){const a=rf(0,TAU),d=S*w*rf(0.4,0.85),l=rf(0.9,2.1);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.1,t[2]+Math.sin(a)*d,0.09,l,0.09,a])}}},
+ flat:(cr,tips,top,at,rf,P)=>{const S=P.cs;for(const[t,w]of tips)cr.push([G.cyl8,t[0],t[1]+0.12,t[2],S*w*rf(0.9,1.2),S*0.2,S*w*rf(0.9,1.2),rf(0,6)]);cr.push([G.cyl8,top[0],top[1]+0.3,top[2],S*1.1,S*0.22,S*1.1,0])}};
+const r2g=rf=>rf(0,1)<0.5?G.ico:G.dode;
+const TREEDEF=[{h:3.5,r:0.3,nb:5,b0:0.45,b1:0.95,up:0.5,bl:1.8,curl:0.35,twig:1,crown:CR.blob,cs:1.2},
+ {h:5.8,r:0.27,bend:0.05,nb:2,b0:0.22,b1:0.36,up:0.1,bl:0.8,roots:3,crown:CR.cone,cs:2.1,c0:0.3,tiers:4,over:1.5},
+ {h:5.2,r:0.17,tip:0.5,bend:0.16,nb:5,b0:0.5,b1:0.96,up:0.95,bl:1.25,curl:0.2,roots:2,crown:CR.blob,cs:0.82,cy:1.25},
+ {h:3.3,r:0.42,nb:6,b0:0.42,b1:0.96,up:0.38,bl:2.3,curl:0.4,twig:1,roots:4,crown:CR.blob,cs:1.45},
+ {h:4.2,r:0.34,nb:5,b0:0.6,b1:0.97,up:0.15,bl:2,curl:0.1,roots:6,crown:CR.willow,cs:1.25},
+ {h:8.2,r:0.22,bend:0.07,tip:0.45,nb:2,b0:0.42,b1:0.52,up:0.3,bl:0.7,roots:3,crown:CR.cone,cs:1.75,c0:0.56,tiers:4,over:2.2},
+ {h:2.7,r:0.23,lean:0.4,bend:0.1,nb:2,b0:0.45,b1:0.7,up:0.2,bl:0.9,roots:3,crown:CR.cone,cs:1.35,c0:0.5,tiers:3,over:0.9},
+ {h:2.3,r:0.2,bend:0.18,nb:4,b0:0.72,b1:0.98,up:0.6,bl:1.9,curl:-0.25,twig:1,roots:2,crown:CR.flat,cs:1.25}];
+const TG=TREEDEF.map((P,ty)=>{const v=[];for(let i=0;i<NV;i++)v.push(growTree(ty*97+i*13+5,P));return v});
+// which shape a tree uses and how tall it stands: neighbours differ by a couple of feet, not wildly
+const treeVar=t=>Math.floor(hash3(t.x*5,t.z*5,3)*NV)%NV,treeTall=t=>0.92+hash3(t.x*9,t.z*9,5)*0.16;
 const bareG=merge([0,1,2,3,4,5].map(i=>part(G.box,Math.cos(i*1.05)*0.7,2.9+(i%2)*0.6,Math.sin(i*1.05)*0.7,0.09,1.7,0.09,null,-i*1.05,0,0.75)).concat([part(G.box,0,3.6,0,0.12,1.6,0.12)]));
 const stumpG=merge([part(G.cyl6,0,0.25,0,0.34,0.5,0.34),part(G.cyl6,0,0.51,0,0.28,0.03,0.28,0xd9b98a)]);
 const rockG=merge([part(G.dode,0,0.35,0,1,0.75,0.9),part(G.dode,0.55,0.15,0.4,0.45,0.35,0.4,null,0.6)]);
@@ -107,13 +127,13 @@ const gatePanelG=merge([0,1,2,3,4].map(i=>part(G.box,0.18+i*0.36,0.6,0,0.3,0.95,
 const ROCKC={stone:0x8d9096,copper:0xc27a4e,tin:0xb9c3cc,iron:0x9a6450,coal:0x34343a,gold:0xe9c34a,gems:0x9b6bff};
 const TRUNKC=[0x6b4a2e,0x5e3f26,0xe8e4da,0x5a3a24,0x4a4034,0x5a4a44,0x4a3a2c,0x8a7458];
 // ground and grass colours per biome: [spring/summer, fall]
-const BGRASS=[null,[[0x55683a,0x4c5e34,0x627442],[0x6a6234,0x5e5630,0x766c3c]],[[0x3fae8a,0x35a07e,0x4cba96],[0x7aa26a,0x6c965e,0x88ae76]],[[0x9aaa78,0x8c9c6c,0xa8b684],[0xa8a070,0x9a9264,0xb4ac7c]],[[0xc2b06a,0xb49e58,0xcfbc78],[0xc4a660,0xb69650,0xd0b470]]];
+const BGRASS=[null,[[0x55683a,0x4c5e34,0x627442],[0x6a6234,0x5e5630,0x766c3c]],[[0x3fae8a,0x35a07e,0x4cba96],[0x7aa26a,0x6c965e,0x88ae76]],[[0x869664,0x7a8a5a,0x92a270],[0x968e62,0x8a8258,0xa29a6e]],[[0xc2b06a,0xb49e58,0xcfbc78],[0xc4a660,0xb69650,0xd0b470]]];
 const GRASS=[[0x7fd255,0x68c24a,0x8fdc66],[0x5db83c,0x4ea736,0x6cc248],[0xb9a446,0xa48c3a,0xc49a4a],[0xe6edf2,0xd5dee5,0xf2f6f8]];
 const deciduous=t=>t.t!==1&&t.t!==5&&t.t!==6;
 // how full a tree's leaves are, 0 to 1: they thin out through fall, are gone in winter and come back by early to mid spring
 const seasonFrac=()=>(totalT%SEASONLEN)/SEASONLEN;
 function leafAmt(t){if(!deciduous(t))return 1;const S=SEASON,f=seasonFrac(),h=hash3(t.x*3,t.z*3,11);
- if(S===1)return 1;if(S===2){const f0=0.2+h*0.35;return 1-0.86*smooth(f0,f0+0.4,f)}if(S===3)return 0.14*(1-smooth(0,0.22,f));return smooth(h*0.22,0.28+h*0.3,f)}
+ if(S===1)return 1;if(S===2){const f0=0.2+h*0.35;return 1-0.86*smooth(f0,f0+0.4,f)}if(S===3)return 0.14*(1-smooth(0,0.22,f));return smooth(-0.22+h*0.2,0.2+h*0.25,f)}
 function crownCol(t){const h=hash3(t.x*10,t.z*10,7),S=SEASON;let c;
  if(t.t===0)c=S===0?(h<0.15?0xf3a9cc:h<0.6?0x8fdc5a:0xa6e86a):S===1?(h<0.5?0x4fae3a:0x5cbf43):S===2?[0xe0702c,0xf0a03a,0xc8402a,0xe8c040][Math.floor(h*4)]:0xe8f0f6;
  else if(t.t===1)c=S===3?(h<0.5?0x8fb3a2:0xa3c4b5):S===2?0x3a7344:(h<0.5?0x2f7a40:0x3b8a4a);
@@ -126,7 +146,7 @@ function crownCol(t){const h=hash3(t.x*10,t.z*10,7),S=SEASON;let c;
  _c.setHex(c).multiplyScalar(0.9+h*0.2);if(S===2&&deciduous(t))_c.lerp(_gc2.setHex(0x8a5a2a),(1-leafAmt(t))*0.5);return _c}
 
 // ---- terrain ----
-const _gc=new THREE.Color(),_gc2=new THREE.Color();
+const _gc=new THREE.Color(),_gc2=new THREE.Color(),_gc3=new THREE.Color();
 function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
  if(h<ws-0.05)c=_gc.setHex(0xb09f74).multiplyScalar(clamp(1+(h-ws)*0.14,0.45,1));
  else if(h<ws+0.4)c=_gc.setHex(S===3?0xd9e2e8:0xc6b07a);
@@ -137,10 +157,12 @@ function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
  else if(st===1&&OCC[k]===6)c=_gc.setHex(S===3?0xe0e6ea:0x7a9a48);
  else if((h>80&&sl<1.3)||(S===3&&sl<1.25))c=_gc.setHex(0xf2f6f8).multiplyScalar(0.94+noise(x/9,z/9)*0.08);
  else if(sl>1.05||(h>36&&BIO[k]!==3)){c=_gc.setHex(0x7d838c).lerp(_gc2.setHex(0x978e7f),0.5+0.5*Math.sin(h*0.55));if(sl<1.4&&h<60)c.lerp(_gc2.setHex(S===2?0x9a8a4a:0x6f8a4a),0.35)}
- else if(BIO[k]&&S!==3){const b=BIO[k],n1=noise(x/14,z/14),n2=noise(x/4.5+30,z/4.5),P=BGRASS[b][S===2?1:0];c=_gc.setHex(n1>0.55?P[0]:n1<0.4?P[2]:P[1]);
-  if(b===1)c.lerp(_gc2.setHex(0x4a3c28),smooth(0.5,0.75,n2)*0.7);else if(b===3)c.lerp(_gc2.setHex(0x8c8a82),smooth(0.6,0.72,noise(x/7,z/7))*0.8);else if(b===4)c.lerp(_gc2.setHex(0xa08456),smooth(0.55,0.75,n2)*0.6);c.multiplyScalar(0.9+0.14*n2)}
  else{const g=GRASS[S],f=forestD(x,z),n1=noise(x/14,z/14),n2=noise(x/4.5+30,z/4.5);c=_gc.setHex(n1>0.55?g[0]:n1<0.4?g[2]:g[1]);
-  if(st>1&&f>0.5&&S!==3)c.setHex(S===2?0xb0652e:S===0?0x4a9440:0x3f8a3a);else if(f>0.45&&S!==3){c.multiplyScalar(0.78+0.1*n2);c.lerp(_gc2.setHex(S===2?0x8a5a2a:0x5a6a30),0.2*f)}else c.multiplyScalar(0.92+0.12*n2)}
+  if(st>1&&f>0.5&&S!==3)c.setHex(S===2?0xb0652e:S===0?0x4a9440:0x3f8a3a);else if(f>0.45&&S!==3){c.multiplyScalar(0.78+0.1*n2);c.lerp(_gc2.setHex(S===2?0x8a5a2a:0x5a6a30),0.2*f)}else c.multiplyScalar(0.92+0.12*n2);
+  // blend in the other biomes by how strongly each applies here, so colours drift from one to the next
+  if(S!==3&&BW[0][k]<250){let wr=c.r*BW[0][k],wg=c.g*BW[0][k],wb=c.b*BW[0][k],wt=BW[0][k];for(let b=1;b<5;b++){const w=BW[b][k];if(!w)continue;const P=BGRASS[b][S===2?1:0],q=_gc2.setHex(n1>0.55?P[0]:n1<0.4?P[2]:P[1]);
+    if(b===1)q.lerp(_gc3.setHex(0x4a3c28),smooth(0.5,0.75,n2)*0.7);else if(b===3)q.lerp(_gc3.setHex(0x8c8a82),smooth(0.6,0.72,noise(x/7,z/7))*0.8);else if(b===4)q.lerp(_gc3.setHex(0xa08456),smooth(0.55,0.75,n2)*0.6);const m=0.9+0.14*n2;wr+=q.r*m*w;wg+=q.g*m*w;wb+=q.b*m*w;wt+=w}
+   if(wt>0)c.setRGB(wr/wt,wg/wt,wb/wt)}}
  return c.multiplyScalar(0.94+0.12*hash3(k,s,3))}
 function terrAO(k,h){let n=0;const i=k%GN,j=(k/GN)|0;for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=GN||jj>=GN)continue;n+=TOCC[jj*GN+ii]?(Math.abs(di)+Math.abs(dj)<=1?1.5:0.6):0}
  let a=1-0.3*Math.min(1,n*0.35);const i3=clamp(i,3,GN-4),j3=clamp(j,3,GN-4),avg=(H[j3*GN+i3-3]+H[j3*GN+i3+3]+H[(j3-3)*GN+i3]+H[(j3+3)*GN+i3])*0.25;a*=1-clamp((avg-h)*0.06,-0.06,0.16);
@@ -236,7 +258,7 @@ const DECC={tuft:[null,[0x6a7a3c,0x5c6c34,0x78884a],[0x45b090,0x3aa282,0x55c0a0]
  mush:[[0xd83a3a,0xc8a070],[0x7ae0b0,0x8a6a9a],[0x6ab0e8,0xe8e0f0],[0xc8a070,0xc8a070],[0xc8a070,0xb08a5a]],reed:[0x5f9a3a,0x58803a,0x5f9a3a,0x5f9a3a,0x5f9a3a]};
 function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bush:[],berry:[],fern:[],mush:[],log:[],pebble:[],reed:[],lily:[],lilyF:[]},cut=ch.cut;
  const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};const tr=ch.trees.filter(t=>t.alive||t.stump>0);
- for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=biomeAt(x,z);
+ for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=bioPick(vK(x,z),(ra*7919+rb*104729)%1);
   if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
   if((h>34&&b!==3)||!free(x,z))continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
   let dn=9;for(const t of tr){const dx=t.x-x,dz=t.z-z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const d=Math.hypot(dx,dz);if(d<dn)dn=d}const prox=dn<0.7?0:Math.exp(-(dn-0.7)/1.9);
@@ -253,12 +275,14 @@ function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bu
   else D.pebble.push([x,h,z,ra,i])}
  for(const o of D.lily)if(o[3]<0.35)D.lilyF.push(o);return D}
 function buildNear(ch){const grp=new THREE.Group();grp.userData.gates=[];const tm=new THREE.Mesh(terrainGeo(ch,1),MT);tm.userData.own=1;tm.receiveShadow=true;grp.add(tm);
- const L=TG.map(()=>[]),stumps=[],bare=[];for(const t of ch.trees){if(t.alive){t.lf=leafAmt(t);L[t.t].push(t);if(t.lf<0.8&&(t.t===0||t.t===2||t.t===3))bare.push(t)}else if(t.stump>0)stumps.push(t)}
- const tpos=(t,i,m)=>{const s=t.s*(0.25+0.75*t.g);setM(t.x,getH(t.x,t.z)-0.15,t.z,s,s,s,t.ry);m.setMatrixAt(i,_m)};
- for(let ty=0;ty<TG.length;ty++){const l=L[ty];if(!l.length)continue;
-  grp.add(instMesh(TG[ty][0],l,(t,i,m)=>{tpos(t,i,m);m.setColorAt(i,_c.setHex(TRUNKC[ty]))}));
-  const cl=l.filter(t=>t.lf>0.05);if(cl.length)grp.add(instMesh(TG[ty][1],cl,(t,i,m)=>{const s=t.s*(0.25+0.75*t.g),w=s*(0.5+0.5*t.lf);setM(t.x,getH(t.x,t.z)-0.15+s*(1-t.lf)*0.5,t.z,w,s*(0.82+0.18*t.lf),w,t.ry);m.setMatrixAt(i,_m);m.setColorAt(i,crownCol(t))},MF))}
- if(bare.length)grp.add(instMesh(bareG,bare,(t,i,m)=>{tpos(t,i,m);m.setColorAt(i,_c.setHex(TRUNKC[t.t]).multiplyScalar(0.9))}));
+ const L=[],stumps=[];for(const t of ch.trees){if(t.alive){t.lf=leafAmt(t);const key=t.t*NV+treeVar(t);(L[key]=L[key]||[]).push(t)}else if(t.stump>0)stumps.push(t)}
+ const tpos=(t,i,m)=>{const s=t.s*(0.25+0.75*t.g);setM(t.x,getH(t.x,t.z)-0.1,t.z,s,s*treeTall(t),s,t.ry);m.setMatrixAt(i,_m)};
+ for(let key=0;key<L.length;key++){const l=L[key];if(!l)continue;const ty=Math.floor(key/NV),V=TG[ty][key%NV];
+  grp.add(instMesh(V[0],l,(t,i,m)=>{tpos(t,i,m);m.setColorAt(i,_c.setHex(TRUNKC[ty]).multiplyScalar(0.9+hash3(t.x,t.z,9)*0.2))}));
+  // full canopy, then a thinner one as the leaves drop, then bare branches
+  const full=l.filter(t=>t.lf>0.6),thin=l.filter(t=>t.lf<=0.6&&t.lf>0.14);
+  if(full.length)grp.add(instMesh(V[1],full,(t,i,m)=>{tpos(t,i,m);m.setColorAt(i,crownCol(t))},MF));
+  if(thin.length)grp.add(instMesh(V[2],thin,(t,i,m)=>{tpos(t,i,m);m.setColorAt(i,crownCol(t))},MF))}
  if(stumps.length)grp.add(instMesh(stumpG,stumps,(t,i,m)=>{setM(t.x,getH(t.x,t.z)-0.1,t.z,t.s,t.s,t.s,t.ry);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0x7a5532))}));
  const rk=ch.rocks.filter(r=>r.alive);if(rk.length)grp.add(instMesh(rockG,rk,(r,i,m)=>{setM(r.x,getH(r.x,r.z)-0.2,r.z,r.s,r.s,r.s,r.ry);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(ROCKC[r.kind]).multiplyScalar(0.92+hash3(r.x*7,r.z*7,2)*0.16))}));
  const D=decorFor(ch),S=SEASON,gc=GRASS[S];ch.decor=D;

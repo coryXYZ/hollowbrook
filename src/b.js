@@ -124,6 +124,10 @@ function chunkAt(x,z){const cx=clamp(Math.floor((x+HALF)/CS),0,CN-1),cz=clamp(Ma
 function chunksNear(x,z,r){const out=[];const a=clamp(Math.floor((x-r+HALF)/CS),0,CN-1),b=clamp(Math.floor((x+r+HALF)/CS),0,CN-1),c=clamp(Math.floor((z-r+HALF)/CS),0,CN-1),d=clamp(Math.floor((z+r+HALF)/CS),0,CN-1);for(let cz=c;cz<=d;cz++)for(let cx=a;cx<=b;cx++)out.push(chunks[cz*CN+cx]);return out}
 // ---- biomes: 0 woodland, 1 swamp, 2 meadow (tall blue-green groves), 3 highland, 4 dry heath ----
 const BIO=new Uint8Array(GN*GN),DWN=201,DWC=8,DW=new Float32Array(DWN*DWN),DWL=new Float32Array(DWN*DWN);
+// BW[b] holds how strongly each biome applies at every point (0-255). Biomes fade into each other over about 60 m,
+// and everything that depends on biome (ground colour, trees, plants) is mixed by these weights, so there are no hard edges.
+const BW=[0,1,2,3,4].map(()=>new Uint8Array(GN*GN));
+function bioPick(k,q){let a=0;q*=255;for(let b=0;b<5;b++){a+=BW[b][k];if(q<a)return b}return BIO[k]}
 const BIOME=['Woodland','Swamp','Meadow','Highland','Dry heath'];
 const biomeAt=(x,z)=>BIO[vK(x,z)];
 function dwAt(x,z){const i=clamp(Math.round((x+HALF)/DWC),0,DWN-1),j=clamp(Math.round((z+HALF)/DWC),0,DWN-1);return j*DWN+i}
@@ -140,9 +144,14 @@ function finishWorld(){
    else if(r>170&&dist>135+n2*50&&pm<0.05&&noise(x/280-70,z/280+22)>0.38)b=4;
    else if(r>135&&noise(x/230+90,z/230+13)>0.6)b=2}
   BIO[k]=b}}
+ {const tmp=new Float32Array(GN*GN),src=new Float32Array(GN*GN),RAD=9;const blur=()=>{// box blur, run twice for a soft falloff
+   for(let j=0;j<GN;j++){let s=0;const o=j*GN;for(let i=-RAD;i<=RAD;i++)s+=src[o+clamp(i,0,GN-1)];for(let i=0;i<GN;i++){tmp[o+i]=s;s+=src[o+Math.min(GN-1,i+RAD+1)]-src[o+Math.max(0,i-RAD)]}}
+   for(let i=0;i<GN;i++){let s=0;for(let j=-RAD;j<=RAD;j++)s+=tmp[clamp(j,0,GN-1)*GN+i];for(let j=0;j<GN;j++){src[j*GN+i]=s;s+=tmp[Math.min(GN-1,j+RAD+1)*GN+i]-tmp[Math.max(0,j-RAD)*GN+i]}}
+   const n=(2*RAD+1)*(2*RAD+1);for(let k=0;k<src.length;k++)src[k]/=n};
+  for(let b=0;b<5;b++){for(let k=0;k<src.length;k++)src[k]=BIO[k]===b?1:0;blur();blur();const W=BW[b];for(let k=0;k<src.length;k++)W[k]=Math.round(src[k]*255)}}
  // swamps sit low and flat, with shallow pools between the hummocks
- for(let j=1;j<GN-1;j++){const z=-HALF+j*GS;for(let i=1;i<GN-1;i++){const k=j*GN+i;if(BIO[k]!==1||WT[k])continue;const x=-HALF+i*GS,q=dwAt(x,z),lv=DWL[q],rel=H[k]-lv;if(rel>4||rel<0)continue;
-   H[k]=lv+0.45+(rel-0.45)*0.35+(noise(x/6,z/6)-0.5)*0.5;const pn=noise(x/11+3,z/11-8);if(pn<0.36&&OCC[k]===0&&BIO[k-1]===1&&BIO[k+1]===1&&BIO[k-GN]===1&&BIO[k+GN]===1){H[k]=lv-0.3-(0.36-pn)*1.6;WT[k]=1;WS[k]=lv}}}
+ for(let j=1;j<GN-1;j++){const z=-HALF+j*GS;for(let i=1;i<GN-1;i++){const k=j*GN+i;const sw=BW[1][k]/255;if(sw<0.03||WT[k])continue;const x=-HALF+i*GS,q=dwAt(x,z),lv=DWL[q],rel=H[k]-lv;if(rel>5||rel<0)continue;const fl=sw*(1-smooth(3.5,5,rel));
+   H[k]=lerp(H[k],lv+0.45+(rel-0.45)*0.35+(noise(x/6,z/6)-0.5)*0.5,fl);const pn=noise(x/11+3,z/11-8);if(pn<0.36&&sw>0.8&&rel<3.4&&OCC[k]===0){H[k]=lv-0.3-(0.36-pn)*1.6;WT[k]=1;WS[k]=lv}}}
  for(const ch of chunks)chunkBounds(ch)}
 const TREEB=[[[0,.32],[1,.6],[2,.8],[3,1]],[[4,.8],[2,.9],[0,1]],[[5,.86],[2,.94],[3,1]],[[6,.8],[1,1]],[[7,.75],[0,.9],[6,1]]];
 function treeFor(b,h,r){if(b===0&&(h>22||r>575))return 1;const q=R();for(const[t,c]of TREEB[b])if(q<c)return t;return 0}
@@ -156,10 +165,15 @@ function chunkBounds(ch){let mn=1e9,mx=-1e9;for(let j=0;j<=CC;j+=5)for(let i=0;i
 function initChunks(){
  for(let cz=0;cz<CN;cz++)for(let cx=0;cx<CN;cx++){const ch={cx,cz,id:cz*CN+cx,x0:-HALF+cx*CS,z0:-HALF+cz*CS,trees:[],rocks:[],builds:[],farms:new Set(),fences:new Set(),near:null,far:null,lod:0,dirty:false,minY:0,maxY:0,cap:0,mod:false};chunkBounds(ch);chunks.push(ch)}
 }
-function populate(ch){const sp=5.5;
- for(let gz=0;gz<CS-0.1;gz+=sp)for(let gx=0;gx<CS-0.1;gx+=sp){const x=ch.x0+gx+R()*sp,z=ch.z0+gz+R()*sp,fd=forestD(x,z),r=Math.hypot(x,z);let p=0.05+fd*0.82;if(r>560)p*=0.45;
-  const bi=biomeAt(x,z);if(bi===1)p=0.4;else if(bi===2)p=0.9;else if(bi===3)p=0.1+fd*0.12;else if(bi===4)p=0.07+fd*0.08;
-  if(R()>p||!canTree(x,z,false))continue;const h=getH(x,z);const t=treeFor(bi,h,r);const tr=newTree(x,z,t,t===5?rr(0.9,1.3):rr(0.8,1.25),1);ch.trees.push(tr);tOcc(tr,1)}
+// Trees grow in groves of different sizes with clearings between them, not on an even grid: two layers of noise make
+// big and small patches, spots are jittered, and no two trunks stand closer than about 2 m.
+const TREEP=[0,0.42,0.95,0.12,0.08];
+function populate(ch){const sp=3.7;
+ for(let gz=0;gz<CS-0.1;gz+=sp)for(let gx=0;gx<CS-0.1;gx+=sp){const x=ch.x0+gx+R()*sp,z=ch.z0+gz+R()*sp,fd=forestD(x,z),r=Math.hypot(x,z),k=vK(x,z);
+  let p=BW[0][k]/255*(0.05+fd*0.82);for(let q=1;q<5;q++)p+=BW[q][k]/255*(TREEP[q]+(q>2?fd*0.1:0));if(r>560)p*=0.45;
+  const big=noise(x/46+11,z/46-4),small=noise(x/13-3,z/13+7),grove=smooth(0.3,0.62,big*0.62+small*0.38);p*=(0.1+1.75*grove)*0.5;
+  if(R()>p||!canTree(x,z,false))continue;let close=false;for(const o of ch.trees){const dx=o.x-x,dz=o.z-z;if(dx*dx+dz*dz<4.4){close=true;break}}if(close)continue;
+  const bi=bioPick(k,R()),h=getH(x,z),t=treeFor(bi,h,r);const tr=newTree(x,z,t,rr(0.9,1.12),1);ch.trees.push(tr);tOcc(tr,1)}
  ch.cap=Math.ceil(ch.trees.length*1.1)+2;
  const cb=biomeAt(ch.x0+25,ch.z0+25),far=Math.hypot(ch.x0+25,ch.z0+25)>470,nr=ri(0,2)+(far?4:0)+(cb===3?4:cb===4?2:0);
  for(let i=0;i<nr;i++){const x=ch.x0+R()*CS,z=ch.z0+R()*CS,h=getH(x,z);if(h<wsAt(x,z)+0.8)continue;ch.rocks.push(newRock(x,z,rockKind(x,z),rr(0.7,1.3)*(far?1.3:1)))}

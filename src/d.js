@@ -58,7 +58,7 @@ function findTree(x,z,rad){let best=null,bd=1e9;for(const ch of chunksNear(x,z,r
 function findRock(x,z,rad){let best=null,bd=1e9;for(const ch of chunksNear(x,z,rad))for(const r of ch.rocks){if(!r.alive||reserved(r))continue;const d=Math.abs(r.x-x)+Math.abs(r.z-z);if(d<bd&&d<rad*1.3){bd=d;best=r}}return best}
 const fallers=[];
 function fellTree(t,anim){t.alive=false;t.stump=0.01;tOcc(t,-1);sfx('treecrack',t.x,getH(t.x,t.z)+2,t.z,{ref:14,max:90});const ch=chunkAt(t.x,t.z);ch.dirty=true;ch.mod=true;
- if(ch.lod===1&&fallers.length<12){const s=t.s,g=new THREE.Group();const a=new THREE.Mesh(TG[t.t][0],matC(TRUNKC[t.t])),b=new THREE.Mesh(TG[t.t][1],matC(crownCol(t).getHex()));g.add(a,b);g.position.set(t.x,getH(t.x,t.z),t.z);g.scale.setScalar(s);g.rotation.y=t.ry;world.add(g);let fx=t.x-player.x,fz=t.z-player.z,fd=Math.hypot(fx,fz);if(fd>9||fd<0.01){const an=R()*TAU;fx=Math.cos(an);fz=Math.sin(an);fd=1}fallers.push({g,t:0,dx:fx/fd,dz:fz/fd,s,leaf:crownCol(t).getHex()})}
+ if(ch.lod===1&&fallers.length<12){const s=t.s,g=new THREE.Group();const V=TG[t.t][treeVar(t)],lf=leafAmt(t),a=new THREE.Mesh(V[0],matC(TRUNKC[t.t]));g.add(a);if(lf>0.14)g.add(new THREE.Mesh(V[lf>0.6?1:2],matC(crownCol(t).getHex())));g.position.set(t.x,getH(t.x,t.z),t.z);g.scale.set(s,s*treeTall(t),s);g.rotation.y=t.ry;world.add(g);let fx=t.x-player.x,fz=t.z-player.z,fd=Math.hypot(fx,fz);if(fd>9||fd<0.01){const an=R()*TAU;fx=Math.cos(an);fz=Math.sin(an);fd=1}fallers.push({g,t:0,dx:fx/fd,dz:fz/fd,s,leaf:crownCol(t).getHex()})}
  else sfx('treeslam',t.x,getH(t.x,t.z)+0.5,t.z,{ref:16,max:110,delay:2.35})}
 function mineRock(r){r.alive=false;r.dead=0.01;sfx('rockbreak',r.x,getH(r.x,r.z)+0.5,r.z,{ref:10});const c=chunkAt(r.x,r.z);c.dirty=true;c.mod=true}
 
@@ -322,7 +322,7 @@ function weatherTick(dt){weather.t-=dt;if(weather.t<=0||!(weather.id in WXW[SEAS
  const ready=smooth(Math.max(0.3,tg.cloud-0.35),Math.max(0.35,tg.cloud-0.05),c.cloud);for(const k of['rain','snow','thunder','dark'])if(tg[k]>0)c[k]=Math.min(c[k],tg[k]*(k==='dark'?Math.max(ready,c.cloud*0.6):ready))}
 
 // ================= SAVE / LOAD =================
-const SAVE_V=7;// requests and standing were added without changing the save format: older saves just start with none
+const SAVE_V=8;// requests and standing were added without changing the save format: older saves just start with none
 function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100,r3=x=>Math.round(x*1000)/1000;
  const Hd=[];for(let k=0;k<H.length;k++)if(H[k]!==H0[k])Hd.push(k,r3(H[k]));
  const Wd=[];for(let k=0;k<WT.length;k++)if(WT[k]!==WT0[k])Wd.push(k,WT[k]);
