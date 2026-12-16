@@ -311,7 +311,38 @@ function buildNear(ch){const grp=new THREE.Group();grp.userData.gates=[];const t
  for(const b of ch.builds)grp.add(buildingObj(b));
  for(const p of ch.pieces||[])grp.add(pieceObj(p));
  ch._sh=null;world.add(grp);ch.near=grp}
-function buildFar(ch){const m=new THREE.Mesh(terrainGeo(ch,5),MV);m.userData.own=1;for(const p of ch.pieces||[]){const o=pieceObj(p);o.castShadow=false;m.add(o)}for(const b of ch.builds)if(b.type==='bridge'&&b.prog>=1)m.add(buildingObj(b));world.add(m);ch.far=m}
+// ---- distant trees: flat cut-outs that always turn to face you, so far forests cost almost nothing to draw ----
+const BSZ=[[5.4,6.2],[4.6,8.6],[3.2,7.2],[6.6,6.2],[6.4,6],[4,11.4],[3.6,4.4],[5.8,3.9]];
+const billTex=(()=>{const CW=64,CH=128,cv2=document.createElement('canvas');cv2.width=CW*8;cv2.height=CH*2;const x=cv2.getContext('2d');
+ const blob=(cx,cy,rx,ry)=>{const g=x.createLinearGradient(0,cy-ry,0,cy+ry);g.addColorStop(0,'#ffffff');g.addColorStop(0.5,'#f0f0f0');g.addColorStop(1,'#b4b4b4');x.fillStyle=g;x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,7);x.fill()};
+ const tri=(cx,y0,y1,w)=>{const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,'#ffffff');g.addColorStop(1,'#b0b0b0');x.fillStyle=g;x.beginPath();x.moveTo(cx,y0);x.lineTo(cx+w,y1);x.lineTo(cx-w,y1);x.fill()};
+ const trunk=(cx,y0,w,lean)=>{x.fillStyle='#8a7a6a';x.beginPath();x.moveTo(cx-w,CH);x.lineTo(cx+w,CH);x.lineTo(cx+w*0.5+(lean||0),y0);x.lineTo(cx-w*0.5+(lean||0),y0);x.fill()};
+ const twig=(x0,y0,x1,y1,w)=>{x.strokeStyle='#8a8078';x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(x0,y0);x.lineTo(x1,y1);x.stroke()};
+ for(let t=0;t<8;t++){x.save();x.translate(t*CW,0);const c=CW/2;
+  if(t===0){trunk(c,60,5);blob(c,44,26,22);blob(c-14,58,16,13);blob(c+15,56,16,13);blob(c,24,16,14)}
+  else if(t===1){trunk(c,90,4);tri(c,4,50,15);tri(c,30,80,22);tri(c,58,108,28)}
+  else if(t===2){trunk(c,50,3);blob(c,34,15,24);blob(c-8,58,10,12);blob(c+9,52,10,12)}
+  else if(t===3){trunk(c,70,7);blob(c,46,30,24);blob(c-18,62,14,12);blob(c+18,60,14,12)}
+  else if(t===4){trunk(c,60,7);blob(c,44,30,13);blob(c-14,56,16,9);blob(c+14,56,16,9);x.fillStyle='#9a9a9a';for(let i=0;i<8;i++)x.fillRect(6+i*7,52+(i%3)*4,2,22+(i%2)*10)}
+  else if(t===5){trunk(c,60,3);tri(c,2,40,10);tri(c,22,64,14);tri(c,44,86,17)}
+  else if(t===6){trunk(c,84,5,10);tri(c+12,38,74,14);tri(c+10,62,104,20)}
+  else{trunk(c,64,4);twig(c,84,c-16,56,3);twig(c,84,c+16,56,3);blob(c,52,30,9);blob(c+6,42,18,7)}
+  x.restore();
+  // bare winter shape on the second row
+  x.save();x.translate(t*CW,CH);const tall=t===2?44:t===7?70:56;x.fillStyle='#b0a8a0';x.beginPath();x.moveTo(c-5,CH);x.lineTo(c+5,CH);x.lineTo(c+2,tall);x.lineTo(c-2,tall);x.fill();
+  for(let i=0;i<7;i++){const y=CH-22-i*(CH-tall-10)/7,s=i%2?1:-1,l=22-i*2;twig(c,y,c+s*l,y-l*0.8,3-i*0.25);twig(c+s*l*0.6,y-l*0.48,c+s*l*0.5,y-l*1.1,1.5)}twig(c,tall+4,c,tall-18,2);x.restore()}
+ const tex=new THREE.CanvasTexture(cv2);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.LinearFilter;tex.generateMipmaps=false;return tex})();
+const billMat=new THREE.MeshBasicMaterial({map:billTex,vertexColors:true,alphaTest:0.3,side:THREE.DoubleSide});
+billMat.onBeforeCompile=sh=>{sh.vertexShader='attribute vec2 aO;\n'+sh.vertexShader.replace('#include <begin_vertex>','vec3 toCam=cameraPosition-(modelMatrix*vec4(position,1.0)).xyz;vec3 rgt=normalize(vec3(toCam.z,0.0,-toCam.x)+vec3(1e-5,0.0,0.0));vec3 transformed=position+rgt*aO.x+vec3(0.0,aO.y,0.0);')};
+billMat.customProgramCacheKey=()=>'tree-bill';
+function billTrees(ch){const l=ch.trees.filter(t=>t.alive&&t.g>0.3);if(!l.length)return null;const n=l.length,pos=new Float32Array(n*12),off=new Float32Array(n*8),uv=new Float32Array(n*8),col=new Float32Array(n*12),idx=[];
+ l.forEach((t,i)=>{const lf=leafAmt(t),bare=lf<=0.14,s=t.s*(0.25+0.75*t.g),w=BSZ[t.t][0]*s*(bare||lf>0.6?1:0.85)/2,h=BSZ[t.t][1]*s*treeTall(t),y=getH(t.x,t.z)-0.2,u0=t.t/8,u1=u0+1/8,v0=bare?0:0.5,v1=v0+0.5;
+  const c=bare?_c.setHex(TRUNKC[t.t]):crownCol(t);const fl=hash3(t.x,t.z,4)<0.5;
+  for(let k=0;k<4;k++){pos.set([t.x,y,t.z],i*12+k*3);col.set([c.r,c.g,c.b],i*12+k*3)}
+  off.set([-w,0,w,0,w,h,-w,h],i*8);uv.set(fl?[u1,v0,u0,v0,u0,v1,u1,v1]:[u0,v0,u1,v0,u1,v1,u0,v1],i*8);idx.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3)});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aO',new THREE.BufferAttribute(off,2));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(idx);
+ const m=new THREE.Mesh(g,billMat);m.frustumCulled=false;m.userData.own=1;return m}
+function buildFar(ch){const m=new THREE.Mesh(terrainGeo(ch,5),MV);m.userData.own=1;const bt=billTrees(ch);if(bt)m.add(bt);for(const p of ch.pieces||[]){const o=pieceObj(p);o.castShadow=false;m.add(o)}for(const b of ch.builds)if(b.type==='bridge'&&b.prog>=1)m.add(buildingObj(b));world.add(m);ch.far=m}
 function disposeObj(o){o.traverse(c=>{if(c.isInstancedMesh)c.dispose();else if(c.userData.own)c.geometry.dispose()});world.remove(o)}
 function unload(ch){if(ch.near){disposeObj(ch.near);ch.near=null}if(ch.far){disposeObj(ch.far);ch.far=null}ch.lod=0}
 function dirtyAt(x,z,r){for(const ch of chunksNear(x,z,r))ch.dirty=true}
@@ -467,6 +498,7 @@ function updateSky(dt){const c=cyc(),day=c<HALFDAY,p=day?c/HALFDAY:(c-HALFDAY)/H
  hemi.intensity=(0.27+0.36*dl+cl*0.2*dl)*(1-W.dark*0.35)+(flash>0?1:0);hemi.color.copy(top).lerp(hor,0.5).lerp(_t1.setHex(0xffffff),0.3);
  const gb=SEASON===3?0xd8e2ea:SEASON===2?0xb08848:0x6f9a48;hemi.groundColor.setHex(gb).multiplyScalar(0.55+0.45*dl).lerp(sun.color,0.25*dl);
  bounce.position.copy(cp).addScaledVector(dir,-60);bounce.position.y=cp.y-70;bounce.color.setHex(gb).multiply(sun.color);
+ {const lv=day?0.42+0.72*dl:0.22;billMat.color.setRGB(lv,lv,lv).multiply(_t1.copy(sun.color).lerp(_gc3.setRGB(1,1,1),0.5)).multiplyScalar(1-cl*0.25)}
  bounce.intensity=day?(0.16*dl+0.04)*(1-cl*0.5)*(SEASON===3?1.4:1):0.04;
  amb.intensity=0.05+(1-dl)*0.12;
  updateNightSky(dt,cp,clamp(1-dl*1.4,0,1)*(1-cl*0.92)*(1-W.fog*0.9));

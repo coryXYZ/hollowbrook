@@ -484,7 +484,7 @@ const SK=0xf0c49c,SK2=0xd9a880,SL=0x46587a,SL2=0x394a68;
 const vmArm=new THREE.Mesh(merge([part(G.box,0.005,0.13,0,0.12,0.135,0.125,SK),part(G.box,0.005,0.095,-0.062,0.122,0.008,0.01,SK2),part(G.box,0.005,0.13,-0.062,0.122,0.008,0.01,SK2),part(G.box,0.005,0.165,-0.062,0.122,0.008,0.01,SK2),
  part(G.box,-0.068,0.165,-0.015,0.04,0.055,0.1,SK),part(G.box,-0.07,0.165,-0.07,0.036,0.045,0.03,SK2),part(G.box,0.012,0.12,0.1,0.1,0.105,0.09,SK),
  part(G.box,0.014,0.11,0.165,0.13,0.13,0.05,0x6a7ea6)]),MV);
-let vmKey='';const vmTool=new THREE.Mesh(toolGeo('axe',0),MV);vmSw.add(vmArm,vmTool);
+let vmKey='';const vmTool=new THREE.Mesh(toolGeo('axe',0),MV);vmSw.add(vmArm,vmTool);vmArm.scale.setScalar(0.62);vmArm.position.set(0.06,-0.1,0.05);
 const vmGeoCache={};const HP=Math.PI/2;
 // rest pose [rx,ry,rz, x,y,z] and which way the tool's head is turned (yaw) so blades and points face away from you
 const VPOSE={axe:[-0.38,-0.18,0.1,0,0,0,HP],pick:[-0.38,-0.18,0.1,0,0,0,HP],hoe:[-0.42,-0.15,0.1,0,-0.05,0,HP],hammer:[-0.35,-0.18,0.1,0,0.02,0,HP],shovel:[-0.55,-0.1,0.12,0,-0.06,0,0],
@@ -627,7 +627,7 @@ function animGates(dt){for(const ch of chunks){if(!ch.near)continue;for(const g 
 function updFireLight(){if(inCave){fireLight.intensity=0;return}let best=null,bd=70;for(const v of villages){const d=Math.hypot(v.x-player.x,v.z-player.z);if(d<bd){bd=d;best=v}}
  const dark=isNight()||weather.cur.dark>0.4;if(best&&dark){fireLight.position.set(best.x,getH(best.x,best.z)+1.6,best.z);fireLight.intensity=1.6+Math.sin(totalT*13)*0.25+Math.sin(totalT*7.3)*0.2}else fireLight.intensity=0}
 function frame(now){requestAnimationFrame(frame);const rdt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
- if(running&&!paused){const dt=rdt*timeScale;totalT+=dt;const s=seasonOf(totalT);if(s!==SEASON)onSeason(s);{const ls=Math.floor(seasonFrac()*14);if(ls!==leafStep){leafStep=ls;if(SEASON!==1)for(const ch of chunks)if(ch.lod===1)ch.dirty=true}}
+ if(running&&!paused){const dt=rdt*timeScale;totalT+=dt;const s=seasonOf(totalT);if(s!==SEASON)onSeason(s);{const ls=Math.floor(seasonFrac()*14);if(ls!==leafStep){leafStep=ls;if(SEASON!==1)for(const ch of chunks)if(ch.lod)ch.dirty=true}}
   const n=isNight();if(n!==wasNight){wasNight=n;log(n?'Night falls. Shades stir in the deep forest.':'Dawn breaks over the forest.')}
   weatherTick(dt);playerUpdate(rdt);fishUpdate(rdt);pathTick();
   for(let i=0;i<npcs.length;i++)npcUpdate(npcs[i],dt);for(const e of enemies)enemyUpdate(e,dt);for(const a of animals)animalUpdate(a,dt);boatsTick(dt);burnUpdate(dt);dropsUpdate(rdt);birdsUpdate(rdt);audioTick(rdt);
