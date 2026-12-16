@@ -174,7 +174,7 @@ function terrainGeo(ch,st){const i0=ch.cx*CC,j0=ch.cz*CC,n=CC/st,pos=new Float32
  const put=(x,y,z,c)=>{pos[o]=x;pos[o+1]=y;pos[o+2]=z;col[o]=c.r;col[o+1]=c.g;col[o+2]=c.b;o+=3};
  const far=st>1;_wc.setHex(SEASON===3?0x86b8d6:0x3f8fc6);
  // far chunks draw lakes and rivers as a flat water surface baked into the terrain (no separate water plane = no flicker)
- const hv=k=>{const h=H[k];return far&&h<WS[k]-0.05?WS[k]-0.02:h},wet=k=>far&&H[k]<WS[k]-0.05;
+ const hv=k=>{const h=H[k];return far&&WT[k]&&h<WS[k]-0.05?WS[k]-0.02:h},wet=k=>far&&WT[k]&&H[k]<WS[k]-0.05;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const ia=i0+i*st,ja=j0+j*st,ib=ia+st,jb=ja+st,xa=-HALF+ia*GS,xb=-HALF+ib*GS,za=-HALF+ja*GS,zb=-HALF+jb*GS;
   const ka=ja*GN+ia,kb=ja*GN+ib,kc=jb*GN+ia,kd=jb*GN+ib,ha=hv(ka),hb=hv(kb),hc=hv(kc),hd=hv(kd),k=ka;
   const ao=st===1?terrAO(k,(ha+hb+hc+hd)*0.25):1;
@@ -392,21 +392,29 @@ function updateChunks(px,pz,budget){camera.updateMatrixWorld();pmat.multiplyMatr
 
 // ---- water ----
 const waterMat=new THREE.MeshLambertMaterial({color:0x3e9fd6,transparent:true,opacity:0.8});
-const water=new THREE.Mesh(new THREE.CircleGeometry(290,48),waterMat);water.rotation.x=-Math.PI/2;water.position.y=-0.22;water.frustumCulled=false;world.add(water);// near lakes only; far lakes are baked into far terrain
+const water=new THREE.Mesh(new THREE.CircleGeometry(290,48),waterMat);// (no global water plane any more: water is drawn only where it really stands, at its own level)
+let waterDirty=true;// near lakes only; far lakes are baked into far terrain
 const WSZ=192,WSEG=128,DTN=128;
-const depthData=new Uint8Array(DTN*DTN*4),depthTex=new THREE.DataTexture(depthData,DTN,DTN,THREE.RGBAFormat);depthTex.magFilter=THREE.LinearFilter;depthTex.minFilter=THREE.LinearFilter;
-const waterU={uTime:{value:0},uAmp:{value:1},uDepth:{value:depthTex},uO:{value:new THREE.Vector2()},uSz:{value:WSZ},uP:detU.uP,uDeep:{value:new THREE.Color(0x2f7fb8)},uShal:{value:new THREE.Color(0x5fc8c0)}};
+const mkWTex=()=>{const dd=new Uint8Array(DTN*DTN*4),t=new THREE.DataTexture(dd,DTN,DTN,THREE.RGBAFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearFilter;
+ const ld=new Uint8Array(DTN*DTN*4),l=new THREE.DataTexture(ld,DTN,DTN,THREE.RGBAFormat);return{dd,t,ld,l}};
+const wtA=mkWTex(),wtB=mkWTex(),WSZ2=640;
+const mkWU=(T,sz,hole)=>({uTime:{value:0},uAmp:{value:1},uDepth:{value:T.t},uLvl:{value:T.l},uO:{value:new THREE.Vector2()},uSz:{value:sz},uHole:{value:hole},uHO:{value:new THREE.Vector2()},uP:detU.uP,uDeep:{value:new THREE.Color(0x2f7fb8)},uShal:{value:new THREE.Color(0x5fc8c0)}});
+const waterU=mkWU(wtA,WSZ,0),waterU2=mkWU(wtB,WSZ2,WSZ/2-0.2);waterU2.uDeep=waterU.uDeep;waterU2.uShal=waterU.uShal;
 const waveGeo=new THREE.PlaneGeometry(WSZ,WSZ,WSEG,WSEG);waveGeo.rotateX(-Math.PI/2);
-const waveMat=new THREE.MeshPhongMaterial({color:0x3e9fd6,specular:0x6f8a99,shininess:30,flatShading:true,transparent:true,opacity:0.85});
+const mkWaveMat=U=>{const waveMat=new THREE.MeshPhongMaterial({color:0x3e9fd6,specular:0x6f8a99,shininess:30,flatShading:true,transparent:true,opacity:0.85});
 // detailed water near the player: waves in the vertex shader, animated ripples, shallow colour and shoreline foam
-waveMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,waterU);
- sh.vertexShader='uniform float uTime;\nuniform float uAmp;\nvarying vec3 vWP;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+waveMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
+ sh.vertexShader='uniform float uTime;\nuniform float uAmp;\nuniform sampler2D uLvl;\nuniform vec2 uO;\nuniform float uSz;\nvarying vec3 vWP;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vec3 wpw=(modelMatrix*vec4(position,1.0)).xyz;
+ vec4 lq=texture2D(uLvl,(wpw.xz-uO)/uSz+0.5+0.5/${DTN}.0);
+ transformed.y+=(floor(lq.r*255.0+0.5)*256.0+floor(lq.g*255.0+0.5))/65535.0*128.0-8.0;
  transformed.y+=(sin(wpw.x*0.35+uTime*1.3)*0.05+cos(wpw.z*0.42+uTime*1.05)*0.045+sin((wpw.x+wpw.z)*0.9+uTime*2.1)*0.02)*uAmp;`)
  .replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
- sh.fragmentShader='uniform float uTime;\nuniform sampler2D uDepth;\nuniform vec2 uO;\nuniform float uSz;\nuniform vec3 uP;\nuniform vec3 uDeep;\nuniform vec3 uShal;\nvarying vec3 vWP;\n'+NOISE+sh.fragmentShader
+ sh.fragmentShader='uniform float uTime;\nuniform sampler2D uDepth;\nuniform vec2 uO;\nuniform float uSz;\nuniform vec3 uP;\nuniform vec3 uDeep;\nuniform vec3 uShal;\nuniform float uHole;\nuniform vec2 uHO;\nvarying vec3 vWP;\n'+NOISE+sh.fragmentShader
  .replace('#include <color_fragment>',`#include <color_fragment>
- vec2 duv=(vWP.xz-uO)/uSz+0.5;float gh=texture2D(uDepth,duv).r*5.0-4.0;float depth=max(0.0,-gh);
+ vec2 duv=(vWP.xz-uO)/uSz+0.5+0.5/${DTN}.0;vec4 dq=texture2D(uDepth,duv);if(dq.g<0.5)discard;
+ if(max(abs(vWP.x-uHO.x),abs(vWP.z-uHO.y))<uHole)discard;
+ float gh=dq.r*5.0-4.0;float depth=max(0.0,-gh);
  float dfw=1.0-smoothstep(60.0,95.0,distance(vWP.xz,uP.xz));
  float d1=smoothstep(0.55,0.65,depth),d2=smoothstep(1.6,1.75,depth);
  vec3 mid=mix(uShal,uDeep,0.5);vec3 wc=mix(mix(uShal,mid,d1),uDeep,d2);
@@ -418,12 +426,29 @@ waveMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,waterU);
  float foam=clamp(edge+ring*0.85,0.0,1.0)*dfw;
  wc=mix(wc,vec3(0.96,0.99,1.0),max(foam,spark*0.7*dfw));
  diffuseColor.rgb=wc;diffuseColor.a=clamp(mix(0.72,0.93,smoothstep(0.0,1.2,depth))+foam*0.25,0.0,1.0);`)};
-waveMat.customProgramCacheKey=()=>'water-detail';
-const waves=new THREE.Mesh(waveGeo,waveMat);waves.frustumCulled=false;world.add(waves);
-let wOX=NaN,wOZ=NaN;
-function updateWater(t,px,pz,amp){const ox=Math.round(px/6)*6,oz=Math.round(pz/6)*6;
- if(ox!==wOX||oz!==wOZ){wOX=ox;wOZ=oz;for(let j=0;j<DTN;j++)for(let i=0;i<DTN;i++){const x=ox-WSZ/2+(i+0.5)*WSZ/DTN,z=oz-WSZ/2+(j+0.5)*WSZ/DTN,v=Math.round(clamp((getH(x,z)+4)/5,0,1)*255),o=(j*DTN+i)*4;depthData[o]=depthData[o+1]=depthData[o+2]=v;depthData[o+3]=255}depthTex.needsUpdate=true}
- waves.position.set(ox,0,oz);water.position.set(ox,-0.22,oz);waterU.uO.value.set(ox,oz);waterU.uTime.value=t;waterU.uAmp.value=amp}
+waveMat.customProgramCacheKey=()=>'water-detail';return waveMat};
+const waves=new THREE.Mesh(waveGeo,mkWaveMat(waterU));waves.frustumCulled=false;world.add(waves);
+const waveGeo2=new THREE.PlaneGeometry(WSZ2,WSZ2,DTN,DTN);waveGeo2.rotateX(-Math.PI/2);
+const waves2=new THREE.Mesh(waveGeo2,mkWaveMat(waterU2));waves2.frustumCulled=false;world.add(waves2);
+// what the water meshes know about the world: where still water stands, its level, and how deep it is
+const _wl=new Float32Array(DTN*DTN),_wl2=new Float32Array(DTN*DTN);
+function fillWTex(T,ox,oz,sz){const st=sz/DTN;
+ for(let j=0;j<DTN;j++)for(let i=0;i<DTN;i++)_wl[j*DTN+i]=stillAt(ox-sz/2+i*st,oz-sz/2+j*st);
+ // spread each level a few texels past the shore so the surface stays flat right up to its edge
+ let a=_wl,b=_wl2;for(let p=0;p<3;p++){for(let j=0;j<DTN;j++)for(let i=0;i<DTN;i++){const q=j*DTN+i;let v=a[q];if(v<-1e8){if(i>0)v=Math.max(v,a[q-1]);if(i<DTN-1)v=Math.max(v,a[q+1]);if(j>0)v=Math.max(v,a[q-DTN]);if(j<DTN-1)v=Math.max(v,a[q+DTN])}b[q]=v}const t=a;a=b;b=t}
+ for(let j=0;j<DTN;j++)for(let i=0;i<DTN;i++){const q=j*DTN+i,o=q*4,wet=_wl[q]>-1e8&&(a===_wl||true),lv=a[q]>-1e8?a[q]:0;const x=ox-sz/2+i*st,z=oz-sz/2+j*st;
+  T.dd[o]=Math.round(clamp((getH(x,z)-lv+4)/5,0,1)*255);T.dd[o+1]=0;T.dd[o+2]=0;T.dd[o+3]=255;
+  const e=Math.round(clamp((lv+8)/128,0,1)*65535);T.ld[o]=e>>8;T.ld[o+1]=e&255;T.ld[o+2]=0;T.ld[o+3]=255}
+ // wet mask comes from the undilated pass
+ for(let j=0;j<DTN;j++)for(let i=0;i<DTN;i++)_wl2[j*DTN+i]=stillAt(ox-sz/2+i*st,oz-sz/2+j*st);
+ for(let q=0;q<DTN*DTN;q++)T.dd[q*4+1]=_wl2[q]>-1e8?255:0;
+ T.t.needsUpdate=true;T.l.needsUpdate=true}
+let wOX=NaN,wOZ=NaN,wOX2=NaN,wOZ2=NaN;
+function updateWater(t,px,pz,amp){const ox=Math.round(px/6)*6,oz=Math.round(pz/6)*6,ox2=Math.round(px/20)*20,oz2=Math.round(pz/20)*20;
+ if(waterDirty){wOX=wOX2=NaN;waterDirty=false}
+ if(ox!==wOX||oz!==wOZ){wOX=ox;wOZ=oz;fillWTex(wtA,ox,oz,WSZ)}
+ if(ox2!==wOX2||oz2!==wOZ2){wOX2=ox2;wOZ2=oz2;fillWTex(wtB,ox2,oz2,WSZ2)}
+ waves.position.set(ox,0,oz);waves2.position.set(ox2,0,oz2);waterU.uO.value.set(ox,oz);waterU2.uO.value.set(ox2,oz2);waterU2.uHO.value.set(ox,oz);waterU.uTime.value=waterU2.uTime.value=t;waterU.uAmp.value=waterU2.uAmp.value=amp}
 
 // ---- sky ----
 const skyU={top:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color()},glow:{value:1}};

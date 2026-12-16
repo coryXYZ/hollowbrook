@@ -325,7 +325,7 @@ function weatherTick(dt){weather.t-=dt;if(weather.t<=0||!(weather.id in WXW[SEAS
 const SAVE_V=12;// requests and standing were added without changing the save format: older saves just start with none
 function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100,r3=x=>Math.round(x*1000)/1000;
  const Hd=[];for(let k=0;k<H.length;k++)if(H[k]!==H0[k])Hd.push(k,r3(H[k]));
- const Wd=[];for(let k=0;k<WT.length;k++)if(WT[k]!==WT0[k])Wd.push(k,WT[k]);
+ const Wd=[];for(let k=0;k<WT.length;k++)if(WT[k]!==WT0[k])Wd.push(k,WT[k]);const Wl=[];for(let i=0;i<Wd.length;i+=2)Wl.push(r3(WS[Wd[i]]));
  const Od=[];for(let k=0;k<OCC.length;k++)if(OCC[k])Od.push(k,OCC[k]);
  const farm=[];for(const[k,p]of FARM)farm.push([k,p.crop,r2(p.g),p.owner]);
  const fence=[];for(const[k,e]of FENCE)fence.push([k,e.v,e.f,e.gate?1:0,e.built?1:0]);
@@ -339,9 +339,9 @@ function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100
  const ans=animals.filter(a=>a.v>=0).map(a=>[a.sp,r1(a.x),r1(a.z),a.v,a.pen?villages[a.v].fields.indexOf(a.pen):-1]);
  const P=player,ret=inCave&&P.ret;
  const pl={x:ret?ret.x:P.x,z:ret?ret.z:P.z,yaw:P.yaw,pitch:P.pitch,hp:Math.max(P.hp,20),food:P.food,water:P.water,gold:P.gold,inv:P.inv,armor:P.armor,rep:P.rep||{},qDone:P.qDone||0,qid,sel:P.sel,seedSel:P.seedSel,spawn:P.spawn};
- return{v:SAVE_V,at:Date.now(),totalT,nid,settleT,usedV:[...usedV],weather:{id:weather.id,t:weather.t},Hd,Wd,Od,farm,fence,ch,builds,vs,ns,pl,pcs,ans,cuts,stand:{stock:stand.stock,price:stand.price,recent:stand.recent},caves:caves.map(c=>({rocks:c.rocks,t:c.t}))}}
+ return{v:SAVE_V,at:Date.now(),totalT,nid,settleT,usedV:[...usedV],weather:{id:weather.id,t:weather.t},Hd,Wd,Wl,Od,farm,fence,ch,builds,vs,ns,pl,pcs,ans,cuts,stand:{stock:stand.stock,price:stand.price,recent:stand.recent},caves:caves.map(c=>({rocks:c.rocks,t:c.t}))}}
 function applySave(S){totalT=S.totalT;nid=S.nid;settleT=S.settleT;for(const n of S.usedV)usedV.add(n);weather.id=S.weather.id;weather.t=S.weather.t;Object.assign(weather.cur,WXT[weather.id]);SEASON=seasonOf(totalT);
- for(let i=0;i<S.Hd.length;i+=2)H[S.Hd[i]]=S.Hd[i+1];for(let i=0;i<S.Wd.length;i+=2)WT[S.Wd[i]]=S.Wd[i+1];OCC.fill(0);for(let i=0;i<S.Od.length;i+=2)OCC[S.Od[i]]=S.Od[i+1];
+ for(let i=0;i<S.Hd.length;i+=2)H[S.Hd[i]]=S.Hd[i+1];for(let i=0;i<S.Wd.length;i+=2)WT[S.Wd[i]]=S.Wd[i+1];if(S.Wl)for(let i=0;i<S.Wl.length;i++)WS[S.Wd[i*2]]=S.Wl[i];waterDirty=true;OCC.fill(0);for(let i=0;i<S.Od.length;i+=2)OCC[S.Od[i]]=S.Od[i+1];
  FARM.clear();FENCE.clear();for(const c of chunks){c.farms.clear();c.fences.clear();c.builds=[]}
  for(const[k,crop,g,owner]of S.farm){FARM.set(k,{crop,g,owner,res:0});chunkAt(cellX(k),cellZ(k)).farms.add(k)}
  for(const[k,v,f,gate,built]of S.fence){FENCE.set(k,{v,f,gate:!!gate,built:!!built,res:0});chunkAt(cellX(k),cellZ(k)).fences.add(k)}

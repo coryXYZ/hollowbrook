@@ -33,7 +33,7 @@ const cellK=(x,z)=>clamp(Math.floor((z+HALF)/GS),0,GN-2)*GN+clamp(Math.floor((x+
 const vK=(x,z)=>clamp(Math.round((z+HALF)/GS),0,GN-1)*GN+clamp(Math.round((x+HALF)/GS),0,GN-1);
 const cellX=k=>-HALF+(k%GN)*GS+1,cellZ=k=>-HALF+Math.floor(k/GN)*GS+1;
 function wsAt(x,z){const k=cellK(x,z);return Math.max(WS[k],WS[k+1],WS[k+GN],WS[k+GN+1])}
-function waterType(x,z){const k=cellK(x,z),ws=Math.max(WS[k],WS[k+1],WS[k+GN],WS[k+GN+1]);if(getH(x,z)>=ws-0.05)return 0;return WT[k]||WT[k+1]||WT[k+GN]||WT[k+GN+1]||1}
+function waterType(x,z){const k=cellK(x,z),ws=Math.max(WS[k],WS[k+1],WS[k+GN],WS[k+GN+1]);if(getH(x,z)>=ws-0.05)return 0;return WT[k]||WT[k+1]||WT[k+GN]||WT[k+GN+1]}
 function flowAt(x,z){const f=FLOW[vK(x,z)];if(f<0)return null;const rv=rivers[f>>16],i=Math.min(f&0xffff,rv.P.length-2),a=rv.P[i],c=rv.P[i+1],dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz)||1,slope=Math.max(0,rv.S[i]-rv.S[i+1])/L;return{x:dx/L,z:dz/L,sp:1.1+Math.min(6,slope*14)}}
 function forestD(x,z){return smooth(0.30,0.6,noise(x/110+7,z/110+3)*0.75+noise(x/33,z/33+9)*0.25)}
 function slopeAt(x,z){return Math.abs(getH(x+1,z)-getH(x-1,z))+Math.abs(getH(x,z+1)-getH(x,z-1))}
@@ -125,6 +125,21 @@ function genRows(j0,j1){
     const t=(d-w)/10,bank=s+0.65+(noise(x/5,z/5)-0.5)*0.3;h=h>bank?lerp(bank,h,smooth(0.05,1,t)):lerp(bank,h,smooth(0.42,1,t))}}
   const k=j*GN+i;H[k]=h;WT[k]=wt;WS[k]=ws;FLOW[k]=fl}}
 }
+
+// ---- water has no global level: it only stands where it was generated (lakes, rivers, pools) or where it can actually flow to ----
+// level of the still water (lake, pool, flooded dig, slack river mouth) touching the grid cell around (x,z), or -1e9 if that cell is dry
+function stillLv(k){const t=WT[k];if(t===1)return WS[k];if(t===2){const rv=rivers[FLOW[k]>>16];if(rv&&rv.lake>=0&&lakes[rv.lake]&&WS[k]-lakes[rv.lake].lv<0.5)return lakes[rv.lake].lv}return -1e9}
+function stillAt(x,z){const k=cellK(x,z);return Math.max(stillLv(k),stillLv(k+1),stillLv(k+GN),stillLv(k+GN+1))}
+// after the ground changes, let neighbouring water run into any newly lowered ground it can reach. The water keeps the level of its source.
+// A breach that would drain downhill without ever being contained (more than `cap` grid points) is left dry.
+const _fq=new Int32Array(4096),_fs=new Float32Array(4096);
+function floodFrom(seeds){let any=false;const cap=1400,N4=[1,-1,GN,-GN];
+ for(const k0 of seeds){if(WT[k0]||k0<GN||k0>=GN*(GN-1))continue;let src=-1e9;for(const d of N4){const n=k0+d;if(WT[n]&&WS[n]>src&&H[n]<WS[n]-0.05)src=WS[n]}
+  if(src<-1e8||H[k0]>=src-0.05)continue;
+  let qn=0,qi=0,ok=true;const seen=new Set([k0]);_fq[qn++]=k0;
+  while(qi<qn){const k=_fq[qi++];for(const d of N4){const n=k+d;if(n<GN||n>=GN*(GN-1)||seen.has(n)||WT[n]||H[n]>=src-0.05)continue;if(qn>=cap){ok=false;break}seen.add(n);_fq[qn++]=n}if(!ok)break}
+  if(!ok)continue;for(let i=0;i<qn;i++){WT[_fq[i]]=1;WS[_fq[i]]=src}any=true}
+ return any}
 
 // ================= CHUNKS & NATURE =================
 const chunks=[];
