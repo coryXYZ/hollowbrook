@@ -606,7 +606,7 @@ function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.dri
  // river current pushes you downstream when swimming or wading
  if(!inCave&&!onDeck&&groundAt(p.x,p.z)<wl-0.3){const fl=flowAt(p.x,p.z);if(fl&&fl.sp>0.02){const k=p.swim?0.85:0.35;const r=collide(p.x+fl.x*fl.sp*k*dt,p.z+fl.z*fl.sp*k*dt);p.x=r[0];p.z=r[1]}}
  if(inCave){p.x=clamp(p.x,-CGH+3,CGH-3);p.z=clamp(p.z,-CGH+3,CGH-3)}else{p.x=clamp(p.x,-785,785);p.z=clamp(p.z,-785,785)}
- let g=groundAt(p.x,p.z);if(!inCave){const d2=BRIDGE.has(cellK(p.x,p.z))?BRIDGE.get(cellK(p.x,p.z)):-1e9;if(d2>g&&d2<=p.y+0.6)g=d2;const ps=playerSurface(p.x,p.z,p.y);if(ps>g)g=ps}
+ let g=groundAt(p.x,p.z);if(!inCave){const d2=BRIDGE.has(cellK(p.x,p.z))?BRIDGE.get(cellK(p.x,p.z)):-1e9;if(d2>g&&d2<=p.y+0.6)g=d2;const cs=cliffShelf(p.x,p.z,p.y);if(cs>g)g=cs;const ps=playerSurface(p.x,p.z,p.y);if(ps>g)g=ps}
  if(p.swim){p.vy=0;p.y=Math.max(g,wl-1.3+(keys.Space?0.35:0));p.ground=false}
  else{p.vy-=24*dt;p.y+=p.vy*dt;if(p.y<=g){p.y=g;p.vy=0;p.ground=true}else p.ground=p.y-g<0.08;if(keys.Space&&p.ground&&!frozen){p.vy=7.5;p.ground=false}}
  if(inCave&&caveCell(p.x,p.z)===3&&p.y<CY+0.3){hurtPlayer(dt*15,true);if(R()<dt*4){$('vig').style.opacity=0.8;setTimeout(()=>$('vig').style.opacity=0,150)}}

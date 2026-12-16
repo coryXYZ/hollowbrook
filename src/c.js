@@ -339,27 +339,33 @@ const billMat=new THREE.MeshBasicMaterial({map:billTex,vertexColors:true,alphaTe
 billMat.onBeforeCompile=sh=>{sh.vertexShader='attribute vec2 aO;\n'+sh.vertexShader.replace('#include <begin_vertex>','vec3 toCam=cameraPosition-(modelMatrix*vec4(position,1.0)).xyz;vec3 rgt=normalize(vec3(toCam.z,0.0,-toCam.x)+vec3(1e-5,0.0,0.0));vec3 transformed=position+rgt*aO.x+vec3(0.0,aO.y,0.0);')};
 billMat.customProgramCacheKey=()=>'tree-bill';
 // ---- cliff faces ----
-// A real rock wall wraps each highland: horizontal beds of stone that jut out or sit back by different amounts, each one
-// undercut along its top, split by vertical cracks and bulging into columns, with a grassy lip where it meets the plateau.
-const cliffMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});let cliffMeshes=[];
-function buildCliffs(){for(const m of cliffMeshes){world.remove(m);m.geometry.dispose()}cliffMeshes=[];const S=SEASON,NR=16,TONE=[0xb4a890,0x9a9080,0xc6b89c,0x8a8278];
- const lipC=new THREE.Color(S===3?0xeef2f4:S===2?BGRASS[3][1][1]:BGRASS[3][0][1]),cc=new THREE.Color(),moss=new THREE.Color(S===3?0xdfe6ea:0x6f8a4a);
- for(const P of plateaus){const N=Math.ceil(TAU*P.r/1.5),cols=[];let arc=0,px=null,pz=null;
+// A sheer rock wall wraps each highland, modelled on jointed grey stone: the face is split into upright pillars of uneven
+// width, each standing a little proud of or behind its neighbours with dark crevices between them, broken by a step or two
+// where a block has sheared away, under a sharp-edged slab of bare rock on top that gives way to grass.
+const cliffMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:0x141618});let cliffMeshes=[];
+function buildCliffs(){for(const m of cliffMeshes){world.remove(m);m.geometry.dispose()}cliffMeshes=[];const S=SEASON,NR=14;
+ const grass=new THREE.Color(S===3?0xeef2f4:S===2?BGRASS[3][1][1]:BGRASS[3][0][1]),slab=new THREE.Color(S===3?0xc4c8cc:0x5e615c),cc=new THREE.Color(),stain=new THREE.Color(0xa8998a);
+ for(const P of plateaus){const N=Math.ceil(TAU*P.r/1.1),cols=[],rnd=RNG(Math.floor(P.s*1000)+3);let arc=0,px=null,pz=null;
   for(let i=0;i<N;i++){const a=i/N*TAU,ca=Math.cos(a),sa=Math.sin(a);let lo=P.r*0.3,hi=P.r*1.9;for(let k=0;k<22;k++){const mid=(lo+hi)/2;if(platEdge(P,P.x+ca*mid,P.z+sa*mid)>0)lo=mid;else hi=mid}
    const x=P.x+ca*lo,z=P.z+sa*lo;if(px!=null)arc+=Math.hypot(x-px,z-pz);px=x;pz=z;const yT=getH(P.x+ca*(lo-3.2),P.z+sa*(lo-3.2)),yF=Math.min(getH(P.x+ca*(lo+1.5),P.z+sa*(lo+1.5)),getH(P.x+ca*(lo+4),P.z+sa*(lo+4)))-1.2;
    const k=(1-smooth(0.08,0.5,platRamp(P,x,z)))*smooth(2.5,5,yT-yF);cols.push({x,z,ca,sa,yT,yF,k,s:arc})}
-  for(let i=0;i<N;i++){const a=cols[(i+N-1)%N],b=cols[(i+1)%N],tx=b.x-a.x,tz=b.z-a.z,l=Math.hypot(tx,tz)||1;let nx=tz/l,nz=-tx/l;if(nx*cols[i].ca+nz*cols[i].sa<0){nx=-nx;nz=-nz}cols[i].nx=nx;cols[i].nz=nz}
-  const pos=[],col=[];const vert=(c,j)=>{// j = NR+1 is the lip that folds back onto the plateau
-   if(j>NR){const x=c.x-c.nx*3.4,z=c.z-c.nz*3.4;return[x,getH(x,z)+0.08,z,lipC.r,lipC.g,lipC.b]}
-   const f=j/NR,y=lerp(c.yF,c.yT+0.1,f),yy=y+(noise(c.s/11,P.s)-0.5)*2.4,L=Math.floor(yy/2.3),fy=yy/2.3-L;
-   const ledge=(hash3(L*7.3,P.s*3.1,1)-0.35)*2.3,under=-0.7*smooth(0.72,1,fy),ck=smooth(0.7,0.9,noise(c.s/2.6+L*5.1,L*3.7)),column=(noise(c.s/8,y/16+P.s)-0.45)*3.2,fine=(noise(c.s/1.7,y/1.3)-0.5)*0.55;
-   const off=Math.max(0.25,(0.6+(1-f)*1.6+ledge+under-ck*1.4+column+fine)*c.k+0.3);
-   cc.setHex(TONE[((L%4)+4)%4]).multiplyScalar((0.85+0.3*hash3(L,c.s*0.31|0,P.s))*(1-ck*0.5)*(0.86+0.14*f)*(1-0.26*smooth(0.72,1,fy))*clamp(1.0+(ledge+column)*0.08,0.82,1.3));if(f>0.8)cc.lerp(moss,(f-0.8)*2.2*noise(c.s/3,1.1));if(j===NR)cc.lerp(lipC,0.6);
-   return[c.x+c.nx*off,y,c.z+c.nz*off,cc.r,cc.g,cc.b]};
-  const quad=(p,q,r,s)=>{for(const v of[p,q,r,p,r,s]){pos.push(v[0],v[1],v[2]);col.push(v[3],v[4],v[5])}};
-  for(let i=0;i<N;i++){const c0=cols[i],c1=cols[(i+1)%N];if(c0.k<0.06&&c1.k<0.06)continue;let p0=vert(c0,0),p1=vert(c1,0);for(let j=1;j<=NR+1;j++){const q0=vert(c0,j),q1=vert(c1,j);quad(p0,p1,q1,q0);p0=q0;p1=q1}}
+  for(let i=0;i<N;i++){const a=cols[(i+N-2)%N],b=cols[(i+2)%N],tx=b.x-a.x,tz=b.z-a.z,l=Math.hypot(tx,tz)||1;let nx=tz/l,nz=-tx/l;if(nx*cols[i].ca+nz*cols[i].sa<0){nx=-nx;nz=-nz}cols[i].nx=nx;cols[i].nz=nz}
+  // pillars: runs of 1-4 columns that share an offset, with one or two steps where the upper part sits back
+  for(let i=0;i<N;){const w=rnd()<0.22?1:2+Math.floor(rnd()*5.5),pil={w,off:rnd()*1.3,tilt:(rnd()-0.5)*0.9,b0:0.12+rnd()*0.2,s0:(rnd()-0.6)*0.7,b1:0.38+rnd()*0.25,s1:rnd()<0.65?0.2+rnd()*0.6:-rnd()*0.3,b2:0.72+rnd()*0.2,s2:rnd()<0.45?0.2+rnd()*0.45:0,tone:0.88+rnd()*0.26,drop:rnd()<0.2?rnd()*0.09:0};for(let j=0;j<w&&i<N;j++,i++){cols[i].p=pil;cols[i].u=w>1?j/(w-1)-0.5:0}}
+  const pos=[],col=[];const vert=(c,j,edge)=>{const p=c.p;
+   if(j>NR){const x=c.x-c.nx*3.6,z=c.z-c.nz*3.6;return[x,getH(x,z)+0.1,z,grass.r,grass.g,grass.b]}
+   const f=j/NR,top=c.yT+0.12-(c.yT-c.yF)*p.drop,y=lerp(c.yF,top,f);
+   const off=(0.35+p.off+(c.u||0)*p.tilt-(f>p.b0?p.s0:0)-(f>p.b1?p.s1:0)-(f>p.b2?p.s2:0)+(1-f)*(1-f)*0.7+(noise(c.s/16,P.s)-0.5)*1.4+(hash3(Math.floor(c.s/1.1),Math.floor(y/1.7),P.s)-0.5)*0.34)*c.k+2.5-(edge?0.45*c.k:0);
+   const v=noise(c.s/0.9,y/9),warm=smooth(0.55,0.8,noise(c.s/7+P.s,y/5));cc.setHex(0x9c9fa1).lerp(stain,warm*0.5).multiplyScalar(p.tone*(0.86+0.24*v)*(0.88+0.12*f)*(edge?0.6:1));if(j===NR)cc.lerp(slab,0.7);
+   return[c.x+c.nx*Math.max(2.3,off),y,c.z+c.nz*Math.max(2.3,off),cc.r,cc.g,cc.b]};
+  let TX=1,TZ=0;const tri=(a,b,d)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;const side=Math.abs(nx*TX+nz*TZ),up=Math.abs(ny),sh=up>0.75?1:clamp(1.08-side*0.55+ (nx*TX+nz*TZ)*0.14,0.55,1.15);for(const v of[a,b,d]){pos.push(v[0],v[1],v[2]);col.push(v[3]*sh,v[4]*sh,v[5]*sh)}};
+  const quad=(p,q,r,s)=>{tri(p,q,r);tri(p,r,s)};
+  for(let i=0;i<N;i++){const c0=cols[i],c1=cols[(i+1)%N];if(c0.k<0.06&&c1.k<0.06)continue;const crev=c0.p!==c1.p;TX=c1.x-c0.x;TZ=c1.z-c0.z;{const l=Math.hypot(TX,TZ)||1;TX/=l;TZ/=l}// a dark recessed seam where two pillars meet
+   const strip=(A,eA,B,eB)=>{let p0=vert(A,0,eA),p1=vert(B,0,eB);for(let j=1;j<=NR+1;j++){const q0=vert(A,j,eA),q1=vert(B,j,eB);if(j===NR+1){const sl0=q0.slice(),sl1=q1.slice();// bare rock slab on top, then grass
+      for(const[v,cl]of[[sl0,A],[sl1,B]]){const x=cl.x-cl.nx*1.5,z=cl.z-cl.nz*1.5;v[0]=x;v[2]=z;v[1]=Math.max(getH(x,z)+0.22,p0[1]-0.05);v[3]=slab.r*(0.9+0.2*noise(x/2,z/2));v[4]=slab.g*(0.9+0.2*noise(x/2,z/2));v[5]=slab.b*(0.9+0.2*noise(x/2,z/2))}quad(p0,p1,sl1,sl0);quad(sl0,sl1,q1,q0)}else quad(p0,p1,q1,q0);p0=q0;p1=q1}};
+   if(crev){const mid={x:(c0.x+c1.x)/2,z:(c0.z+c1.z)/2,nx:c0.nx,nz:c0.nz,yT:(c0.yT+c1.yT)/2,yF:(c0.yF+c1.yF)/2,k:Math.min(c0.k,c1.k),s:(c0.s+c1.s)/2,p:c0.p.off<c1.p.off?c0.p:c1.p};strip(c0,false,mid,true);strip(mid,true,c1,false)}else strip(c0,false,c1,false)}
   if(!pos.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();g.computeBoundingSphere();
-  const m=new THREE.Mesh(g,cliffMat);m.castShadow=true;m.receiveShadow=true;world.add(m);cliffMeshes.push(m)}}
+  const m=new THREE.Mesh(g,cliffMat);m.castShadow=true;world.add(m);cliffMeshes.push(m)}}
 function billTrees(ch){const l=ch.trees.filter(t=>t.alive&&t.g>0.3);if(!l.length)return null;const n=l.length,pos=new Float32Array(n*12),off=new Float32Array(n*8),uv=new Float32Array(n*8),col=new Float32Array(n*12),idx=[];
  l.forEach((t,i)=>{const lf=leafAmt(t),bare=lf<=0.14,s=t.s*(0.25+0.75*t.g),w=BSZ[t.t][0]*s*(bare||lf>0.6?1:0.85)/2,h=BSZ[t.t][1]*s*treeTall(t),y=getH(t.x,t.z)-0.2,u0=t.t/8,u1=u0+1/8,v0=bare?0:0.5,v1=v0+0.5;
   const c=bare?_c.setHex(TRUNKC[t.t]):crownCol(t);const fl=hash3(t.x,t.z,4)<0.5;

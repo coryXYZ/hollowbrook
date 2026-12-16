@@ -60,6 +60,9 @@ const plateaus=[];
 // see is a separate, finely detailed wall built along it (buildCliffs). Ramps stay as smooth slopes you can walk up.
 function platEdge(P,x,z){const dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz)+(noise(x/30+P.s,z/30-P.s)-0.5)*26+(noise(x/9+P.s,z/9)-0.5)*7;return lakeRad(P,x,z)-d}
 function platRamp(P,x,z){const a=Math.atan2(z-P.z,x-P.x);let ramp=0;for(const ra of P.ramps){const da=Math.abs(Math.atan2(Math.sin(a-ra),Math.cos(a-ra)));ramp=Math.max(ramp,smooth(0.34,0.08,da))}return ramp}
+// the rock shelf at the top of a cliff: the wall you see stands a little outside the sheer drop in the height map, so the
+// player is held up on the shelf until they step off the visible edge
+function cliffShelf(x,z,y){for(const P of plateaus){if(Math.abs(x-P.x)>P.r*1.7||Math.abs(z-P.z)>P.r*1.7)continue;const e=platEdge(P,x,z);if(e>3.5||e<-2.4)continue;if(platRamp(P,x,z)>0.07)continue;const top=P.top+(noise(x/45+P.s,z/45)-0.5)*3.5+(noise(x/12,z/12+P.s)-0.5)*0.8;if(y>=top-0.9)return top}return-1e9}
 function platMask(P,x,z){const dx=x-P.x,dz=z-P.z,B=P.r*1.6;if(Math.abs(dx)>B||Math.abs(dz)>B)return 0;const e=platEdge(P,x,z);if(e<=-12)return 0;const ramp=platRamp(P,x,z);
  if(e<=0){const q=1+e/12;return 0.07*q*q*(1-ramp)}const rw=lerp(2.2,38,ramp);return lerp(0.07*(1-ramp),1,smooth(0,1,clamp(e/rw,0,1)))}
 function plateauLift(x,z,h){for(const P of plateaus){const m=platMask(P,x,z);if(m<=0)continue;const top=P.top+(noise(x/45+P.s,z/45)-0.5)*3.5+(noise(x/12,z/12+P.s)-0.5)*0.8;h=lerp(h,top+Math.max(0,h-top)*0.3,m)}return h}
