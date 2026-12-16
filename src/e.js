@@ -593,7 +593,7 @@ function updHud(dt){const P=player;updHearts(P.hp);$('fdf').style.width=P.food+'
 
 // ================= MAIN LOOP =================
 let last=performance.now(),simAcc=0,wasNight=false,autoT=0,mistT=0;
-function onSeason(s){SEASON=s;for(const ch of chunks){ch.dirty=true;ch.cut=null;ch.dhp=null}if(s===3){for(const[k,pl]of FARM)if(pl.crop){pl.crop=null;pl.g=0}log('Winter has come. Fields freeze and crops wither.')}else log(SEAS[s]+' has arrived.');
+function onSeason(s){SEASON=s;buildCliffs();for(const ch of chunks){ch.dirty=true;ch.cut=null;ch.dhp=null}if(s===3){for(const[k,pl]of FARM)if(pl.crop){pl.crop=null;pl.g=0}log('Winter has come. Fields freeze and crops wither.')}else log(SEAS[s]+' has arrived.');
  for(const v of villages){if(v.elder)elect(v,true);assignJobs(v)}}
 function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.drinkCd-=dt;
  if(p.dead){p.deadT-=dt;if(p.deadT<=0)respawn();return}
@@ -667,7 +667,7 @@ function newGame(){const l0=lakes[0];let sp=null;for(let a=0;a<96&&!sp;a++){cons
  player.rep={};player.qDone=0;qid=1;for(const v of villages)requestsDaily(v);
  for(const[id,n,d]of[['rod_0',1],['bucket',1,{cap:3}],['p_stand',1],['seed_wheat',4],['seed_carrot',4]])if(IT[id]&&n)addItem(id,n,d);addItem('berries',6);addItem('p_campfire',1);
  begin()}
-function begin(){drawMapBase();buildHotbar();updHotbar();camera.position.set(player.x,player.y+1.65,player.z);camera.rotation.set(player.pitch,player.yaw,0);wasNight=isNight();
+function begin(){buildCliffs();drawMapBase();buildHotbar();updHotbar();camera.position.set(player.x,player.y+1.65,player.z);camera.rotation.set(player.pitch,player.yaw,0);wasNight=isNight();
  audioInit();musicStop(2.5);$('title').hidden=true;$('tsettings').hidden=true;running=true;firstFrames=60;document.body.classList.add('playing');requestLock();sfx('cast')}
 $('start').addEventListener('click',()=>{if(!running){sfx('ui');newGame()}});
 for(const id of['cont','loadb'])$(id).addEventListener('click',async()=>{if(running||!saveStr)return;const b=$(id);b.textContent='LOADING';$('cont').disabled=$('loadb').disabled=true;sfx('ui');try{const S=await unpackSave(saveStr);applySave(S);begin()}catch(err){console.error(err);b.textContent='SAVE UNREADABLE';b.disabled=true}});

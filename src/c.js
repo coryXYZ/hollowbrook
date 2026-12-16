@@ -262,7 +262,7 @@ function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bu
  const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};const tr=ch.trees.filter(t=>t.alive||t.stump>0);
  for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=bioPick(vK(x,z),(ra*7919+rb*104729)%1);
   if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
-  if((h>34&&b!==3)||!free(x,z))continue;const sl=slopeAt(x,z);if(sl>1.7&&BW[3][vK(x,z)]>12){if(ra<0.75)D.crag.push([x,h,z,ra,i,rb]);continue}if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
+  if((h>34&&b!==3)||!free(x,z))continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
   let dn=9;for(const t of tr){const dx=t.x-x,dz=t.z-z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const d=Math.hypot(dx,dz);if(d<dn)dn=d}const prox=dn<0.7?0:Math.exp(-(dn-0.7)/1.9);
   let kind=null,acc=0;for(const e of DECB[b]){acc+=e[1];if(rb<acc){if(rc<e[2]+e[3]*prox)kind=e[0];break}}if(!kind)continue;
   if(S===3&&(kind==='tuft'||kind==='tall'||kind==='fern'||kind==='flower'))continue;
@@ -338,6 +338,28 @@ const billTex=(()=>{const CW=64,CH=128,cv2=document.createElement('canvas');cv2.
 const billMat=new THREE.MeshBasicMaterial({map:billTex,vertexColors:true,alphaTest:0.3,side:THREE.DoubleSide});
 billMat.onBeforeCompile=sh=>{sh.vertexShader='attribute vec2 aO;\n'+sh.vertexShader.replace('#include <begin_vertex>','vec3 toCam=cameraPosition-(modelMatrix*vec4(position,1.0)).xyz;vec3 rgt=normalize(vec3(toCam.z,0.0,-toCam.x)+vec3(1e-5,0.0,0.0));vec3 transformed=position+rgt*aO.x+vec3(0.0,aO.y,0.0);')};
 billMat.customProgramCacheKey=()=>'tree-bill';
+// ---- cliff faces ----
+// A real rock wall wraps each highland: horizontal beds of stone that jut out or sit back by different amounts, each one
+// undercut along its top, split by vertical cracks and bulging into columns, with a grassy lip where it meets the plateau.
+const cliffMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});let cliffMeshes=[];
+function buildCliffs(){for(const m of cliffMeshes){world.remove(m);m.geometry.dispose()}cliffMeshes=[];const S=SEASON,NR=16,TONE=[0xb4a890,0x9a9080,0xc6b89c,0x8a8278];
+ const lipC=new THREE.Color(S===3?0xeef2f4:S===2?BGRASS[3][1][1]:BGRASS[3][0][1]),cc=new THREE.Color(),moss=new THREE.Color(S===3?0xdfe6ea:0x6f8a4a);
+ for(const P of plateaus){const N=Math.ceil(TAU*P.r/1.5),cols=[];let arc=0,px=null,pz=null;
+  for(let i=0;i<N;i++){const a=i/N*TAU,ca=Math.cos(a),sa=Math.sin(a);let lo=P.r*0.3,hi=P.r*1.9;for(let k=0;k<22;k++){const mid=(lo+hi)/2;if(platEdge(P,P.x+ca*mid,P.z+sa*mid)>0)lo=mid;else hi=mid}
+   const x=P.x+ca*lo,z=P.z+sa*lo;if(px!=null)arc+=Math.hypot(x-px,z-pz);px=x;pz=z;const yT=getH(P.x+ca*(lo-3.2),P.z+sa*(lo-3.2)),yF=Math.min(getH(P.x+ca*(lo+1.5),P.z+sa*(lo+1.5)),getH(P.x+ca*(lo+4),P.z+sa*(lo+4)))-1.2;
+   const k=(1-smooth(0.08,0.5,platRamp(P,x,z)))*smooth(2.5,5,yT-yF);cols.push({x,z,ca,sa,yT,yF,k,s:arc})}
+  for(let i=0;i<N;i++){const a=cols[(i+N-1)%N],b=cols[(i+1)%N],tx=b.x-a.x,tz=b.z-a.z,l=Math.hypot(tx,tz)||1;let nx=tz/l,nz=-tx/l;if(nx*cols[i].ca+nz*cols[i].sa<0){nx=-nx;nz=-nz}cols[i].nx=nx;cols[i].nz=nz}
+  const pos=[],col=[];const vert=(c,j)=>{// j = NR+1 is the lip that folds back onto the plateau
+   if(j>NR){const x=c.x-c.nx*3.4,z=c.z-c.nz*3.4;return[x,getH(x,z)+0.08,z,lipC.r,lipC.g,lipC.b]}
+   const f=j/NR,y=lerp(c.yF,c.yT+0.1,f),yy=y+(noise(c.s/11,P.s)-0.5)*2.4,L=Math.floor(yy/2.3),fy=yy/2.3-L;
+   const ledge=(hash3(L*7.3,P.s*3.1,1)-0.35)*2.3,under=-0.7*smooth(0.72,1,fy),ck=smooth(0.7,0.9,noise(c.s/2.6+L*5.1,L*3.7)),column=(noise(c.s/8,y/16+P.s)-0.45)*3.2,fine=(noise(c.s/1.7,y/1.3)-0.5)*0.55;
+   const off=Math.max(0.25,(0.6+(1-f)*1.6+ledge+under-ck*1.4+column+fine)*c.k+0.3);
+   cc.setHex(TONE[((L%4)+4)%4]).multiplyScalar((0.85+0.3*hash3(L,c.s*0.31|0,P.s))*(1-ck*0.5)*(0.86+0.14*f)*(1-0.26*smooth(0.72,1,fy))*clamp(1.0+(ledge+column)*0.08,0.82,1.3));if(f>0.8)cc.lerp(moss,(f-0.8)*2.2*noise(c.s/3,1.1));if(j===NR)cc.lerp(lipC,0.6);
+   return[c.x+c.nx*off,y,c.z+c.nz*off,cc.r,cc.g,cc.b]};
+  const quad=(p,q,r,s)=>{for(const v of[p,q,r,p,r,s]){pos.push(v[0],v[1],v[2]);col.push(v[3],v[4],v[5])}};
+  for(let i=0;i<N;i++){const c0=cols[i],c1=cols[(i+1)%N];if(c0.k<0.06&&c1.k<0.06)continue;let p0=vert(c0,0),p1=vert(c1,0);for(let j=1;j<=NR+1;j++){const q0=vert(c0,j),q1=vert(c1,j);quad(p0,p1,q1,q0);p0=q0;p1=q1}}
+  if(!pos.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();g.computeBoundingSphere();
+  const m=new THREE.Mesh(g,cliffMat);m.castShadow=true;m.receiveShadow=true;world.add(m);cliffMeshes.push(m)}}
 function billTrees(ch){const l=ch.trees.filter(t=>t.alive&&t.g>0.3);if(!l.length)return null;const n=l.length,pos=new Float32Array(n*12),off=new Float32Array(n*8),uv=new Float32Array(n*8),col=new Float32Array(n*12),idx=[];
  l.forEach((t,i)=>{const lf=leafAmt(t),bare=lf<=0.14,s=t.s*(0.25+0.75*t.g),w=BSZ[t.t][0]*s*(bare||lf>0.6?1:0.85)/2,h=BSZ[t.t][1]*s*treeTall(t),y=getH(t.x,t.z)-0.2,u0=t.t/8,u1=u0+1/8,v0=bare?0:0.5,v1=v0+0.5;
   const c=bare?_c.setHex(TRUNKC[t.t]):crownCol(t);const fl=hash3(t.x,t.z,4)<0.5;

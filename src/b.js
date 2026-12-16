@@ -56,17 +56,12 @@ function baseH(x,z){
 // ravines: deep, steep-walled chasms with a rocky floor; cross them by building a bridge
 // highland plateaus: wide flat-topped rises with cliff edges, a couple of ramps up, and a long view from the rim
 const plateaus=[];
-// The rim wanders in and out (buttresses and coves), and the face is broken into rock steps and ledges of uneven
-// height with gullies cut into it, over a short scree slope at the foot. Ramps stay smooth so you can walk up.
-function platMask(P,x,z){const dx=x-P.x,dz=z-P.z,B=P.r*1.6;if(Math.abs(dx)>B||Math.abs(dz)>B)return 0;
- const d=Math.hypot(dx,dz)+(noise(x/30+P.s,z/30-P.s)-0.5)*26+(noise(x/9+P.s,z/9)-0.5)*7,rA=lakeRad(P,x,z);if(d>=rA+12)return 0;
- const a=Math.atan2(dz,dx);let ramp=0;for(const ra of P.ramps){const da=Math.abs(Math.atan2(Math.sin(a-ra),Math.cos(a-ra)));ramp=Math.max(ramp,smooth(0.34,0.08,da))}
- const rw=14+24*ramp,scree=d>rA?0.07*(1-(d-rA)/12)*(1-(d-rA)/12):0.07;if(d>=rA)return scree*(1-ramp);
- let t=clamp((rA-d)/rw+(noise(x/4.5,z/4.5+P.s)-0.5)*0.3*(1-ramp),0,1);
- // gullies: narrow notches that run down the face
- t=Math.max(0,t-smooth(0.62,0.8,noise(a*P.r/7+P.s,3.3))*0.3*(1-ramp)*(1-t));
- const j=(noise(a*P.r/16+P.s,7.7)-0.5)*0.22,l0=0.22+j*0.4,l1=0.62+j,lh=0.42+j*0.6,stepped=t<l0?lh*smooth(0,l0,t):t<l1?lh+0.1*(t-l0)/(l1-l0):t<l1+0.24?lh+0.1+(0.9-lh)*smooth(l1,l1+0.24,t):1;
- return lerp(0.07,1,lerp(stepped,smooth(0,1,t),ramp))}
+// The rim wanders in and out (buttresses and coves). In the height map the edge is a sheer drop; the rock face you
+// see is a separate, finely detailed wall built along it (buildCliffs). Ramps stay as smooth slopes you can walk up.
+function platEdge(P,x,z){const dx=x-P.x,dz=z-P.z,d=Math.hypot(dx,dz)+(noise(x/30+P.s,z/30-P.s)-0.5)*26+(noise(x/9+P.s,z/9)-0.5)*7;return lakeRad(P,x,z)-d}
+function platRamp(P,x,z){const a=Math.atan2(z-P.z,x-P.x);let ramp=0;for(const ra of P.ramps){const da=Math.abs(Math.atan2(Math.sin(a-ra),Math.cos(a-ra)));ramp=Math.max(ramp,smooth(0.34,0.08,da))}return ramp}
+function platMask(P,x,z){const dx=x-P.x,dz=z-P.z,B=P.r*1.6;if(Math.abs(dx)>B||Math.abs(dz)>B)return 0;const e=platEdge(P,x,z);if(e<=-12)return 0;const ramp=platRamp(P,x,z);
+ if(e<=0){const q=1+e/12;return 0.07*q*q*(1-ramp)}const rw=lerp(2.2,38,ramp);return lerp(0.07*(1-ramp),1,smooth(0,1,clamp(e/rw,0,1)))}
 function plateauLift(x,z,h){for(const P of plateaus){const m=platMask(P,x,z);if(m<=0)continue;const top=P.top+(noise(x/45+P.s,z/45)-0.5)*3.5+(noise(x/12,z/12+P.s)-0.5)*0.8;h=lerp(h,top+Math.max(0,h-top)*0.3,m)}return h}
 function ravineCut(x,z,h){for(const rv of ravines){if(x<rv.bb[0]||x>rv.bb[2]||z<rv.bb[1]||z>rv.bb[3])continue;const q=riverNear(rv,x,z),s=(q.i+q.t)/(rv.P.length-1),w=rv.w*(0.85+0.3*noise(s*9+rv.id*7,1.7)),d=q.d;
   if(d>w+45)continue;const tp=smooth(0,0.16,s)*smooth(1,0.84,s),dep=rv.dep*tp;
