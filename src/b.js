@@ -176,7 +176,7 @@ function finishWorld(){
  for(let j=1;j<GN-1;j++){const z=-HALF+j*GS;for(let i=1;i<GN-1;i++){const k=j*GN+i;const sw=BW[1][k]/255;if(sw<0.03||WT[k])continue;const x=-HALF+i*GS,q=dwAt(x,z),lv=DWL[q],rel=H[k]-lv;if(rel>5||rel<0)continue;const fl=sw*(1-smooth(3.5,5,rel));
    H[k]=lerp(H[k],lv+0.45+(rel-0.45)*0.35+(noise(x/6,z/6)-0.5)*0.5,fl);const pn=noise(x/11+3,z/11-8);if(pn<0.36&&sw>0.8&&rel<3.4&&OCC[k]===0){H[k]=lv-0.3-(0.36-pn)*1.6;WT[k]=1;WS[k]=lv}}}
  for(const ch of chunks)chunkBounds(ch)}
-const TREEB=[[[0,.32],[1,.6],[2,.8],[3,1]],[[4,.8],[2,.9],[0,1]],[[5,.86],[2,.94],[3,1]],[[6,.8],[1,1]],[[7,.75],[0,.9],[6,1]]];
+const TREEB=[[[0,.26],[1,.46],[2,.64],[3,.82],[8,1]],[[4,.46],[9,.76],[10,.88],[2,.95],[0,1]],[[5,.48],[12,.68],[11,.92],[2,.97],[3,1]],[[6,.44],[14,.7],[13,.9],[1,1]],[[7,.44],[15,.76],[0,.88],[6,1]]];
 function treeFor(b,h,r){if(b===0&&(h>22||r>575))return 1;const q=R();for(const[t,c]of TREEB[b])if(q<c)return t;return 0}
 function newTree(x,z,t,s,g){return{x,z,t,s,g,hp:5,alive:true,stump:0,res:0,ry:R()*TAU}}
 function newRock(x,z,kind,s){return{x,z,kind,s,hp:kind==='stone'?4:6,alive:true,res:0,ry:R()*TAU,dead:0}}
