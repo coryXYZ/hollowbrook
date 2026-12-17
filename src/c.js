@@ -38,11 +38,13 @@ function windMat(base,amp,key){const m=new THREE.MeshLambertMaterial({vertexColo
 const MF=windMat(1.2,0.045,'wind-crown'),MG=windMat(0,0.28,'wind-grass');
 const NOISE='float hh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}\nfloat vn(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.0-2.0*f);return mix(mix(hh(i),hh(i+vec2(1.0,0.0)),u.x),mix(hh(i+vec2(0.0,1.0)),hh(i+vec2(1.0,1.0)),u.x),u.y);}\n';
 const detU={uP:{value:new THREE.Vector3()},uR:{value:70}};
+// moving caustic light pattern (the familiar warped-sine one), tiles every few metres
+const CAUS='float caus(vec2 p,float t){vec2 q=mod(p*6.2831853,6.2831853)-250.0;vec2 i=q;float c=1.0;const float inten=0.005;for(int n=0;n<4;n++){float tt=t*(1.0-3.5/float(n+1));i=q+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));c+=1.0/length(vec2(q.x/(sin(i.x+tt)/inten),q.y/(cos(i.y+tt)/inten)));}c/=4.0;c=1.17-pow(c,1.4);return pow(abs(c),8.0);}\n';
 // ground detail: per-pixel colour variation, grass blades, pebbles and bump lighting, only within uR metres of the player
 const MT=new THREE.MeshPhongMaterial({vertexColors:true,specular:0x000000,shininess:2});
-MT.onBeforeCompile=sh=>{sh.uniforms.uP=detU.uP;sh.uniforms.uR=detU.uR;
+MT.onBeforeCompile=sh=>{sh.uniforms.uP=detU.uP;sh.uniforms.uR=detU.uR;sh.uniforms.uWD={value:wtA.t};sh.uniforms.uWL={value:wtA.l};sh.uniforms.uWO=waterU.uO;sh.uniforms.uTime=wShare.uTime;sh.uniforms.uRain=wet.rain;sh.uniforms.uCaus=wet.caus;
  sh.vertexShader='varying vec3 vWP;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
- sh.fragmentShader='uniform vec3 uP;\nuniform float uR;\nvarying vec3 vWP;\n'+NOISE+'vec2 h2(vec2 p){return vec2(hh(p),hh(p+17.3));}\nfloat dots(vec2 p,float sc,float rad,float dens){vec2 c=floor(p*sc);vec2 f=fract(p*sc);if(hh(c+3.1)>dens)return 0.0;vec2 o=0.25+0.5*h2(c);return 1.0-smoothstep(rad*0.75,rad,length(f-o));}\n'+sh.fragmentShader
+ sh.fragmentShader='uniform vec3 uP;\nuniform float uR;\nuniform sampler2D uWD;\nuniform sampler2D uWL;\nuniform vec2 uWO;\nuniform float uTime;\nuniform float uRain;\nuniform float uCaus;\nvarying vec3 vWP;\n'+CAUS+NOISE+'vec2 h2(vec2 p){return vec2(hh(p),hh(p+17.3));}\nfloat dots(vec2 p,float sc,float rad,float dens){vec2 c=floor(p*sc);vec2 f=fract(p*sc);if(hh(c+3.1)>dens)return 0.0;vec2 o=0.25+0.5*h2(c);return 1.0-smoothstep(rad*0.75,rad,length(f-o));}\n'+sh.fragmentShader
  .replace('#include <color_fragment>',`#include <color_fragment>
  float dfade=1.0-smoothstep(uR*0.55,uR,distance(vWP.xz,uP.xz));
  if(dfade>0.0){vec2 w2=vWP.xz;vec3 c=diffuseColor.rgb;
@@ -56,6 +58,17 @@ MT.onBeforeCompile=sh=>{sh.uniforms.uP=detU.uP;sh.uniforms.uR=detU.uR;
   float bl=smoothstep(0.6,0.64,vn(w2*0.4+3.0));c=mix(c,c*1.05,bl*dirt*0.6*dfade);
   float ss=smoothstep(0.6,0.65,vn(w2*0.3+23.0));c=mix(c,c*vec3(0.93,0.96,1.02),ss*snowy*0.6*dfade);
   diffuseColor.rgb=c;}`)
+ .replace('#include <lights_phong_fragment>',`// wet ground: darker and glossy in a band along every waterline and everywhere under water, and all over while it rains;
+ // under water in sunlight the bed also gets moving caustic light
+ float wetV=uRain*0.5;
+ {vec2 wuv=(vWP.xz-uWO)/${WSZ}.0+0.5+0.5/${DTN}.0;
+  if(wuv.x>0.01&&wuv.x<0.99&&wuv.y>0.01&&wuv.y<0.99){vec4 wd=texture2D(uWD,wuv);
+   if(wd.b>0.02){vec4 lq=texture2D(uWL,wuv);float lvl=(floor(lq.r*255.0+0.5)*256.0+floor(lq.g*255.0+0.5))/65535.0*128.0-8.0;float below=lvl-vWP.y;
+    wetV=max(wetV,(1.0-smoothstep(0.1,0.4+0.05*sin(uTime*1.3+vWP.x*0.7+vWP.z*0.5),-below))*smoothstep(0.04,0.5,wd.b));
+    if(below>0.0&&wd.g>0.15&&uCaus>0.01){float ca=caus(vWP.xz*0.55+vec2(vWP.y*0.2),uTime*0.9);diffuseColor.rgb+=(diffuseColor.rgb*1.3+0.12)*ca*uCaus*smoothstep(0.0,0.3,below)*(1.0-smoothstep(2.6,4.6,below));}}}}
+ diffuseColor.rgb*=mix(1.0,0.58,wetV);
+ #include <lights_phong_fragment>
+ material.specularColor=mix(material.specularColor,vec3(0.1),wetV);material.specularShininess=mix(material.specularShininess,48.0,wetV);`)
  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  {float df=1.0-smoothstep(uR*0.4,uR*0.85,distance(vWP.xz,uP.xz));if(df>0.0){vec2 q=vWP.xz*0.6;float e=0.08;float b0=vn(q),bx=vn(q+vec2(e,0.0)),bz=vn(q+vec2(0.0,e));vec3 g=vec3(-(bx-b0)/e,0.0,-(bz-b0)/e)*0.08*df;normal=normalize(normal+(viewMatrix*vec4(g,0.0)).xyz);}}`)};
 MT.customProgramCacheKey=()=>'terrain-detail';
@@ -188,8 +201,8 @@ function crownCol(t){const h=hash3(t.x*10,t.z*10,7),S=SEASON;let c;
 const _gc=new THREE.Color(),_gc2=new THREE.Color(),_gc3=new THREE.Color();
 function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
  if(h<ws-0.05)c=_gc.setHex(0xb09f74).multiplyScalar(clamp(1+(h-ws)*0.14,0.45,1));
- else if(h<ws+0.4)c=_gc.setHex(S===3?0xd9e2e8:0xc6b07a);
- else if(h<ws+0.85)c=_gc.setHex(S===3?0xe9eef2:0xe2d29a);
+ else if(h<ws+0.4)c=_gc.setHex(S===3?0xd9e2e8:0xb29c6a);
+ else if(h<ws+0.85)c=_gc.setHex(S===3?0xe9eef2:0xc8b47c);
  else if(st===1&&FARM.has(k)){const p=FARM.get(k);c=_gc.setHex(p.crop?0x553420:0x6e4529);if(S===3)c.lerp(_gc2.setHex(0xe6ecf0),0.55)}
  else if(st===1&&OCC[k]===2)c=_gc.setHex(0x8d8a84);
  else if(st===1&&OCC[k]===3)c=_gc.setHex(S===3?0xd8d2c8:0xb39066);
@@ -434,60 +447,128 @@ const waterMat=new THREE.MeshLambertMaterial({color:0x3e9fd6,transparent:true,op
 const water=new THREE.Mesh(new THREE.CircleGeometry(290,48),waterMat);// (no global water plane any more: water is drawn only where it really stands, at its own level)
 let waterDirty=true;// near lakes only; far lakes are baked into far terrain
 const WSZ=192,WSEG=128,DTN=128;
-const mkWTex=()=>{const dd=new Uint8Array(DTN*DTN*4),t=new THREE.DataTexture(dd,DTN,DTN,THREE.RGBAFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearFilter;
- const ld=new Uint8Array(DTN*DTN*4),l=new THREE.DataTexture(ld,DTN,DTN,THREE.RGBAFormat);return{dd,t,ld,l}};
-const wtA=mkWTex(),wtB=mkWTex(),WSZ2=640;
-const mkWU=(T,sz,hole)=>({uTime:{value:0},uAmp:{value:1},uDepth:{value:T.t},uLvl:{value:T.l},uO:{value:new THREE.Vector2()},uSz:{value:sz},uHole:{value:hole},uHO:{value:new THREE.Vector2()},uP:detU.uP,uDeep:{value:new THREE.Color(0x2f7fb8)},uShal:{value:new THREE.Color(0x5fc8c0)}});
-const waterU=mkWU(wtA,WSZ,0),waterU2=mkWU(wtB,WSZ2,WSZ/2-0.2);waterU2.uDeep=waterU.uDeep;waterU2.uShal=waterU.uShal;
+// ================= WATER =================
+// Still water (lakes, pools, flooded digs) is two grids that follow the player and read three things from small textures built
+// from the world: where water stands, its surface level, and how deep it is. Rivers are ribbons. Both use the same shading:
+//  - colour from depth (clear in the shallows, absorbing red first, scattering to deep blue)
+//  - Gerstner-style waves: the mesh rolls with the long ones, shorter ripples are in the per-pixel normal
+//  - refraction: the scene behind the water is rendered first and sampled with a wobble that grows with depth
+//  - fuzzy reflection: the world mirrored in the water plane, rendered small and blurred
+const DTN2=256,WSZ2=640;
 const waveGeo=new THREE.PlaneGeometry(WSZ,WSZ,WSEG,WSEG);waveGeo.rotateX(-Math.PI/2);
-const mkWaveMat=U=>{const waveMat=new THREE.MeshPhongMaterial({color:0x3e9fd6,specular:0x6f8a99,shininess:30,flatShading:true,transparent:true,opacity:0.85});
-// detailed water near the player: waves in the vertex shader, animated ripples, shallow colour and shoreline foam
-waveMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
- sh.vertexShader='uniform float uTime;\nuniform float uAmp;\nuniform sampler2D uLvl;\nuniform vec2 uO;\nuniform float uSz;\nvarying vec3 vWP;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- vec3 wpw=(modelMatrix*vec4(position,1.0)).xyz;
- vec4 lq=texture2D(uLvl,(wpw.xz-uO)/uSz+0.5+0.5/${DTN}.0);
- transformed.y+=(floor(lq.r*255.0+0.5)*256.0+floor(lq.g*255.0+0.5))/65535.0*128.0-8.0;
- transformed.y+=(sin(wpw.x*0.35+uTime*1.3)*0.05+cos(wpw.z*0.42+uTime*1.05)*0.045+sin((wpw.x+wpw.z)*0.9+uTime*2.1)*0.02)*uAmp;`)
- .replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
- sh.fragmentShader='uniform float uTime;\nuniform sampler2D uDepth;\nuniform vec2 uO;\nuniform float uSz;\nuniform vec3 uP;\nuniform vec3 uDeep;\nuniform vec3 uShal;\nuniform float uHole;\nuniform vec2 uHO;\nvarying vec3 vWP;\n'+NOISE+sh.fragmentShader
- .replace('#include <color_fragment>',`#include <color_fragment>
- vec2 duv=(vWP.xz-uO)/uSz+0.5+0.5/${DTN}.0;vec4 dq=texture2D(uDepth,duv);if(dq.g<0.5)discard;
- if(max(abs(vWP.x-uHO.x),abs(vWP.z-uHO.y))<uHole)discard;
- float gh=dq.r*5.0-4.0;float depth=max(0.0,-gh);
- float dfw=1.0-smoothstep(60.0,95.0,distance(vWP.xz,uP.xz));
- float d1=smoothstep(0.55,0.65,depth),d2=smoothstep(1.6,1.75,depth);
- vec3 mid=mix(uShal,uDeep,0.5);vec3 wc=mix(mix(uShal,mid,d1),uDeep,d2);
- wc=mix(mix(uShal,uDeep,smoothstep(0.0,2.6,depth)),wc,dfw);
- float edge=1.0-smoothstep(0.08,0.12,depth);
- float wob=vn(vWP.xz*0.8+vec2(uTime*0.25,0.0))*0.12;float ringPos=0.38+0.12*sin(uTime*1.4)+wob;
- float ring=(1.0-smoothstep(0.025,0.05,abs(depth-ringPos)))*smoothstep(0.65,0.45,depth);
- float sp=vn(vWP.xz*1.4+vec2(uTime*0.5,uTime*0.35))*vn(vWP.xz*1.9-vec2(uTime*0.3,uTime*0.6));float spark=smoothstep(0.6,0.63,sp)*smoothstep(0.3,1.2,depth);
- float foam=clamp(edge+ring*0.85,0.0,1.0)*dfw;
- wc=mix(wc,vec3(0.96,0.99,1.0),max(foam,spark*0.7*dfw));
- diffuseColor.rgb=wc;diffuseColor.a=clamp(mix(0.72,0.93,smoothstep(0.0,1.2,depth))+foam*0.25,0.0,1.0);`)};
-waveMat.customProgramCacheKey=()=>'water-detail';return waveMat};
-const waves=new THREE.Mesh(waveGeo,mkWaveMat(waterU));waves.frustumCulled=false;world.add(waves);
-const waveGeo2=new THREE.PlaneGeometry(WSZ2,WSZ2,DTN,DTN);waveGeo2.rotateX(-Math.PI/2);
-const waves2=new THREE.Mesh(waveGeo2,mkWaveMat(waterU2));waves2.frustumCulled=false;world.add(waves2);
-// what the water meshes know about the world: where still water stands, its level, and how deep it is
-const _wl=new Float32Array(DTN*DTN),_wl2=new Float32Array(DTN*DTN);
-function fillWTex(T,ox,oz,sz){const st=sz/DTN;
- for(let j=0;j<DTN;j++)for(let i=0;i<DTN;i++)_wl[j*DTN+i]=stillAt(ox-sz/2+i*st,oz-sz/2+j*st);
- // spread each level a few texels past the shore so the surface stays flat right up to its edge
- let a=_wl,b=_wl2;for(let p=0;p<3;p++){for(let j=0;j<DTN;j++)for(let i=0;i<DTN;i++){const q=j*DTN+i;let v=a[q];if(v<-1e8){if(i>0)v=Math.max(v,a[q-1]);if(i<DTN-1)v=Math.max(v,a[q+1]);if(j>0)v=Math.max(v,a[q-DTN]);if(j<DTN-1)v=Math.max(v,a[q+DTN])}b[q]=v}const t=a;a=b;b=t}
- for(let j=0;j<DTN;j++)for(let i=0;i<DTN;i++){const q=j*DTN+i,o=q*4,wet=_wl[q]>-1e8&&(a===_wl||true),lv=a[q]>-1e8?a[q]:0;const x=ox-sz/2+i*st,z=oz-sz/2+j*st;
-  T.dd[o]=Math.round(clamp((getH(x,z)-lv+4)/5,0,1)*255);T.dd[o+1]=0;T.dd[o+2]=0;T.dd[o+3]=255;
-  const e=Math.round(clamp((lv+8)/128,0,1)*65535);T.ld[o]=e>>8;T.ld[o+1]=e&255;T.ld[o+2]=0;T.ld[o+3]=255}
- // wet mask comes from the undilated pass
- for(let j=0;j<DTN;j++)for(let i=0;i<DTN;i++)_wl2[j*DTN+i]=stillAt(ox-sz/2+i*st,oz-sz/2+j*st);
- for(let q=0;q<DTN*DTN;q++)T.dd[q*4+1]=_wl2[q]>-1e8?255:0;
+const mkWTex=n=>{const dd=new Uint8Array(n*n*4),t=new THREE.DataTexture(dd,n,n,THREE.RGBAFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearFilter;
+ const ld=new Uint8Array(n*n*4),l=new THREE.DataTexture(ld,n,n,THREE.RGBAFormat);return{n,dd,t,ld,l,lv:new Float32Array(n*n),tmp:new Float32Array(n*n),px:new Uint8Array(n*n),near:null}};
+const wtA=mkWTex(DTN),wtB=mkWTex(DTN2);
+const wShare={uTime:{value:0},uAmp:{value:1},uRes:{value:new THREE.Vector2(1,1)},tRefr:{value:null},tRefl:{value:null},uRefrOn:{value:0},uReflOn:{value:0},uReflMat:{value:new THREE.Matrix4()},
+ uDeep:{value:new THREE.Color(0x2f7fb8)},uShal:{value:new THREE.Color(0x5fc8c0)},uSunDir:{value:new THREE.Vector3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uSkyCol:{value:new THREE.Color(0xbfe3ff)},uP:detU.uP};
+const mkWU=(T,sz,hole,geo)=>Object.assign({},THREE.UniformsUtils.clone(THREE.UniformsLib.fog),wShare,{uDepth:{value:T.t},uLvl:{value:T.l},uO:{value:new THREE.Vector2()},uSz:{value:sz},uTN:{value:T.n},uHole:{value:hole},uHO:{value:new THREE.Vector2()},uGeo:{value:geo}});
+const waterU=mkWU(wtA,WSZ,0,1),waterU2=mkWU(wtB,WSZ2,WSZ/2-0.2,0);
+const W_WAVES=`
+#define GW(dx,dz,wl,a,sp) {float k=6.2832/wl;float f=k*(dx*p.x+dz*p.y)-sp*sqrt(9.8*k)*t;g+=vec2(dx,dz)*(cos(f)*k*a);}
+vec3 waveN(vec2 p,float t,float amp,float fine,float dist){vec2 g=vec2(0.0);
+ GW(0.80,0.60,7.0,0.045,0.55) GW(-0.35,0.94,4.3,0.030,0.6) g*=1.0-0.75*smoothstep(90.0,260.0,dist);
+ {vec2 g0=g;g=vec2(0.0);GW(0.96,-0.28,2.6,0.018,0.7) GW(-0.70,-0.71,1.7,0.012,0.8) g=g0+g*(1.0-smoothstep(22.0,70.0,dist));}
+ if(fine>0.01){vec2 g0=g;g=vec2(0.0);GW(0.30,0.95,0.9,0.0065,1.0) GW(-0.90,0.40,0.6,0.0042,1.1) GW(0.60,-0.80,0.42,0.003,1.2) g=g0+g*fine;}
+ return normalize(vec3(-g.x*amp,1.0,-g.y*amp));}
+`;
+const W_SHADE=`uniform float uTime;uniform float uAmp;uniform float uRefrOn;uniform float uReflOn;uniform vec2 uRes;uniform sampler2D tRefr;uniform sampler2D tRefl;
+uniform vec3 uDeep;uniform vec3 uShal;uniform vec3 uSunDir;uniform vec3 uSunCol;uniform vec3 uSkyCol;uniform vec3 uP;
+`+NOISE+W_WAVES+`
+vec4 shadeWater(vec3 wp,vec3 N,float depth,vec4 rc,float foam){
+ vec3 V=normalize(cameraPosition-wp);float nv=max(dot(N,V),0.0);float fres=0.04+0.96*pow(1.0-nv,3.2);float dist=distance(cameraPosition,wp);
+ float lit=clamp(dot(uShal,vec3(0.4,0.5,0.4))*1.7,0.18,1.0);
+ // depth colour: light is absorbed along its path through the water, red first, and the rest scatters to the body colour
+ float vd=depth/max(V.y,0.32);vec3 tr=exp(-vd*vec3(1.15,0.44,0.32));float sc=1.0-exp(-vd*0.5);
+ vec3 body=mix(uShal,uDeep,smoothstep(0.0,3.0,depth));
+ // refraction: what is behind the surface, bent by the ripples, more the deeper the water
+ vec2 suv=gl_FragCoord.xy/uRes;vec2 off=N.xz*0.022*clamp(depth*1.4,0.0,1.0)/(1.0+dist*0.035);
+ vec3 bed=texture2D(tRefr,clamp(suv+off,0.002,0.998)).rgb;
+ vec3 under=mix(body,mix(bed*tr,body,sc),uRefrOn);
+ // fuzzy reflection: the mirrored world, pushed around by the ripples and blurred over five taps
+ vec2 ruv=rc.xy/max(rc.w,0.001)+N.xz*0.05;vec2 bl=vec2(0.007,0.011)*(0.6+min(dist*0.02,1.0));
+ vec3 rf=texture2D(tRefl,clamp(ruv,0.003,0.997)).rgb*0.28+(texture2D(tRefl,clamp(ruv+bl,0.003,0.997)).rgb+texture2D(tRefl,clamp(ruv-bl,0.003,0.997)).rgb+texture2D(tRefl,clamp(ruv+vec2(bl.x,-bl.y),0.003,0.997)).rgb+texture2D(tRefl,clamp(ruv+vec2(-bl.x,bl.y),0.003,0.997)).rgb)*0.18;
+ rf=mix(uSkyCol,rf,uReflOn);
+ vec3 Hh=normalize(V+uSunDir);float nh=max(dot(N,Hh),0.0);float sp=pow(nh,260.0)*1.5+pow(nh,36.0)*0.07;
+ vec3 col=mix(under,rf,clamp(fres,0.0,1.0)*0.86)+uSunCol*sp;
+ col=mix(col,vec3(0.95,0.98,1.0)*lit,foam);
+ float a=max(mix(mix(0.5,0.96,sc),1.0,uRefrOn),foam);return vec4(col,a);}
+`;
+const W_VS=`uniform float uTime;uniform float uAmp;uniform float uGeo;uniform sampler2D uLvl;uniform sampler2D uDepth;uniform vec2 uO;uniform float uSz;uniform float uTN;uniform mat4 uReflMat;
+varying vec3 vWP;varying vec2 vFl;varying vec4 vRC;
+#include <fog_pars_vertex>
+#define GV(dx,dz,wl,a,sp) {float k=6.2832/wl;float f=k*(dx*p.x+dz*p.y)-sp*sqrt(9.8*k)*uTime;d.xz+=vec2(dx,dz)*(0.55*a*cos(f));d.y+=a*sin(f);}
+void main(){vec3 wp=(modelMatrix*vec4(position,1.0)).xyz;vFl=wp.xz;vec2 uv=(wp.xz-uO)/uSz+0.5+0.5/uTN;
+ vec4 lq=texture2D(uLvl,uv);wp.y+=(floor(lq.r*255.0+0.5)*256.0+floor(lq.g*255.0+0.5))/65535.0*128.0-8.0;
+ vRC=uReflMat*vec4(wp,1.0);
+ float dep=max(0.0,4.0-texture2D(uDepth,uv).r*5.0);
+ float att=uGeo*uAmp*smoothstep(0.2,1.1,dep)*(1.0-smoothstep(76.0,94.0,max(abs(wp.x-uO.x),abs(wp.z-uO.y))));
+ if(att>0.001){vec2 p=wp.xz;vec3 d=vec3(0.0);GV(0.80,0.60,7.0,0.045,0.55) GV(-0.35,0.94,4.3,0.030,0.6) wp+=d*att;}
+ vWP=wp;vec4 mvPosition=viewMatrix*vec4(wp,1.0);gl_Position=projectionMatrix*mvPosition;
+ #include <fog_vertex>
+}`;
+const W_FS=`uniform sampler2D uDepth;uniform vec2 uO;uniform float uSz;uniform float uTN;uniform float uHole;uniform vec2 uHO;
+varying vec3 vWP;varying vec2 vFl;varying vec4 vRC;
+#include <fog_pars_fragment>
+`+W_SHADE+`
+void main(){vec2 duv=(vFl-uO)/uSz+0.5+0.5/uTN;vec4 dq=texture2D(uDepth,duv);if(dq.g<0.5)discard;
+ if(max(abs(vFl.x-uHO.x),abs(vFl.y-uHO.y))<uHole)discard;
+ float depth=max(0.0,4.0-dq.r*5.0);float dfw=1.0-smoothstep(55.0,92.0,distance(vWP.xz,uP.xz));
+ vec3 N=waveN(vFl,uTime,uAmp*(0.35+0.65*smoothstep(0.0,0.7,depth)),dfw,distance(cameraPosition,vWP));
+ // a soft broken line of foam where the water meets the shore, and a lapping ring just off it
+ float fn=vn(vFl*1.6+vec2(uTime*0.22,-uTime*0.17));float edge=(1.0-smoothstep(0.02,0.13,depth+(fn-0.5)*0.07))*(0.45+0.55*fn);
+ float ringPos=0.34+0.1*sin(uTime*1.3+fn*3.0);float ring=(1.0-smoothstep(0.02,0.06,abs(depth-ringPos)))*smoothstep(0.38,0.62,fn);
+ float foam=clamp(edge*0.75+ring*0.4,0.0,1.0)*dfw;
+ gl_FragColor=shadeWater(vWP,N,depth,vRC,foam);
+ #include <fog_fragment>
+}`;
+const mkWaveMat=U=>new THREE.ShaderMaterial({uniforms:U,vertexShader:W_VS,fragmentShader:W_FS,fog:true,transparent:true});
+const WLAYER=2;
+const waves=new THREE.Mesh(waveGeo,mkWaveMat(waterU));waves.frustumCulled=false;waves.renderOrder=1;waves.layers.set(WLAYER);world.add(waves);
+const waveGeo2=new THREE.PlaneGeometry(WSZ2,WSZ2,128,128);waveGeo2.rotateX(-Math.PI/2);
+const waves2=new THREE.Mesh(waveGeo2,mkWaveMat(waterU2));waves2.frustumCulled=false;waves2.renderOrder=1;waves2.layers.set(WLAYER);world.add(waves2);
+// rivers: same shading, depth from the ribbon's cross-section, streaks and foam that run with the current
+const riverU=Object.assign({},THREE.UniformsUtils.clone(THREE.UniformsLib.fog),wShare,{tStk:{value:null}});
+const riverMat=new THREE.ShaderMaterial({uniforms:riverU,fog:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ vertexShader:`attribute float aA;attribute float aF;attribute float aD;uniform mat4 uReflMat;varying float vA;varying float vF;varying float vD;varying vec2 vUv;varying vec3 vWP;varying vec4 vRC;
+#include <fog_pars_vertex>
+void main(){vA=aA;vF=aF;vD=aD;vUv=uv;vec4 w=modelMatrix*vec4(position,1.0);vWP=w.xyz;vRC=uReflMat*w;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;
+ #include <fog_vertex>
+}`,
+ fragmentShader:`uniform sampler2D tStk;varying float vA;varying float vF;varying float vD;varying vec2 vUv;varying vec3 vWP;varying vec4 vRC;
+#include <fog_pars_fragment>
+`+W_SHADE+`
+void main(){float dfw=1.0-smoothstep(55.0,92.0,distance(vWP.xz,uP.xz));
+ vec3 N=waveN(vWP.xz*1.6,uTime*1.8,(1.1+vF*2.2)*uAmp,dfw,distance(cameraPosition,vWP)*1.6);
+ float stk=smoothstep(0.95,1.0,texture2D(tStk,vec2(vUv.x,vUv.y-uTime*0.16)).r)*smoothstep(2.5,9.0,distance(cameraPosition,vWP));float fn=vn(vec2(vUv.x*3.0,vUv.y*5.0-uTime*1.4));
+ float foam=clamp(stk*(0.22+vF*0.5)+vF*smoothstep(0.35,0.8,fn)*0.75+(1.0-smoothstep(0.0,0.12,vD))*(0.25+0.4*fn),0.0,1.0);
+ vec4 c=shadeWater(vWP,N,vD,vRC,foam);c.a*=vA;gl_FragColor=c;
+ #include <fog_fragment>
+}`});
+// what the water meshes (and the ground shader) know about the world: where still water stands, its level, how deep it is and how close it is
+function fillWTex(T,ox,oz,sz){const n=T.n,st=sz/n,lv=T.lv,px=T.px;let nd=1e9,nl=null;
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=ox-sz/2+i*st,z=oz-sz/2+j*st,q=j*n+i,v=stillAt(x,z);lv[q]=v;
+  if(v>-1e8){px[q]=255;const d=(x-ox)*(x-ox)+(z-oz)*(z-oz);if(d<nd){nd=d;nl=v}}else px[q]=0}
+ T.near=nl==null?null:{lv:nl,d:Math.sqrt(nd)};
+ // spread each level a few texels past the shore so the surface stays flat right up to its edge; remember how far each texel is from water
+ let a=lv,b=T.tmp;for(let p=0;p<3;p++){for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*n+i;let v=a[q];if(v<-1e8){if(i>0)v=Math.max(v,a[q-1]);if(i<n-1)v=Math.max(v,a[q+1]);if(j>0)v=Math.max(v,a[q-n]);if(j<n-1)v=Math.max(v,a[q+n]);if(v>-1e8)px[q]=p===0?190:p===1?120:55}b[q]=v}const t=a;a=b;b=t}
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*n+i,o=q*4,l=a[q]>-1e8?a[q]:0,x=ox-sz/2+i*st,z=oz-sz/2+j*st;
+  T.dd[o]=Math.round(clamp((getH(x,z)-l+4)/5,0,1)*255);T.dd[o+1]=px[q]===255?255:0;T.dd[o+2]=px[q];T.dd[o+3]=255;
+  const e=Math.round(clamp((l+8)/128,0,1)*65535);T.ld[o]=e>>8;T.ld[o+1]=e&255;T.ld[o+2]=0;T.ld[o+3]=255}
  T.t.needsUpdate=true;T.l.needsUpdate=true}
-let wOX=NaN,wOZ=NaN,wOX2=NaN,wOZ2=NaN;
+let wOX=NaN,wOZ=NaN,wOX2=NaN,wOZ2=NaN,wetT=0,rvNear=null;const wet={lvl:null,caus:{value:0},rain:{value:0}};
 function updateWater(t,px,pz,amp){const ox=Math.round(px/6)*6,oz=Math.round(pz/6)*6,ox2=Math.round(px/20)*20,oz2=Math.round(pz/20)*20;
  if(waterDirty){wOX=wOX2=NaN;waterDirty=false}
- if(ox!==wOX||oz!==wOZ){wOX=ox;wOZ=oz;fillWTex(wtA,ox,oz,WSZ)}
+ if(ox!==wOX||oz!==wOZ){wOX=ox;wOZ=oz;fillWTex(wtA,ox,oz,WSZ);rvNear=null;let bd=1e9;for(let dz=-32;dz<=32;dz+=4)for(let dx=-32;dx<=32;dx+=4){const q=vK(px+dx,pz+dz);if(WT[q]===2&&stillLv(q)<-1e8){const d=Math.hypot(dx,dz);if(d<bd){bd=d;rvNear={lv:WS[q],d}}}}}
  if(ox2!==wOX2||oz2!==wOZ2){wOX2=ox2;wOZ2=oz2;fillWTex(wtB,ox2,oz2,WSZ2)}
- waves.position.set(ox,0,oz);waves2.position.set(ox2,0,oz2);waterU.uO.value.set(ox,oz);waterU2.uO.value.set(ox2,oz2);waterU2.uHO.value.set(ox,oz);waterU.uTime.value=waterU2.uTime.value=t;waterU.uAmp.value=waterU2.uAmp.value=amp}
+ waves.position.set(ox,0,oz);waves2.position.set(ox2,0,oz2);waterU.uO.value.set(ox,oz);waterU2.uO.value.set(ox2,oz2);waterU2.uHO.value.set(ox,oz);wShare.uTime.value=t;wShare.uAmp.value=amp;
+ // the mirror plane for reflections is the nearest water: still water if there is any around, otherwise the river beside the player
+ const cand=wtA.near||wtB.near;let lv=cand?cand.lv:null;if(rvNear&&(!cand||rvNear.d<cand.d-2))lv=rvNear.lv;
+ wet.lvl=lv;
+ _sv.copy(sun.position).sub(sun.target.position).normalize();wShare.uSunDir.value.copy(_sv);const W=weather.cur;
+ wShare.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity*(1-W.cloud*0.85));wShare.uSkyCol.value.copy(scene.fog.color);
+ // ground wetness from rain builds over about a minute and dries slowly; caustics need direct sun
+ wetT=clamp(wetT+((W.rain>0.15?1:0)-wetT)*0.004,0,1);wet.rain.value=wetT;
+ wet.caus.value=clamp(_sv.y*2.5,0,1)*clamp(sun.intensity*1.2,0,1)*(1-W.cloud*0.8)}
 
 // ---- sky ----
 const skyU={top:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color()},glow:{value:1}};
@@ -625,23 +706,20 @@ let fallTex=null;const riverMeshes=[];
 function buildFalls(){const cvs=document.createElement('canvas');cvs.width=32;cvs.height=128;const x=cvs.getContext('2d');x.fillStyle='#d8eefa';x.fillRect(0,0,32,128);
  for(let i=0;i<70;i++){const px=Math.floor(hash3(i,1,9)*32),py=Math.floor(hash3(i,2,9)*128),len=4+Math.floor(hash3(i,3,9)*18);x.fillStyle=hash3(i,4,9)>0.5?'#ffffff':'#a9d3ee';x.fillRect(px,py,1+Math.floor(hash3(i,5,9)*2),len)}
  fallTex=new THREE.CanvasTexture(cvs);fallTex.wrapS=fallTex.wrapT=THREE.RepeatWrapping;fallTex.magFilter=THREE.NearestFilter;fallTex.minFilter=THREE.NearestFilter;
- // river water: same shallow/deep colours as the lake shader, flowing streaks, and it widens and fades out where it meets the lake
- const mat=new THREE.MeshLambertMaterial({map:fallTex,vertexColors:true,transparent:true,opacity:0.86,side:THREE.DoubleSide,depthWrite:false});
- mat.onBeforeCompile=sh=>{sh.vertexShader='attribute float aA;\nvarying float vA;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvA=aA;');
-  sh.fragmentShader='varying float vA;\n'+sh.fragmentShader.replace('#include <map_fragment>','vec4 txc=texture2D(map,vUv);float stk=smoothstep(0.95,1.0,txc.r);')
-   .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.95,0.98,1.0),stk*0.45*vA);diffuseColor.a*=vA;')};
- mat.customProgramCacheKey=()=>'river-blend';
+ riverU.tStk.value=fallTex;const mat=riverMat;
  const shal=new THREE.Color(0x5fc8c0),mid=new THREE.Color(0x4aa6c8),deep=new THREE.Color(0x2f7fb8),foam=new THREE.Color(0xf4fbff),cc=new THREE.Color();
- for(const rv of rivers){const P=rv.P,S=rv.S,ie=rv.iEdge,end=Math.min(P.length-1,ie+12),pos=[],uv=[],col=[],al=[],idx=[];let vacc=0;
+ for(const rv of rivers){const P=rv.P,S=rv.S,ie=rv.iEdge,end=Math.min(P.length-1,ie+12),pos=[],uv=[],col=[],al=[],fo=[],dp=[],idx=[];let vacc=0;
   for(let i=0;i<=end;i++){const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1,px=-dz/L,pz=dx/L;
    const flare=1+1.6*smooth(ie-14,ie+8,i),w=(rv.W[i]*1.35+1)*flare,y=S[i]+0.05,fade=1-smooth(ie-5,end,i);
+   // each side of the ribbon stops just inside its own bank instead of using one fixed width
+   const fit=sd=>{for(let d=0.6;d<w;d+=0.4)if(getH(P[i][0]+px*d*sd,P[i][1]+pz*d*sd)>y+0.02)return d+0.7;return w},wS=[fit(-1),0,fit(1)];
    if(i>0){const q=P[i-1];vacc+=Math.hypot(P[i][0]-q[0],P[i][1]-q[1],S[i]-S[i-1])}
    const st=clamp((S[Math.max(0,i-2)]-S[Math.min(end,i+2)])/5,0,1);
    for(const sd of[-1,0,1]){cc.copy(sd?shal:mid);if(!sd)cc.lerp(deep,0.35*smooth(0,0.3,i/P.length));cc.lerp(foam,Math.min(1,st*1.4));
-    pos.push(P[i][0]+px*w*sd,y,P[i][1]+pz*w*sd);uv.push((sd+1)/2*w/2.5,vacc/6);col.push(cc.r,cc.g,cc.b);al.push(fade*(sd?0.85:1))}}
+    const ws=wS[sd+1];pos.push(P[i][0]+px*ws*sd,y,P[i][1]+pz*ws*sd);uv.push(sd*ws/2.5,vacc/6);col.push(cc.r,cc.g,cc.b);al.push(fade*(sd?0.9:1));fo.push(Math.min(1,st*1.4));dp.push(sd?0.03:0.9+0.5*Math.min(1,rv.W[i]/5))}}
   for(let i=0;i<end;i++){const a=i*3;idx.push(a,a+3,a+1,a+1,a+3,a+4,a+1,a+4,a+2,a+2,a+4,a+5)}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aA',new THREE.Float32BufferAttribute(al,1));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
-  const m=new THREE.Mesh(g,mat);m.renderOrder=2;world.add(m);riverMeshes.push(m)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aA',new THREE.Float32BufferAttribute(al,1));g.setAttribute('aF',new THREE.Float32BufferAttribute(fo,1));g.setAttribute('aD',new THREE.Float32BufferAttribute(dp,1));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
+  const m=new THREE.Mesh(g,mat);m.renderOrder=2;m.layers.set(WLAYER);world.add(m);riverMeshes.push(m)}
  const fm=new THREE.MeshBasicMaterial({color:0xf4fbff});
  for(const f of falls){const foamM=new THREE.Mesh(merge([part(G.ico,0,0,0,1.6,0.45,1.6),part(G.ico,1.3,0,0.7,1,0.35,1),part(G.ico,-1.1,0,-0.6,1.1,0.35,1.1)],false),fm);
   const rv=rivers[f.rv],j=Math.min(rv.P.length-1,f.i+3);foamM.position.set(rv.P[j][0],rv.S[j]+0.1,rv.P[j][1]);f.fx=rv.P[j][0];f.fz=rv.P[j][1];f.fy=rv.S[j];world.add(foamM);f.foam=foamM}}
@@ -662,7 +740,7 @@ const POST_COMP='uniform sampler2D tCol;uniform sampler2D tAO;uniform sampler2D 
 // grass and rocks in front of a low sun cut visible beams of light through the air
 const POST_ROCC='uniform sampler2D tCol;uniform sampler2D tDepth;uniform vec2 uSun;uniform float uAsp;varying vec2 vUv;\nvoid main(){float z=texture2D(tDepth,vUv).x;float sky=step(0.99999,z);vec2 d=vUv-uSun;d.x*=uAsp;float r=length(d);vec3 c=texture2D(tCol,vUv).rgb;float l=dot(c,vec3(0.3,0.5,0.2));\nfloat v=sky*(exp(-r*9.0)*1.1+exp(-r*2.6)*0.14)*clamp(l*1.3,0.25,1.2);gl_FragColor=vec4(vec3(v),1.0);}';
 const POST_RAYS='uniform sampler2D tCol;uniform vec2 uSun;uniform float uLen;varying vec2 vUv;\nvoid main(){vec2 dl=(vUv-uSun)*uLen/40.0;vec2 uv=vUv;float ill=1.0;vec3 s=vec3(0.0);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);uv-=dl*j;\nfor(int i=0;i<40;i++){uv-=dl;s+=texture2D(tCol,clamp(uv,0.001,0.999)).rgb*ill;ill*=0.955;}gl_FragColor=vec4(s/18.0,1.0);}';
-const post={on:true,rt:null,ao:null,b1:null,b2:null,r1:null,r2:null,w:0,h:0,rays:0};
+const post={on:true,rt:null,ao:null,b1:null,b2:null,r1:null,r2:null,rl:null,wc:null,w:0,h:0,rays:0};
 const fsGeo=new THREE.BufferGeometry();fsGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
 const fsCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),fsScene=new THREE.Scene(),fsMesh=new THREE.Mesh(fsGeo,MV);fsMesh.frustumCulled=false;fsScene.add(fsMesh);
 const pm=(fs,u)=>new THREE.ShaderMaterial({uniforms:u,vertexShader:POST_VS,fragmentShader:fs,depthTest:false,depthWrite:false});
@@ -672,10 +750,11 @@ const compMat=pm(POST_COMP,{tCol:{value:null},tAO:{value:null},tBloom:{value:nul
 const roccMat=pm(POST_ROCC,{tCol:{value:null},tDepth:{value:null},uSun:{value:new THREE.Vector2()},uAsp:{value:1}}),raysMat=pm(POST_RAYS,{tCol:{value:null},uSun:{value:new THREE.Vector2()},uLen:{value:0.9}});
 const _ds=new THREE.Vector2(),_sv=new THREE.Vector3(),_cf=new THREE.Vector3();
 function postTargets(){renderer.getDrawingBufferSize(_ds);const w=Math.max(2,_ds.x|0),h=Math.max(2,_ds.y|0);if(w===post.w&&h===post.h&&post.rt)return;post.w=w;post.h=h;
- for(const k of['rt','ao','b1','b2','r1','r2'])if(post[k]){if(post[k].depthTexture)post[k].depthTexture.dispose();post[k].dispose()}
+ for(const k of['rt','ao','b1','b2','r1','r2','rl','wc'])if(post[k]){if(post[k].depthTexture)post[k].depthTexture.dispose();post[k].dispose()}
  const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat};
  post.rt=new THREE.WebGLRenderTarget(w,h,o);post.rt.depthTexture=new THREE.DepthTexture(w,h);post.rt.depthTexture.type=THREE.UnsignedIntType;
- post.ao=new THREE.WebGLRenderTarget(Math.max(1,w>>1),Math.max(1,h>>1),o);post.b1=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);post.b2=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);post.r1=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);post.r2=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o)}
+ post.ao=new THREE.WebGLRenderTarget(Math.max(1,w>>1),Math.max(1,h>>1),o);post.b1=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);post.b2=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);post.r1=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);post.r2=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);
+ post.rl=new THREE.WebGLRenderTarget(Math.max(1,(w/3)|0),Math.max(1,(h/3)|0),o);post.wc=new THREE.WebGLRenderTarget(Math.max(1,w>>1),Math.max(1,h>>1),Object.assign({depthBuffer:false},o))}
 function fsPass(mat,target){fsMesh.material=mat;renderer.setRenderTarget(target);renderer.render(fsScene,fsCam)}
 function gradeFor(){const c=cyc(),day=c<HALFDAY,p=day?c/HALFDAY:0,dl=day?clamp(Math.sin(Math.PI*p)*3.2,0,1):0,W=weather.cur,u=compMat.uniforms;
  const warm=day?clamp(1-Math.abs(dl-0.3)/0.5,0,1)*(dl<0.95?1:0):0;
@@ -683,8 +762,27 @@ function gradeFor(){const c=cyc(),day=c<HALFDAY,p=day?c/HALFDAY:0,dl=day?clamp(M
  u.uTint.value.set(1+0.06*warm-0.06*(1-dl),1-0.01*warm-0.03*(1-dl),1-0.08*warm+0.07*(1-dl));
  u.uSat.value=lerp(0.85,1.1,dl)*(1-W.cloud*0.12)*(1-W.fog*0.1);u.uCon.value=1.07-W.fog*0.08;u.uShadow.value.set(0.82,0.88,1.02+0.04*(1-dl));
  u.uBloom.value=0.3+0.2*(1-dl)+0.1*warm;u.uAO.value=0.55}
-function renderFrame(){if(!post.on){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
- try{postTargets();renderer.setRenderTarget(post.rt);renderer.render(scene,camera);const w=post.w,h=post.h;
+// the world mirrored in the water plane, drawn small: a virtual camera under the surface looking up, clipped at the waterline
+const rflCam=new THREE.PerspectiveCamera(),_rp=new THREE.Vector3(),_rt=new THREE.Vector3(),_rq=new THREE.Vector4(),_rpl=new THREE.Plane(),_rcp=new THREE.Vector4(),_rm=new THREE.Matrix4();
+function reflPass(){wShare.uReflOn.value=0;const lv=wet.lvl;if(lv==null||inCave)return;camera.updateMatrixWorld();camera.getWorldPosition(_rp);if(_rp.y<lv+0.08)return;
+ _rm.extractRotation(camera.matrixWorld);_rt.set(0,0,-1).applyMatrix4(_rm).add(_rp);
+ rflCam.position.set(_rp.x,2*lv-_rp.y,_rp.z);rflCam.up.set(0,1,0).applyMatrix4(_rm);rflCam.up.y*=-1;rflCam.lookAt(_rt.x,2*lv-_rt.y,_rt.z);
+ rflCam.near=camera.near;rflCam.far=camera.far;rflCam.updateMatrixWorld();rflCam.matrixWorldInverse.copy(rflCam.matrixWorld).invert();rflCam.projectionMatrix.copy(camera.projectionMatrix);
+ wShare.uReflMat.value.set(0.5,0,0,0.5,0,0.5,0,0.5,0,0,0.5,0.5,0,0,0,1).multiply(rflCam.projectionMatrix).multiply(rflCam.matrixWorldInverse);
+ // oblique near plane so nothing below the waterline gets into the mirror image
+ _rpl.set(_rt.set(0,1,0),-(lv+0.02)).applyMatrix4(rflCam.matrixWorldInverse);_rcp.set(_rpl.normal.x,_rpl.normal.y,_rpl.normal.z,_rpl.constant);const pe=rflCam.projectionMatrix.elements;
+ _rq.set((Math.sign(_rcp.x)+pe[8])/pe[0],(Math.sign(_rcp.y)+pe[9])/pe[5],-1,(1+pe[10])/pe[14]);_rcp.multiplyScalar(2/_rcp.dot(_rq));pe[2]=_rcp.x;pe[6]=_rcp.y;pe[10]=_rcp.z+1;pe[14]=_rcp.w;
+ rflCam.projectionMatrixInverse.copy(rflCam.projectionMatrix).invert();
+ const sa=renderer.shadowMap.autoUpdate,vv=vm.visible;renderer.shadowMap.autoUpdate=false;vm.visible=false;
+ renderer.setRenderTarget(post.rl);renderer.render(scene,rflCam);vm.visible=vv;renderer.shadowMap.autoUpdate=sa;wShare.tRefl.value=post.rl.texture;wShare.uReflOn.value=1}
+const copyMat=pm('uniform sampler2D tCol;varying vec2 vUv;void main(){gl_FragColor=texture2D(tCol,vUv);}',{tCol:{value:null}});
+function renderFrame(){if(!post.on){wShare.uRefrOn.value=0;wShare.uReflOn.value=0;camera.layers.enable(WLAYER);renderer.setRenderTarget(null);renderer.render(scene,camera);return}
+ try{postTargets();wShare.uRes.value.set(post.w,post.h);reflPass();
+  // 1. everything except water  2. keep a copy for the water to refract  3. water on top, reading that copy
+  camera.layers.set(0);renderer.setRenderTarget(post.rt);renderer.render(scene,camera);const w=post.w,h=post.h;
+  if(!inCave){copyMat.uniforms.tCol.value=post.rt.texture;fsPass(copyMat,post.wc);wShare.tRefr.value=post.wc.texture;wShare.uRefrOn.value=1;
+   const sa=renderer.shadowMap.autoUpdate,ac=renderer.autoClear;renderer.shadowMap.autoUpdate=false;renderer.autoClear=false;camera.layers.set(WLAYER);const bg=scene.background;scene.background=null;
+   renderer.setRenderTarget(post.rt);renderer.render(scene,camera);scene.background=bg;camera.layers.set(0);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=sa}
   aoMat.uniforms.tDepth.value=post.rt.depthTexture;aoMat.uniforms.uRes.value.set(w>>1,h>>1);aoMat.uniforms.cF.value=camera.far;aoMat.uniforms.uScale.value=0.7*(h/4)/Math.tan(camera.fov*Math.PI/360);fsPass(aoMat,post.ao);
   brightMat.uniforms.tCol.value=post.rt.texture;fsPass(brightMat,post.b1);
   blurMat.uniforms.tCol.value=post.b1.texture;blurMat.uniforms.uDir.value.set(1/(w>>2),0);fsPass(blurMat,post.b2);
@@ -701,4 +799,4 @@ function renderFrame(){if(!post.on){renderer.setRenderTarget(null);renderer.rend
   u0.tRays.value=post.r1.texture;
   gradeFor();const u=compMat.uniforms;u.tCol.value=post.rt.texture;u.tDepth.value=post.rt.depthTexture;u.cF.value=camera.far;u.tAO.value=post.ao.texture;u.tBloom.value=post.b1.texture;u.uRes.value.set(w>>1,h>>1);fsPass(compMat,null);
   document.getElementById('vig2').style.display='none'}
- catch(err){console.warn('post-processing disabled',err);post.on=false;document.getElementById('vig2').style.display='';renderer.setRenderTarget(null);renderer.render(scene,camera)}}
+ catch(err){console.warn('post-processing disabled',err);post.on=false;camera.layers.enable(WLAYER);wShare.uRefrOn.value=0;wShare.uReflOn.value=0;document.getElementById('vig2').style.display='';renderer.setRenderTarget(null);renderer.render(scene,camera)}}

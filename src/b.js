@@ -175,7 +175,17 @@ function finishWorld(){
  // swamps sit low and flat, with shallow pools between the hummocks
  for(let j=1;j<GN-1;j++){const z=-HALF+j*GS;for(let i=1;i<GN-1;i++){const k=j*GN+i;const sw=BW[1][k]/255;if(sw<0.03||WT[k])continue;const x=-HALF+i*GS,q=dwAt(x,z),lv=DWL[q],rel=H[k]-lv;if(rel>5||rel<0)continue;const fl=sw*(1-smooth(3.5,5,rel));
    H[k]=lerp(H[k],lv+0.45+(rel-0.45)*0.35+(noise(x/6,z/6)-0.5)*0.5,fl);const pn=noise(x/11+3,z/11-8);if(pn<0.36&&sw>0.8&&rel<3.4&&OCC[k]===0){H[k]=lv-0.3-(0.36-pn)*1.6;WT[k]=1;WS[k]=lv}}}
+ containWater();
  for(const ch of chunks)chunkBounds(ch)}
+// water must always sit in a basin: any dry ground touching water is lifted to just above that water's level, so a lake, pool or
+// river can never have lower dry land right beside it (which showed as sheets of water hanging in the air or lying on slopes)
+function containWater(){const up=new Float32Array(GN*GN).fill(-1e9),OFF=[0,0.4,0.32,-0.45,-1.4];
+ for(let j=5;j<GN-5;j++)for(let i=5;i<GN-5;i++){const k=j*GN+i,t=WT[k];if(!t||H[k]>=WS[k]-0.05)continue;const sl=stillLv(k),R=t===1?4:1;
+  for(let dj=-4;dj<=4;dj++)for(let di=-4;di<=4;di++){const n=k+dj*GN+di;if(WT[n])continue;const ring=Math.max(Math.abs(di),Math.abs(dj));
+   let L=-1e9;if(ring<=R)L=WS[k];if(sl>-1e8&&ring<=4)L=Math.max(L,sl);if(L<-1e8)continue;
+   // rings 1-2 stand above the water; rings 3-4 only make sure the outside of that bank slopes away instead of dropping like a wall
+   const need=L+OFF[ring]+hash3(n%GN,(n/GN)|0,5)*0.14;if(need>up[n])up[n]=need}}
+ for(let k=0;k<up.length;k++)if(up[k]>H[k])H[k]=up[k]}
 const TREEB=[[[0,.26],[1,.46],[2,.64],[3,.82],[8,1]],[[4,.46],[9,.76],[10,.88],[2,.95],[0,1]],[[5,.48],[12,.68],[11,.92],[2,.97],[3,1]],[[6,.44],[14,.7],[13,.9],[1,1]],[[7,.44],[15,.76],[0,.88],[6,1]]];
 function treeFor(b,h,r){if(b===0&&(h>22||r>575))return 1;const q=R();for(const[t,c]of TREEB[b])if(q<c)return t;return 0}
 function newTree(x,z,t,s,g){return{x,z,t,s,g,hp:5,alive:true,stump:0,res:0,ry:R()*TAU}}
