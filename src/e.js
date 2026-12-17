@@ -238,6 +238,8 @@ function eatItem(i){const s=player.inv[i];if(!s)return false;const d=IT[s.id];if
 function eat(){const p=player;if(eatItem(p.sel))return;let bi=-1,bs=-1;p.inv.forEach((s,i)=>{const d=s&&IT[s.id];if(!d||!d.food)return;const sc=d.food*(d.raw?0.5:1)+(d.heal||0);if(sc>bs){bs=sc;bi=i}});
  if(bi>=0){eatItem(bi);return}toast('Nothing to eat. Catch and cook a fish, harvest crops, or buy food.')}
 function talk(n){const v=n.v>=0?villages[n.v]:null;let s;
+ // people who know you greet you by how well they like you, and friends will tell you their favourite fish
+ if(v&&!n.elder&&npcRep(n)>=10&&R()<0.6){const r=npcRep(n),f=favFish(n);s=r>=55?pick(['Good to see you, friend!','There you are! I was hoping you\'d come by.'])+(f?' If you ever land a '+f+', think of me.':''):pick(['Hello again!','Nice to see you.'])+(f?' I do love a good '+f+', you know.':'');n.say=n.name+': '+s;n.sayT=5;return}
  if(!v)s=n.settle?"We're looking for good land by the water.":n.traveler?'Just passing through. Heard there was fish for sale.':'Hello there.';
  else if(n.soldier){const w=v.war,b=w&&villages[w.target];s=b?'We march on '+b.name+'. We voted to '+GOALN[w.goal]+'.':'Back from the war.'}
  else if(n.elder)s='I am '+rulerTitle(v,n.fem)+' of '+v.name+'. '+v.elder.goal.say;
@@ -247,7 +249,7 @@ function talk(n){const v=n.v>=0?villages[n.v]:null;let s;
  else if(v.starving)s="We're running out of food. Fish would help.";
  else if(v.pending)s="We're gathering wood and stone for a new family's house.";
  else if(v.happy>0.72)s='Life is good in '+v.name+'. I have '+Math.round(n.wallet||0)+' coins saved.';else if(v.happy<0.35)s='Things are hard here. Some of us want to leave.';
- else s=pick(['Fine weather for '+(JOBN[n.job]||'honest')+' work.','Stay out of the deep forest at night. Near the mountains the shades are far worse.','Have you tried the fish at the lake stand?','The '+(v.elder?rulerTitle(v,v.elder.fem).toLowerCase()+' keeps us busy':'village needs a leader')+'.','My wage is '+v.wage.toFixed(1)+' gold a day, minus '+Math.round(v.tax*100)+'% tax.']);
+ else s=pick(['Fine weather for '+(JOBN[n.job]||'honest')+' work.','The sea was calm this morning. Good day for a line.','They say the cliffs up on the highland have caves in them.','Have you tried the fish at the lake stand?','The '+(v.elder?rulerTitle(v,v.elder.fem).toLowerCase()+' keeps us busy':'village needs a leader')+'.','My wage is '+v.wage.toFixed(1)+' gold a day, minus '+Math.round(v.tax*100)+'% tax.']);
  n.say=n.name+': '+s;n.sayT=5}
 
 // ================= FISHING =================
@@ -345,7 +347,8 @@ function openFishInfo(sp,size,sz,id,kept,where){const base=IT[id].price,rows=[];
  let fan=null,fd=1e9,rich=null,rf=0;const ox=stand.b?stand.b.x:player.x,oz=stand.b?stand.b.z:player.z;
  for(const v of villages){const d=Math.hypot(v.x-ox,v.z-oz);if(!v.people.length)continue;const w=(1+v.tier*0.12)*(1+Math.min(v.gold,600)/2400);if(d<420&&w>rf){rf=w;rich=v}
   if(d<420)for(const n of v.people)if(!n.soldier&&favFish(n)===sp.n&&d<fd){fd=d;fan={n,v}}}
- if(fan)sell+='<br><span class="fan">'+esc(fan.n.name)+' of '+esc(fan.v.name)+' loves '+esc(sp.n)+' and would pay about <b>'+Math.round((stand.b?fairPrice(sp.n)*sizeMul(id):base)*FAVMUL)+'g</b></span>';
+ if(fan&&npcRep(fan.n)<10)sell+='<br><span class="fan">Someone in '+esc(fan.v.name)+' loves '+esc(sp.n)+'. Get to know people to learn who.</span>';
+ else if(fan)sell+='<br><span class="fan">'+esc(fan.n.name)+' of '+esc(fan.v.name)+' loves '+esc(sp.n)+' and would pay about <b>'+Math.round((stand.b?fairPrice(sp.n)*sizeMul(id):base)*FAVMUL)+'g</b></span>';
  else if(rich)sell+='<br><span class="fan">Buyers from '+esc(rich.name)+' pay the most around here</span>';
  rows.push(['Sells for',sell]);
  // requests this fish would help with: ones you have accepted first, then open ones on a village board
@@ -383,9 +386,9 @@ function shopVisit(n,v){stand.customers=Math.max(0,stand.customers-1);n.shopping
  let bestK=null,bp=-1;for(const k of avail){if(stand.price[k]==null)stand.price[k]=Math.round(fairPrice(k));const p=buyChance(stand.price[k],fairPrice(k))*(0.6+R()*0.8);if(p>bp){bp=p;bestK=k}}
  // a customer whose favourite fish is on the stand goes straight for it and will pay well over the usual price
  const fav=favFish(n),isFav=fav&&P[fav]&&stand.price[fav]!=null;if(isFav)bestK=fav;
- const p=buyChance(stand.price[bestK],fairPrice(bestK)*(v?1+repMul(v)*0.2:1)*(isFav?FAVMUL:1)),name=prodName(bestK);
+ const p=buyChance(stand.price[bestK],fairPrice(bestK)*(1+npcRep(n)/100*0.25)*(isFav?FAVMUL:1)),name=prodName(bestK);
  if(R()<p){const id=pick(P[bestK]),paid=Math.max(1,Math.round(stand.price[bestK]*sizeMul(id)));stand.stock[id]--;if(!stand.stock[id])delete stand.stock[id];player.gold+=paid;if(v){v.gold-=paid;n.carry='fish';n.cn=1}else n.wallet=Math.max(0,(n.wallet||0)-paid);stand.recent[bestK]=(stand.recent[bestK]||0)+1;
-  floatText(stand.b.x,stand.b.y+3,stand.b.z,'+'+paid+'g '+IT[id].n,'g');sfx('coin');n.say=isFav?'My favourite!':pick(['Thanks!','Looks fresh!','Dinner sorted.','Good price.']);n.sayT=3;if(uiOpen&&panelKind==='stand')renderStand()}
+  floatText(stand.b.x,stand.b.y+3,stand.b.z,'+'+paid+'g '+IT[id].n,'g');sfx('coin');addNpcRep(n,isFav?4:1.5);n.say=isFav?'My favourite!':pick(['Thanks!','Looks fresh!','Dinner sorted.','Good price.']);n.sayT=3;if(uiOpen&&panelKind==='stand')renderStand()}
  else{n.say=p<0.25?'Way too pricey!':p<0.5?'Hmm, a bit much.':'Maybe next time.';n.sayT=3;floatText(stand.b.x,stand.b.y+3,stand.b.z,'No sale: '+name,'r')}}
 function stockStand(){let n=0;const b=bucketOf(),arrs=[player.inv];if(b)arrs.push(contArr('bucket'));for(const a of arrs)for(let i=0;i<a.length;i++){const s=a[i];if(s&&IT[s.id]&&sellableAtStand(IT[s.id])&&s.id!=='bucket'){stand.stock[s.id]=(stand.stock[s.id]||0)+s.n;n+=s.n;a[i]=null}}updHotbar();return n}
 function unstockStand(){for(const id in stand.stock){let left=stand.stock[id];const b=bucketOf();if(b&&IT[id].cat==='fish')left=addTo(contArr('bucket'),'bucket',id,left);left=addItem(id,left);if(left>0)spawnDrop(id,left,player.x,player.y+1,player.z);delete stand.stock[id]}}
@@ -421,9 +424,9 @@ function marketGoods(v){const o=[];for(const k of['axe','pick','hoe','shovel','s
 const relRow=(v,o)=>{const[l,c]=relLabel(v,o);return'<div class="row"><span class="nm">'+esc(o.name)+' <span class="mute">('+titleOf(o)+', '+o.people.length+' people'+(o.lord>=0&&villages[o.lord]?', under '+esc(villages[o.lord].name):'')+')</span></span><b style="color:'+c+'">'+l+'</b><span class="mute">'+Math.round(relOf(v,o))+'</span></div>'};
 function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=v.lord>=0?villages[v.lord]:null;
  let h='<button class="close" data-a="close">Close</button><h2>'+esc(v.name)+'</h2><p class="mute">'+titleOf(v)+' · '+tierName(v)+' Age · Treasury '+Math.round(v.gold)+'g'+(lord?' · Part of the realm of '+esc(lord.name):'')+(vassalsOf(v).length?' · Rules '+vassalsOf(v).map(o=>esc(o.name)).join(', '):'')+'</p>';
- h+='<div class="tabs">'+[['info','Overview'],['req','Requests'],['eco','Economy'],['pol','Politics'],['market','Market']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
+ h+='<div class="tabs">'+[['info','Overview'],['req','Requests'],['ppl','People'],['eco','Economy'],['market','Market']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
  if(panelTab==='info'){const food=Math.round(v.stock.crops+v.stock.fish+(v.stock.meat||0)),cap=housing(v);
-  h+='<div class="grid"><div>Population<b>'+pop+'</b></div><div>Housing<b>'+cap+' beds</b></div><div>Happiness<b>'+Math.round(v.happy*100)+'%</b><div class="bar"><i style="width:'+v.happy*100+'%"></i></div></div><div>Food<b>'+food+(v.starving?' (starving)':'')+'</b></div><div>Waiting to move in<b>'+v.pending+'</b></div><div>Guard gear<b>'+(gearOf(v)<0?'None yet':ARMN[gearOf(v)])+'</b></div></div>';
+  h+='<div class="grid"><div>Population<b>'+pop+'</b></div><div>Housing<b>'+cap+' beds</b></div><div>Happiness<b>'+Math.round(v.happy*100)+'%</b><div class="bar"><i style="width:'+v.happy*100+'%"></i></div></div><div>Food<b>'+food+(v.starving?' (starving)':'')+'</b></div><div>Waiting to move in<b>'+v.pending+'</b></div></div>';
   h+='<h3>Leadership</h3>';if(v.elder){const e=v.elder;h+='<p><b>'+rulerTitle(v,e.fem)+' '+esc(e.name)+'</b> — '+e.trait.n+'. '+e.trait.d+'</p><p class="mute">Goal: '+e.goal.n+'. Elections are held each new season.</p>'}else h+='<p class="mute">No leader yet. The village elects an elder once it reaches 8 people.</p>';
   const nt=nextTierReq(v);h+='<h3>Technology</h3><p>Next: <b>'+nt.n+' Age</b> — research '+Math.floor(Math.min(v.tp,nt.tp))+'/'+nt.tp+', needs '+costStr(nt.cost)+'.</p><div class="bar"><i style="width:'+Math.min(100,v.tp/nt.tp*100)+'%"></i></div>';
   h+='<h3>Construction</h3>'+(v.sites.length?v.sites.map(s=>'<div class="row"><span class="nm">'+(s.type==='shop'?SHOPK[s.kind].n:BLABEL[s.type])+'</span><span class="mute">'+(s.funded?'Building · '+Math.round(s.prog*100)+'%':'Needs '+costStr(s.cost))+'</span></div>').join(''):'<p class="mute">Nothing under construction.</p>');
@@ -432,6 +435,7 @@ function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=
   const jc={};for(const n of v.people)jc[n.job]=(jc[n.job]||0)+1;h+='<h3>Jobs</h3><p>'+Object.keys(jc).map(j=>jc[j]+' '+(JOBN[j]||j)+(jc[j]>1?'s':'')).join(' · ')+'</p>';
   h+='<h3>Recent events</h3>'+(v.log.length?v.log.slice(0,12).map(l=>'<p class="mute">'+esc(l)+'</p>').join(''):'<p class="mute">Quiet so far.</p>')}
  else if(panelTab==='req')h+=requestsHTML(v);
+ else if(panelTab==='ppl')h+=peopleHTML(v);
  else if(panelTab==='eco'){const ppl=v.people,wal=ppl.reduce((s,p)=>s+(p.wallet||0),0),rich=ppl.slice().sort((a,b)=>(b.wallet||0)-(a.wallet||0)).slice(0,5);
   h+='<div class="grid"><div>Treasury<b>'+Math.round(v.gold)+'g</b></div><div>Daily wage<b>'+v.wage.toFixed(1)+'g</b></div><div>Tax<b>'+Math.round(v.tax*100)+'%</b></div><div>People\'s savings<b>'+Math.round(wal)+'g</b></div></div>';
   h+='<p class="mute">Everyone is paid a wage from the treasury each morning and pays tax back. Villagers buy food from the village market and spend their savings at shops here and in allied villages. Workers who bring goods to the market are paid for them.'+(lord?' A share of the treasury goes to '+esc(lord.name)+' as tribute.':'')+'</p>';
@@ -474,18 +478,18 @@ $('pcard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  else if(a==='sell'){const pr=sellPrice(v,k);let n=b.dataset.n==='all'?countItem(k):1;n=Math.min(n,Math.floor(Math.max(0,v.gold)/pr));if(n<1){toast(v.name+" can't afford that right now.");return}removeItem(k,n);const g=IT[k].good;if(g&&BASEP[g])v.stock[g]=(v.stock[g]||0)+n*Math.max(0.2,IT[k].price/BASEP[g]);P.gold+=n*pr;v.gold-=n*pr;sfx('coin')}
  else if(a==='sellf'){let got=0;const arr=contArr('bucket');for(let i=0;i<arr.length;i++){const s=arr[i];if(!s)continue;const pr=sellPrice(v,s.id);while(s.n>0&&v.gold>=pr){s.n--;v.gold-=pr;P.gold+=pr;got+=pr;v.stock.fish++}if(!s.n)arr[i]=null}if(got)sfx('coin');else toast(v.name+" can't afford that right now.")}
  else if(a==='qacc')questAccept(v,+b.dataset.q);else if(a==='qturn')questTurnIn(v,+b.dataset.q);else if(a==='qdrop'){const qv=villages[+b.dataset.v];if(qv)questDrop(qv,+b.dataset.q)}
- else if(a==='give'){const g=b.dataset.g;if(removeItem(g,10)){v.stock[g]+=10;v.happy=Math.min(1,v.happy+0.02);addRep(v,2);toast(v.name+' thanks you for the '+g+'.')}}
+ else if(a==='give'){const g=b.dataset.g;if(removeItem(g,10)){v.stock[g]+=10;v.happy=Math.min(1,v.happy+0.02);if(v.elder){const el=v.people.find(p=>p.id===v.elder.id);if(el)addNpcRep(el,2)}toast(v.name+' thanks you for the '+g+'.')}}
  renderPanel();updHotbar()});
 function openHelp(){openPanel('help');$('pcard').innerHTML='<button class="close" data-a="close">Close</button><h2>Field guide</h2>'
  +'<h3>Controls</h3><p>WASD to move, mouse to look, left click to use what you hold, right click for its second use. 1–8 or the mouse wheel pick a hotbar slot. Tab or I opens your inventory and crafting. E uses things, F eats, Q drops one item, R turns a building piece, M opens the map, J opens your journal, Esc pauses.</p>'
- +'<h3>Biomes</h3><p>The land changes as you travel. Woodland surrounds your starting lake. Swamps lie low beside water, full of reeds, pools and cypress trees. Meadows are dense groves of tall blue-green trees you can walk between. Highlands are flat-topped rises with cliff edges, a ramp or two leading up, and long views from the rim. Dry heath lies far from water, with straw grass and thorn trees. Each has its own plants, animals, shades, ores and, where there is water, fish. Bushes, tall grass, ferns, reeds, mushrooms and fallen logs can all be broken for fiber, berries, mushrooms and wood, and grow back next season. Leafy trees thin out through fall, stand bare in winter and are green again by mid spring.</p>'
- +'<h3>Requests and standing</h3><p>Each village posts requests on its Requests tab: fish, cooked food, materials, or bounties on shades. Accept up to six, then hand them in at the village that asked. Each one pays gold and raises your standing there. Higher standing gets you better market prices and makes those villagers keener to buy from your stand. Dropping a request or letting it run out lowers your standing a little.</p>'
+ +'<h3>Biomes</h3><p>The land changes as you travel. Woodland surrounds your starting lake. Swamps lie low beside water, full of reeds, pools and cypress trees. Meadows are dense groves of tall blue-green trees you can walk between. Highlands are flat-topped rises with cliff edges, a ramp or two leading up, and long views from the rim. Dry heath lies far from water, with straw grass and thorn trees. Each has its own plants, animals, ores and, where there is water, fish. Bushes, tall grass, ferns, reeds, mushrooms and fallen logs can all be broken for fiber, berries, mushrooms and wood, and grow back next season. Leafy trees thin out through fall, stand bare in winter and are green again by mid spring.</p>'
+ +'<h3>Requests and friends</h3><p>The village posts requests on its Requests tab: fish, cooked food or materials. Accept up to six and hand them in at the village. Each pays gold and the villager who asked thinks better of you. Everyone has their own opinion of you, shown on the People tab, and their own favourite fish. Selling to someone at your stand raises their opinion, their favourite most of all. Friends pay more and offer better rewards. Dropping a request or letting it run out disappoints the person who asked.</p>'
  +'<h3>Inventory and crafting</h3><p>You have 16 slots that each hold up to 16 of an item, plus four armor slots. Drag items between slots; right click splits a stack and shift click moves it. Craft tools, weapons, armor and building pieces from the crafting list. Some recipes need a workbench, furnace or anvil close by, which you build yourself.</p>'
  +'<h3>Building</h3><p>Hold a building piece and an aqua outline shows where it will go. Walls snap to the edges of floors and foundations, and pieces can sit on top of each other. Left click places it, R or right click turns it. A builder\'s hammer takes a piece down and gives it back.</p>'
  +'<h3>Fishing, cooking and your stand</h3><p>Cast into lakes, rivers or cave pools. Rivers flow downhill and carry your bobber with the current. Fish go into your bucket. Grill fish and meat on a campfire, hang a pot over it for stews and soups, or smoke fish and meat on a smoker. At your stand, each kind of fish has one price; small ones sell for a little less and large ones for a little more.</p>'
- +'<h3>Survival</h3><p>Health, food and water drain over time. Drink at any water and eat what you catch, grow or cook; raw meat and fish can upset your stomach. Armor reduces damage. At night shades hunt in the forest. Near your starting lake they are small and weak; toward the mountains they grow into dire shades and wraiths. Sleep in a bed to skip the night and set where you wake up.</p>'
- +'<h3>Villages</h3><p>Villagers elect an elder by vote each season, and the elder\'s personality decides taxes, wages, alliances, wars and where new villages are founded. Everyone earns a wage, saves money and spends it at shops that villagers open over time. Villages trade, ally, join larger realms and sometimes go to war: the elder proposes a plan, the people vote on it and on whether to conquer, burn or plunder. Guards start without armor, move to leather and slowly work up to steel. Villages build bridges over rivers and docks with boats for fishing and river trade. Cows, pigs, sheep and chickens roam the meadows and live in village pastures.</p>'
- +'<h3>World</h3><p>Days and nights last 10 minutes each and seasons 1.5 hours. Weather follows the season. Every cave in the mountains is different inside. Your game saves automatically every few minutes and from the pause menu.</p>'}
+ +'<h3>Survival</h3><p>Health, food and water drain over time. Drink at any water and eat what you catch, grow or cook; raw meat and fish can upset your stomach. The island is peaceful: nothing hunts you at night. Sleep in a bed to skip the night and set where you wake up.</p>'
+ +'<h3>The village</h3><p>One village sits in the middle of the island. Its people elect an elder by vote each season, and the elder\'s personality shapes taxes and wages. Everyone earns a wage, saves money and spends it at shops that villagers open over time. The village grows as people move in, builds houses, fields, a dock and bridges, and works its way through the ages as it gathers resources.</p>'
+ +'<h3>World</h3><p>Hollowbrook is a small island ringed by open sea, with the village in the middle. Days and nights last 10 minutes each and seasons 1.5 hours. Weather follows the season. Every cave in the highland cliffs is different inside. Your game saves automatically every few minutes and from the pause menu.</p>'}
 $('pcard').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur()});
 
 // ================= PAUSE / MAP =================
@@ -525,10 +529,10 @@ addEventListener('pointerdown',musicKick);addEventListener('keydown',musicKick);
 for(const b of document.querySelectorAll('.tmenu button'))b.addEventListener('mouseenter',()=>{if(!b.disabled)sfx('ui')});
 let mapBase=null;
 function drawMapBase(){const c=document.createElement('canvas');c.width=c.height=400;const x=c.getContext('2d'),img=x.createImageData(400,400);
- for(let j=0;j<400;j++)for(let i=0;i<400;i++){const wx=-HALF+i*4+2,wz=-HALF+j*4+2,h=getH(wx,wz),o=(j*400+i)*4;let r,g,b;
-  if(h<0){r=58;g=150;b=214}else if(h>36){const s=clamp((h-36)/90,0,1);r=g=b=120+s*120}else{const f=forestD(wx,wz);r=120-f*70;g=196-f*70;b=84-f*40;if(h>12){r+=20;g+=10;b+=20}}
+ for(let j=0;j<400;j++)for(let i=0;i<400;i++){const wx=-400+i*2+1,wz=-400+j*2+1,h=getH(wx,wz),o=(j*400+i)*4;let r,g,b;
+  if(waterType(wx,wz)){const dp=clamp((wsAt(wx,wz)-h)/8,0,1);r=70-dp*26;g=160-dp*40;b=220-dp*26}else if(h>36){const s=clamp((h-36)/90,0,1);r=g=b=120+s*120}else{const f=forestD(wx,wz);r=120-f*70;g=196-f*70;b=84-f*40;if(h>12){r+=20;g+=10;b+=20}}
   img.data[o]=r;img.data[o+1]=g;img.data[o+2]=b;img.data[o+3]=255}x.putImageData(img,0,0);mapBase=c}
-function drawMap(){const c=$('map'),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(mapBase,0,0);const m=v=>(v+HALF)/4;
+function drawMap(){const c=$('map'),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(mapBase,0,0);const m=v=>(v+400)/2;
  x.font='bold 11px Rubik,sans-serif';x.textAlign='center';
  for(const cv2 of caves){x.fillStyle='#ddd';x.fillRect(m(cv2.x)-3,m(cv2.z)-3,6,6)}
  for(const f of FARM.keys()){x.fillStyle='#7a5030';x.fillRect(m(cellX(f))-0.5,m(cellZ(f))-0.5,1,1)}
@@ -707,7 +711,7 @@ function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.dri
   const r=collide(x,z);p.x=r[0];p.z=r[1];p.moving=true;p.bob+=dt*sp*1.6}else p.moving=false;
  // river current pushes you downstream when swimming or wading
  if(!inCave&&!onDeck&&groundAt(p.x,p.z)<wl-0.3){const fl=flowAt(p.x,p.z);if(fl&&fl.sp>0.02){const k=p.swim?0.85:0.35;const r=collide(p.x+fl.x*fl.sp*k*dt,p.z+fl.z*fl.sp*k*dt);p.x=r[0];p.z=r[1]}}
- if(inCave){p.x=clamp(p.x,-CGH+3,CGH-3);p.z=clamp(p.z,-CGH+3,CGH-3)}else{p.x=clamp(p.x,-785,785);p.z=clamp(p.z,-785,785)}
+ if(inCave){p.x=clamp(p.x,-CGH+3,CGH-3);p.z=clamp(p.z,-CGH+3,CGH-3)}else{p.x=clamp(p.x,-785,785);p.z=clamp(p.z,-785,785);const pr=Math.hypot(p.x,p.z);if(pr>620){p.x*=620/pr;p.z*=620/pr}}
  let g=groundAt(p.x,p.z);if(!inCave){const d2=BRIDGE.has(cellK(p.x,p.z))?BRIDGE.get(cellK(p.x,p.z)):-1e9;if(d2>g&&d2<=p.y+0.6)g=d2;const cs=cliffShelf(p.x,p.z,p.y);if(cs>g)g=cs;const ps=playerSurface(p.x,p.z,p.y);if(ps>g)g=ps}
  if(p.swim){p.vy=0;p.y=Math.max(g,wl-1.3+(keys.Space?0.35:0));p.ground=false}
  else{p.vy-=24*dt;p.y+=p.vy*dt;if(p.y<=g){p.y=g;p.vy=0;p.ground=true}else p.ground=p.y-g<0.08;if(keys.Space&&p.ground&&!frozen){p.vy=7.5;p.ground=false}}
@@ -761,8 +765,8 @@ async function checkSave(){if(checking||running)return;checking=true;const s=awa
 function newGame(){const l0=lakes[0];let sp=null;for(let a=0;a<96&&!sp;a++){const ang=a/96*TAU,rr0=lakeRad(l0,l0.x+Math.cos(ang),l0.z+Math.sin(ang))+7,x=l0.x+Math.cos(ang)*rr0,z=l0.z+Math.sin(ang)*rr0,h=getH(x,z);if(h>0.7&&h<4&&slopeAt(x,z)<1.6)sp={x,z}}
  if(!sp)sp={x:l0.x+l0.r+9,z:l0.z};clearTrees(sp.x,sp.z,5);player.x=sp.x;player.z=sp.z;player.y=getH(sp.x,sp.z);player.spawn={x:sp.x,z:sp.z};player.yaw=Math.atan2(sp.x-l0.x,sp.z-l0.z);
  const grp=n=>{const a=[];for(let i=0;i<n;i++){const p=makePerson(-1,0,0);a.push(p);npcs.push(p)}return a};
- const s=findSite(sp.x,sp.z,{avoid:sp,avoidR:45,maxD:170})||findSite(sp.x,sp.z,{avoid:sp,avoidR:45,maxD:320});if(s)foundVillage(s.x,s.z,grp(6),{houses:2,market:true});
- for(let i=0;i<2;i++){const s2=findSite(rr(-300,300),rr(-300,300),{});if(s2)foundVillage(s2.x,s2.z,grp(4),{houses:2})}
+ // one village, in the middle of the island
+ const s=findSite(0,0,{avoid:sp,avoidR:30,maxD:55})||findSite(0,0,{avoid:sp,avoidR:30,maxD:110})||{x:-8,z:-12};foundVillage(s.x,s.z,grp(9),{houses:3,market:true});
  for(const n of npcs){const v=villages[n.v];if(v){n.x=v.x+rr(-6,6);n.z=v.z+rr(-6,6);n.y=getH(n.x,n.z)}else n.gone=true}
  for(const v of villages)tryCreateField(v);SEASON=seasonOf(totalT);
  player.inv=Array(16).fill(null);player.armor={helm:null,chest:null,legs:null,boots:null};

@@ -115,7 +115,9 @@ function foundVillage(x,z,founders,opt){opt=opt||{};
  if(opt.lord!=null&&villages[opt.lord]){v.lord=opt.lord;v.gold+=100;v.stock.wood+=30}
  for(const f of founders){f.v=v.id;f.st='idle';f.t=rr(0.5,2);v.people.push(f)}
  assignJobs(v);log('Settlers founded '+v.name+' by the water'+(v.lord>=0?' under '+villages[v.lord].name+'.':'.'),v);return v}
-function makePerson(vid,x,z){const m=R()<0.5;return{id:nid++,v:vid,name:pick(m?NAMES_M:NAMES_F),fem:!m,x,z,y:getH(x,z),job:'idle',st:'idle',t:rr(0.5,3),tx:x,tz:z,act:'',at:0,tgt:null,k:-1,carry:null,cn:0,loot:null,walk:0,ry:R()*TAU,hp:30,shirt:pick(SHIRTS),hair:pick(HAIRS),skin:pick(SKINS),gone:false,speed:rr(2.6,3.3),say:'',sayT:0,elder:false,side:R()<0.5?1:-1,best:1e9,stuck:0,hidden:false,atk:0,wallet:rr(5,20),pers:ri(0,TRAITS.length-1),tw:[0,0,0,0,0].map(()=>rr(-0.3,0.3)),soldier:false,maxhp:30,shopOwn:false}}
+// nobody shares a name: reputation and requests are tied to the person
+function freshName(m){const L=m?NAMES_M:NAMES_F;for(let t=0;t<40;t++){const nm=pick(L);if(!npcs.some(p=>!p.gone&&p.name===nm))return nm}const nm=pick(L);for(const s of['of the Lake','the Younger','of the Hill','the Elder','of the Shore','the Quiet']){if(!npcs.some(p=>!p.gone&&p.name===nm+' '+s))return nm+' '+s}return nm}
+function makePerson(vid,x,z){const m=R()<0.5;return{id:nid++,v:vid,name:freshName(m),fem:!m,x,z,y:getH(x,z),job:'idle',st:'idle',t:rr(0.5,3),tx:x,tz:z,act:'',at:0,tgt:null,k:-1,carry:null,cn:0,loot:null,walk:0,ry:R()*TAU,hp:30,shirt:pick(SHIRTS),hair:pick(HAIRS),skin:pick(SKINS),gone:false,speed:rr(2.6,3.3),say:'',sayT:0,elder:false,side:R()<0.5?1:-1,best:1e9,stuck:0,hidden:false,atk:0,wallet:rr(5,20),pers:ri(0,TRAITS.length-1),tw:[0,0,0,0,0].map(()=>rr(-0.3,0.3)),soldier:false,maxhp:30,shopOwn:false}}
 const housing=v=>v.builds.reduce((s,b)=>s+(b.type==='house'&&b.prog>=1?b.cap:0),0);
 const vacancy=v=>housing(v)-v.people.length;
 function spawnMigrants(v,k){for(let i=0;i<k;i++){const a=R()*TAU,x=clamp(v.x+Math.cos(a)*110,-520,520),z=clamp(v.z+Math.sin(a)*110,-520,520);const p=makePerson(v.id,x,z);npcs.push(p);v.people.push(p);go(p,v.x+rr(-4,4),v.z+rr(-4,4),'rest',1)}
@@ -129,7 +131,7 @@ function need(v,g){const P=v.people.length;return g==='wood'?30+P*3:g==='stone'?
 function price(v,g){return BASEP[g]*clamp(Math.sqrt((need(v,g)+5)/((v.stock[g]||0)+5)),0.5,2.6)*T(v).price}
 const reserveOf=(v,g)=>g==='wood'?30:g==='stone'?20:g==='crops'?v.people.length*4:g==='fish'?v.people.length*2:5;
 function assignJobs(v){const all=v.people.filter(p=>!p.gone),P=all.length;if(!P)return;const m=T(v);for(const p of all)if(p.shopOwn&&v.builds.some(b=>b.type==='shop'&&b.owner===p.id&&b.prog>=1))p.job='shop';const ppl=all.filter(p=>!p.soldier&&p.job!=='shop');
- const want={build:v.sites.length||fenceJob(v)>=0?Math.max(1,Math.round(P*0.22)):0,farm:SEASON===3?0:Math.max(1,Math.round(P*0.24)),fish:v.fishSpot?Math.max(P>=3?1:0,Math.round(P*0.12)):0,guard:P>=6?Math.max(1,Math.round(P*0.07*m.guards)):0,trade:P>=8&&villages.length>1?Math.max(1,Math.round(P*0.05*m.trade)):0,stone:Math.max(P>=3?1:0,Math.round(P*0.18)),smith:v.tier>=1&&P>=8?Math.max(1,Math.round(P*0.05)):0};
+ const want={build:v.sites.length||fenceJob(v)>=0?Math.max(1,Math.round(P*0.22)):0,farm:SEASON===3?0:Math.max(1,Math.round(P*0.24)),fish:v.fishSpot?Math.max(P>=3?1:0,Math.round(P*0.12)):0,guard:0,trade:P>=8&&villages.length>1?Math.max(1,Math.round(P*0.05*m.trade)):0,stone:Math.max(P>=3?1:0,Math.round(P*0.18)),smith:v.tier>=1&&P>=8?Math.max(1,Math.round(P*0.05)):0};
  const slots=[];for(const j of['build','farm','fish','guard','trade','stone','smith'])for(let i=0;i<want[j];i++)slots.push(j);
  ppl.sort((a,b)=>a.id-b.id).forEach((p,i)=>{p.job=slots[i]||'wood'})}
 function has(v,type,done){return v.builds.some(b=>b.type===type&&(!done||b.prog>=1))}
@@ -274,8 +276,8 @@ function spawnSettlers(){const a=R()*TAU,sx=Math.cos(a)*515,sz=Math.sin(a)*515,s
  for(let i=0;i<3;i++){const p=makePerson(-1,sx+rr(-3,3),sz+rr(-3,3));p.settle=site;go(p,site.x+rr(-2,2),site.z+rr(-2,2),'settle',0.5);grp.push(p);npcs.push(p)}grp.forEach(p=>p.grp=grp);log('A group of settlers is searching for land by the water.')}
 function worldTick(dt){for(const v of villages)villageTick(v,dt);
  natureAcc+=dt;if(natureAcc>=4){natureTick(natureAcc);natureAcc=0}
- if(isNight()&&!inCave&&cyc()<DAYLEN-60){const maxE=Math.min(10,5+Math.floor(dayNum()/3));if(enemies.length<maxE&&R()<0.07*dt)spawnEnemy()}
- settleT-=dt;if(settleT<=0){settleT=rr(420,640);if(villages.length<12)spawnSettlers()}
+ // (no night creatures any more: Hollowbrook is a peaceful island)
+ settleT-=dt;if(settleT<=0){settleT=rr(420,640);if(villages.length<1)spawnSettlers()}
  standTick(dt);diplomacyTick(dt);warTick(dt);questsTick();firesTick(dt);animalsTick(dt);
  for(let i=npcs.length-1;i>=0;i--)if(npcs[i].gone)npcs.splice(i,1);
  for(let i=enemies.length-1;i>=0;i--)if(enemies[i].gone)enemies.splice(i,1)}
@@ -323,7 +325,7 @@ function weatherTick(dt){weather.t-=dt;if(weather.t<=0||!(weather.id in WXW[SEAS
  const ready=smooth(Math.max(0.3,tg.cloud-0.35),Math.max(0.35,tg.cloud-0.05),c.cloud);for(const k of['rain','snow','thunder','dark'])if(tg[k]>0)c[k]=Math.min(c[k],tg[k]*(k==='dark'?Math.max(ready,c.cloud*0.6):ready))}
 
 // ================= SAVE / LOAD =================
-const SAVE_V=13;// requests and standing were added without changing the save format: older saves just start with none
+const SAVE_V=14;// requests and standing were added without changing the save format: older saves just start with none
 function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100,r3=x=>Math.round(x*1000)/1000;
  const Hd=[];for(let k=0;k<H.length;k++)if(H[k]!==H0[k])Hd.push(k,r3(H[k]));
  const Wd=[];for(let k=0;k<WT.length;k++)if(WT[k]!==WT0[k])Wd.push(k,WT[k]);const Wl=[];for(let i=0;i<Wd.length;i+=2)Wl.push(r3(WS[Wd[i]]));
@@ -334,7 +336,7 @@ function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100
  const builds=[];for(const c of chunks)for(const b of c.builds)builds.push([b.type,r2(b.x),r2(b.z),r2(b.y),r2(b.ry),r3(b.prog),b.tier,b.v,b.cap,b.cost,b.funded?1:0,b.work,0,b.kind||null,b.owner||null,b.len||null]);
  const vs=villages.map(v=>({id:v.id,name:v.name,x:v.x,z:v.z,stock:v.stock,gold:v.gold,tier:v.tier,mastery:v.mastery,tp:v.tp,people:v.people.map(p=>p.id),plots:v.plots,happy:v.happy,pending:v.pending,log:v.log,tMig:v.tMig,tLeave:v.tLeave,tSlow:v.tSlow,tDis:v.tDis,fishSpot:v.fishSpot,lastElect:v.lastElect,title:v.title,quarry:v.quarry,fields:v.fields,rel:v.rel,al:v.al,lord:v.lord,mil:v.mil,milPts:v.milPts,war:v.war,battle:v.battle,peaceT:v.peaceT,lastDay:v.lastDay,lastVote:v.lastVote,reqs:v.reqs||[],lastPlan:v.lastPlan,colonyT:v.colonyT,joinT:v.joinT,
   elder:v.elder?{id:v.elder.id,name:v.elder.name,fem:v.elder.fem,tr:TRAITS.indexOf(v.elder.trait),g:GOALS.indexOf(v.elder.goal),since:v.elder.since}:null}));
- const ns=npcs.filter(n=>!n.gone&&n.v>=0).map(n=>({id:n.id,v:n.v,name:n.name,fem:n.fem,x:r2(n.x),z:r2(n.z),job:n.job,shirt:n.shirt,hair:n.hair,skin:n.skin,speed:n.speed,hp:n.hp,elder:n.elder,side:n.side,carry:n.carry==='coin'?null:n.carry,cn:n.cn,loot:n.loot,wallet:Math.round(n.wallet||0),pers:n.pers,tw:n.tw,soldier:n.soldier,shopOwn:n.shopOwn,maxhp:n.maxhp}));
+ const ns=npcs.filter(n=>!n.gone&&n.v>=0).map(n=>({id:n.id,v:n.v,name:n.name,rep:Math.round((n.rep||0)*10)/10,fem:n.fem,x:r2(n.x),z:r2(n.z),job:n.job,shirt:n.shirt,hair:n.hair,skin:n.skin,speed:n.speed,hp:n.hp,elder:n.elder,side:n.side,carry:n.carry==='coin'?null:n.carry,cn:n.cn,loot:n.loot,wallet:Math.round(n.wallet||0),pers:n.pers,tw:n.tw,soldier:n.soldier,shopOwn:n.shopOwn,maxhp:n.maxhp}));
  const cuts=[];for(const c of chunks)if(c.cut&&c.cut.size)cuts.push([c.id,[...c.cut]]);
  const pcs=[];for(const c of chunks)for(const p of c.pieces||[])pcs.push([p.t,r2(p.x),r2(p.y),r2(p.z),r2(p.ry),p.d?JSON.parse(JSON.stringify(p.d)):null,p===stand.b?1:0]);
  const ans=animals.filter(a=>a.v>=0).map(a=>[a.sp,r1(a.x),r1(a.z),a.v,a.pen?villages[a.v].fields.indexOf(a.pen):-1]);

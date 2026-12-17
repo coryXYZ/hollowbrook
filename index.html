@@ -98,6 +98,7 @@ input[type=number]{width:72px;font:700 16px Silkscreen;background:#0e0e12;color:
 .qrow{display:flex;gap:10px;align-items:center;padding:9px 10px;margin:6px 0;border:1px solid #2f2f3a;border-radius:8px;background:#17171d}.qrow.on{border-color:var(--pur);background:#1d1a2a}
 .qt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:13px}.qt b{font-size:15px}.qt .bar{margin-top:4px}.qp{min-width:60px;text-align:center}
 #pcard.wide{width:min(1180px,96vw)}
+.prow{align-items:center}.prow .prep{width:170px;text-align:right}.prow .prep .bar{margin-top:4px}
 #pcard.bare{background:none;border:0;padding:0;position:fixed;inset:0;width:auto;max-height:none;overflow:visible;user-select:none}
 #fishcv{position:absolute;left:0;top:0;width:58vw;height:100vh;display:block;pointer-events:none}
 .fcard{position:absolute;left:54vw;top:50%;transform:translateY(-50%);background:var(--panel);border:2px solid var(--line);border-top:3px solid var(--pur);border-radius:10px;width:min(400px,42vw);padding:14px 18px 16px;box-shadow:0 10px 30px #0009}
@@ -278,7 +279,12 @@ function baseH(x,z){
  for(const m of massifs){const dx=x-m.x,dz=z-m.z;const bnd=m.r*m.e*1.25+4;if(Math.abs(dx)>bnd||Math.abs(dz)>bnd)continue;
   const ca=Math.cos(m.a),sa=Math.sin(m.a),u=(dx*ca+dz*sa)/m.e,v=-dx*sa+dz*ca,d=Math.hypot(u,v)/(m.r*(0.82+0.36*noise(x/40+m.s,z/40)));if(d>=1)continue;
   const f=(1-d*d)*(1-d*d),pk=Math.pow(1-d,1.7),cr=0.55*ridged(wx/48+m.s,wz/48)+0.3*ridged(wx/19,wz/19+m.s)+0.15*noise(wx/7,wz/7);h+=m.h*(pk*(0.55+0.75*cr)+f*0.22)}
- const mm=smooth(540,730,r);if(mm>0)h+=mm*(50+noise(wx/70,wz/70)*55+ridged(wx/40,wz/40)*30+noise(wx/19,wz/19)*12)+smooth(700,900,r)*40;return h}
+ return h}
+// ---- the world is one island in an open sea: the coastline wanders in and out, the land runs down to a beach and then to the sea bed ----
+const ISL=325,SEA=new Uint8Array(GN*GN);
+function coastR(x,z){const a=Math.atan2(z,x),ca=Math.cos(a),sa=Math.sin(a);return ISL+(noise(ca*1.5+7.3,sa*1.5-2.1)-0.5)*90+(noise(ca*4+31,sa*4+12)-0.5)*36+(noise(x/38+5,z/38-9)-0.5)*18}
+function islandH(x,z,h){const e=Math.hypot(x,z)-coastR(x,z);if(e<-52)return h;const beach=0.95+(noise(x/14,z/14)-0.5)*0.5;if(e<-6){const t=smooth(-52,-6,e);return lerp(h,beach,t*t*(0.55+0.45*t))}
+ const d=e+6;return beach-d*0.15-smooth(8,90,d)*8-smooth(90,400,d)*6}
 // ravines: deep, steep-walled chasms with a rocky floor; cross them by building a bridge
 // highland plateaus: wide flat-topped rises with cliff edges, a couple of ramps up, and a long view from the rim
 const plateaus=[];
@@ -306,11 +312,12 @@ function lakeRad(l,x,z){const a=Math.atan2(z-l.z,x-l.x);let f=1;for(const[h,amp,
 const lakeIn=(l,x,z)=>Math.hypot(x-l.x,z-l.z)<lakeRad(l,x,z);
 function genLayout(){
  lakes.push(mkLake({x:40,z:30,r:32,lv:0}));
- let tries=0;while(lakes.length<9&&tries<800){tries++;const a=R()*TAU,d=rr(130,470),x=Math.cos(a)*d,z=Math.sin(a)*d,r=rr(18,42);if(lakes.every(l=>Math.hypot(l.x-x,l.z-z)>l.r+r+85))lakes.push(mkLake({x,z,r,lv:0}))}
- let mt=0;while(massifs.length<11&&mt<800){mt++;const a=R()*TAU,d=rr(150,480),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=rr(55,115);
-  if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+30))continue;if(massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r+rad*0.6))continue;massifs.push({x,z,r:rad,h:rr(32,64),a:R()*Math.PI,e:rr(1.1,2.2),s:R()*100})}
- const nr=5,a0=R()*TAU,main=lakes.slice();
- for(let k=0;k<nr;k++){const a=a0+k/nr*TAU+rr(-0.25,0.25),sx=Math.cos(a)*618,sz=Math.sin(a)*618;
+ let tries=0;while(lakes.length<5&&tries<800){tries++;const a=R()*TAU,d=rr(105,170),x=Math.cos(a)*d,z=Math.sin(a)*d,r=rr(15,27);if(lakes.every(l=>Math.hypot(l.x-x,l.z-z)>l.r+r+70))lakes.push(mkLake({x,z,r,lv:0}))}
+ let mt=0;while(massifs.length<4&&mt<800){mt++;const a=R()*TAU,d=rr(110,205),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=rr(40,70);
+  if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+30))continue;if(massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r+rad*0.6))continue;massifs.push({x,z,r:rad,h:rr(16,30),a:R()*Math.PI,e:rr(1.1,1.8),s:R()*100})}
+ const nr=3,a0=R()*TAU,main=lakes.slice();
+ for(let k=0;k<nr;k++){let a=a0+k/nr*TAU+rr(-0.25,0.25),sx=0,sz=0;// each river rises inland, well clear of the lakes, and runs down to the nearest one
+  for(let t=0;t<40;t++){sx=Math.cos(a)*188;sz=Math.sin(a)*188;if(main.every(l=>Math.hypot(l.x-sx,l.z-sz)>l.r+95))break;a+=0.31}
   let best=main[0],bd=1e9;for(const l of main){const d=Math.hypot(l.x-sx,l.z-sz);if(d<bd){bd=d;best=l}}
   // the river wanders downhill toward its lake: heading drifts with two layers of noise (long bends and small wiggles)
   const pts=[],ph=R()*100;let x=sx,z=sz,hd=Math.atan2(best.z-sz,best.x-sx),s=0;
@@ -327,29 +334,29 @@ function genLayout(){
   lakes.push(mkLake({x:sx,z:sz,r:7,pool:true,lv:S[0]}));
   for(let i=0;i<P.length-3;i++){if(S[i]-S[i+3]>2.2){falls.push({x:P[i+2][0],z:P[i+2][1],top:S[i],bot:S[i+3],rv:k,i:i+2,a:Math.atan2(P[i+3][1]-P[i][1],P[i+3][0]-P[i][0])});i+=6}}
  }
- let pt=0;while(plateaus.length<5&&pt<900){pt++;const a=R()*TAU,d=rr(210,470),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=rr(75,125);
-  if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+55))continue;if(plateaus.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+rad+60))continue;if(massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r*0.7+rad))continue;
-  let ok=true;for(const rv of rivers){if(riverNear(rv,x,z).d<rad+45){ok=false;break}}if(!ok)continue;
-  const bh=baseH(x,z);if(bh>26)continue;const P=mkLake({x,z,r:rad,lv:0});P.top=bh+rr(15,21);P.ramps=[R()*TAU];P.ramps.push(P.ramps[0]+rr(2,4.2));plateaus.push(P)}
+ let pt=0;while(plateaus.length<2&&pt<4000){pt++;const a=R()*TAU,d=rr(85,170),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=pt>2500?rr(34,44):rr(42,58);
+  if(Math.hypot(x,z)<rad+50)continue;if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+(pt>1200?14:34)))continue;if(plateaus.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+rad+40))continue;if(pt<1800&&massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r*0.6+rad))continue;
+  let ok=true;for(const rv of rivers){if(riverNear(rv,x,z).d<rad+(pt>1200?9:24)){ok=false;break}}if(!ok)continue;
+  const bh=Math.min(baseH(x,z),9);const P=mkLake({x,z,r:rad,lv:0});P.top=bh+rr(11,15);P.ramps=[R()*TAU];P.ramps.push(P.ramps[0]+rr(2,4.2));plateaus.push(P)}
  for(let k=0;k<6;k++){const a=(k+0.5)/6*TAU+a0+rr(-0.15,0.15);caves.push({a,id:k,x:0,z:0,rocks:null,t:-1e9})}
- let rt=0;while(ravines.length<6&&rt<500){rt++;let x=0,z=0;{const a=R()*TAU,d=rr(150,480);x=Math.cos(a)*d;z=Math.sin(a)*d}
-  let hd=R()*TAU;const len=rr(110,240),P=[];let ok=true;
+ let rt=0;while(ravines.length<2&&rt<600){rt++;let x=0,z=0;{const a=R()*TAU,d=rr(95,200);x=Math.cos(a)*d;z=Math.sin(a)*d}
+  let hd=R()*TAU;const len=rr(70,130),P=[];let ok=true;
   for(let s=0;s<=len;s+=3){P.push([x,z]);hd+=(noise(s/60+rt,4.4)-0.5)*0.22;x+=Math.cos(hd)*3;z+=Math.sin(hd)*3;
-   if(Math.hypot(x,z)<120||Math.hypot(x,z)>520||lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+62)){ok=false;break}}
+   if(Math.hypot(x,z)<75||Math.hypot(x,z)>215||lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+50)||plateaus.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+40)){ok=false;break}}
   if(!ok)continue;for(const rv of rivers){for(let i=0;i<P.length&&ok;i+=3)if(riverNear(rv,P[i][0],P[i][1]).d<rv.w+55)ok=false}if(!ok)continue;
   if(ravines.some(o=>P.some((p,i)=>i%4===0&&riverNear(o,p[0],p[1]).d<60)))continue;
-  const w=rr(7,11);let bb=[1e9,1e9,-1e9,-1e9];for(const p of P){bb[0]=Math.min(bb[0],p[0]-w-48);bb[1]=Math.min(bb[1],p[1]-w-48);bb[2]=Math.max(bb[2],p[0]+w+48);bb[3]=Math.max(bb[3],p[1]+w+48)}
-  ravines.push({P,w,dep:rr(14,22),bb,id:ravines.length})}
+  const w=rr(6,9);let bb=[1e9,1e9,-1e9,-1e9];for(const p of P){bb[0]=Math.min(bb[0],p[0]-w-48);bb[1]=Math.min(bb[1],p[1]-w-48);bb[2]=Math.max(bb[2],p[0]+w+48);bb[3]=Math.max(bb[3],p[1]+w+48)}
+  ravines.push({P,w,dep:rr(10,15),bb,id:ravines.length})}
 }
 function riverNear(rv,x,z){let bd=1e18,bi=0,bt=0;const P=rv.P;for(let i=0;i<P.length-1;i++){const ax=P[i][0],az=P[i][1],dx=P[i+1][0]-ax,dz=P[i+1][1]-az,l2=dx*dx+dz*dz||1;const t=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);const ex=ax+dx*t-x,ez=az+dz*t-z,d=ex*ex+ez*ez;if(d<bd){bd=d;bi=i;bt=t}}return{d:Math.sqrt(bd),i:bi,t:bt}}
 function genRows(j0,j1){
- for(let j=j0;j<j1;j++){const z=-HALF+j*GS;for(let i=0;i<GN;i++){const x=-HALF+i*GS;let h=ravineCut(x,z,plateauLift(x,z,baseH(x,z))),wt=0,ws=0,fl=-1;
+ for(let j=j0;j<j1;j++){const z=-HALF+j*GS;for(let i=0;i<GN;i++){const x=-HALF+i*GS;let h=islandH(x,z,ravineCut(x,z,plateauLift(x,z,baseH(x,z)))),wt=0,ws=0,fl=-1;
   for(const l of lakes){const dx=x-l.x,dz=z-l.z,B=l.r*1.45+13;if(Math.abs(dx)>B||Math.abs(dz)>B)continue;const d=Math.hypot(dx,dz),rA=lakeRad(l,x,z),lv=l.lv;
    if(d<rA){const nd=d/rA,bed=lv-0.6-3.4*(1-nd*nd)*(0.8+0.4*noise(x/18+l.s,z/18));if(bed<h)h=bed;wt=1;ws=lv}else if(d<rA+12)h=Math.min(h,lerp(lv+0.5,h,smooth(0,1,(d-rA)/12)))}
   for(const rv of rivers){if(x<rv.bb[0]||x>rv.bb[2]||z<rv.bb[1]||z>rv.bb[3])continue;const q=riverNear(rv,x,z),s=lerp(rv.S[q.i],rv.S[q.i+1],q.t),w=lerp(rv.W[q.i],rv.W[q.i+1],q.t)*(0.86+0.28*noise(x/13+rv.id*5,z/13)),d=q.d;
    if(d<w){const bed=s-0.5-1.7*(1-(d/w)**2);h=Math.min(h,bed);if(!wt){wt=2;ws=s;fl=(rv.id<<16)|q.i}}else if(d<w+10){// banks: always a lip above the water, cut down from higher ground or built up as a levee where the land falls away
     const t=(d-w)/10,bank=s+0.65+(noise(x/5,z/5)-0.5)*0.3;h=h>bank?lerp(bank,h,smooth(0.05,1,t)):lerp(bank,h,smooth(0.42,1,t))}}
-  const k=j*GN+i;H[k]=h;WT[k]=wt;WS[k]=ws;FLOW[k]=fl}}
+  const k=j*GN+i;if(!wt&&h<-0.05&&Math.hypot(x,z)>coastR(x,z)-9){wt=1;ws=0;SEA[k]=1}H[k]=h;WT[k]=wt;WS[k]=ws;FLOW[k]=fl}}
 }
 
 // ---- water has no global level: it only stands where it was generated (lakes, rivers, pools) or where it can actually flow to ----
@@ -382,16 +389,16 @@ const biomeAt=(x,z)=>BIO[vK(x,z)];
 function dwAt(x,z){const i=clamp(Math.round((x+HALF)/DWC),0,DWN-1),j=clamp(Math.round((z+HALF)/DWC),0,DWN-1);return j*DWN+i}
 function finishWorld(){
  // distance from every point to the nearest water, and that water's level
- DW.fill(1e9);for(let j=0;j<DWN;j++)for(let i=0;i<DWN;i++){const x=-HALF+i*DWC,z=-HALF+j*DWC,k=vK(x,z);if(WT[k]){DW[j*DWN+i]=0;DWL[j*DWN+i]=WS[k]}}
+ DW.fill(1e9);for(let j=0;j<DWN;j++)for(let i=0;i<DWN;i++){const x=-HALF+i*DWC,z=-HALF+j*DWC,k=vK(x,z);if(WT[k]&&!SEA[k]){DW[j*DWN+i]=0;DWL[j*DWN+i]=WS[k]}}
  const relax=(i,j,di,dj,c)=>{const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=DWN||jj>=DWN)return;const a=j*DWN+i,b=jj*DWN+ii;if(DW[b]+c<DW[a]){DW[a]=DW[b]+c;DWL[a]=DWL[b]}};
  for(let p=0;p<2;p++){for(let j=0;j<DWN;j++)for(let i=0;i<DWN;i++){relax(i,j,-1,0,DWC);relax(i,j,0,-1,DWC);relax(i,j,-1,-1,DWC*1.414);relax(i,j,1,-1,DWC*1.414)}
   for(let j=DWN-1;j>=0;j--)for(let i=DWN-1;i>=0;i--){relax(i,j,1,0,DWC);relax(i,j,0,1,DWC);relax(i,j,1,1,DWC*1.414);relax(i,j,-1,1,DWC*1.414)}}
  for(let j=0;j<GN;j++){const z=-HALF+j*GS;for(let i=0;i<GN;i++){const x=-HALF+i*GS,k=j*GN+i,r=Math.hypot(x,z);let b=0;
   let pm=0;for(const P of plateaus)pm=Math.max(pm,platMask(P,x,z));
-  if(pm>0.8)b=3;else if(r<545){const q=dwAt(x,z),dist=DW[q],rel=H[k]-DWL[q],n2=noise(x/90+5,z/90+60);
-   if(r>150&&dist<50+n2*40&&rel<3.4&&noise(x/230+40,z/230-17)>0.4)b=1;
-   else if(r>170&&dist>135+n2*50&&pm<0.05&&noise(x/280-70,z/280+22)>0.38)b=4;
-   else if(r>135&&noise(x/230+90,z/230+13)>0.6)b=2}
+  if(pm>0.8)b=3;else if(!SEA[k]){const q=dwAt(x,z),dist=DW[q],rel=H[k]-DWL[q],n2=noise(x/90+5,z/90+60);
+   if(r>75&&dist<44+n2*34&&rel<3.4&&noise(x/120+40,z/120-17)>0.42)b=1;
+   else if(r>95&&dist>70+n2*30&&pm<0.05&&noise(x/140-70,z/140+22)>0.42)b=4;
+   else if(r>70&&noise(x/125+90,z/125+13)>0.64)b=2}
   BIO[k]=b}}
  {const tmp=new Float32Array(GN*GN),src=new Float32Array(GN*GN),RAD=9;const blur=()=>{// box blur, run twice for a soft falloff
    for(let j=0;j<GN;j++){let s=0;const o=j*GN;for(let i=-RAD;i<=RAD;i++)s+=src[o+clamp(i,0,GN-1)];for(let i=0;i<GN;i++){tmp[o+i]=s;s+=src[o+Math.min(GN-1,i+RAD+1)]-src[o+Math.max(0,i-RAD)]}}
@@ -427,7 +434,7 @@ function containWater(){const up=new Float32Array(GN*GN).fill(-1e9),OFF=[0,0.4,0
    const need=L+OFF[ring]+hash3(n%GN,(n/GN)|0,5)*0.14;if(need>up[n])up[n]=need}}
  for(let k=0;k<up.length;k++)if(up[k]>H[k])H[k]=up[k]}
 const TREEB=[[[0,.26],[1,.46],[2,.64],[3,.82],[8,1]],[[4,.46],[9,.76],[10,.88],[2,.95],[0,1]],[[5,.48],[12,.68],[11,.92],[2,.97],[3,1]],[[6,.44],[14,.7],[13,.9],[1,1]],[[7,.44],[15,.76],[0,.88],[6,1]]];
-function treeFor(b,h,r){if(b===0&&(h>22||r>575))return 1;const q=R();for(const[t,c]of TREEB[b])if(q<c)return t;return 0}
+function treeFor(b,h,r){if(b===0&&h>20)return 1;const q=R();for(const[t,c]of TREEB[b])if(q<c)return t;return 0}
 function newTree(x,z,t,s,g){return{x,z,t,s,g,hp:5,alive:true,stump:0,res:0,ry:R()*TAU}}
 function newRock(x,z,kind,s){return{x,z,kind,s,hp:kind==='stone'?4:6,alive:true,res:0,ry:R()*TAU,dead:0}}
 function rockKind(x,z){const r=Math.hypot(x,z),bi=biomeAt(x,z);if(bi===3){const q=R();return q<0.4?'stone':q<0.6?'iron':q<0.78?'coal':q<0.92?'tin':'copper'}if(bi===4){const q=R();return q<0.5?'stone':q<0.85?'copper':q<0.95?'tin':'gold'}if(bi===1)return R()<0.85?'stone':'coal';if(r<460)return R()<0.07?'copper':'stone';const q=R();return q<0.4?'stone':q<0.58?'copper':q<0.72?'tin':q<0.86?'iron':q<0.96?'coal':'gold'}
@@ -443,12 +450,12 @@ function initChunks(){
 const TREEP=[0,0.42,0.95,0.12,0.08];
 function populate(ch){const sp=3.7;
  for(let gz=0;gz<CS-0.1;gz+=sp)for(let gx=0;gx<CS-0.1;gx+=sp){const x=ch.x0+gx+R()*sp,z=ch.z0+gz+R()*sp,fd=forestD(x,z),r=Math.hypot(x,z),k=vK(x,z);
-  let p=BW[0][k]/255*(0.05+fd*0.82);for(let q=1;q<5;q++)p+=BW[q][k]/255*(TREEP[q]+(q>2?fd*0.1:0));if(r>560)p*=0.45;
+  let p=BW[0][k]/255*(0.05+fd*0.82);for(let q=1;q<5;q++)p+=BW[q][k]/255*(TREEP[q]+(q>2?fd*0.1:0));if(H[k]<1.3)p*=0.25;
   const big=noise(x/46+11,z/46-4),small=noise(x/13-3,z/13+7),grove=smooth(0.3,0.62,big*0.62+small*0.38);p*=(0.1+1.75*grove)*0.5;
   if(R()>p||!canTree(x,z,false))continue;let close=false;for(const o of ch.trees){const dx=o.x-x,dz=o.z-z;if(dx*dx+dz*dz<4.4){close=true;break}}if(close)continue;
   const bi=bioPick(k,R()),h=getH(x,z),t=treeFor(bi,h,r);const tr=newTree(x,z,t,rr(0.9,1.12),1);ch.trees.push(tr);tOcc(tr,1)}
  ch.cap=Math.ceil(ch.trees.length*1.1)+2;
- const cb=biomeAt(ch.x0+25,ch.z0+25),far=Math.hypot(ch.x0+25,ch.z0+25)>470,nr=ri(0,2)+(far?4:0)+(cb===3?4:cb===4?2:0);
+ const cb=biomeAt(ch.x0+25,ch.z0+25),far=Math.hypot(ch.x0+25,ch.z0+25)>170,nr=ri(0,2)+(far?2:0)+(cb===3?4:cb===4?2:0);
  for(let i=0;i<nr;i++){const x=ch.x0+R()*CS,z=ch.z0+R()*CS,h=getH(x,z);if(h<wsAt(x,z)+0.8||PLB[vK(x,z)])continue;ch.rocks.push(newRock(x,z,rockKind(x,z),rr(0.7,1.3)*(far?1.3:1)))}
 }
 // ================= RENDERER =================
@@ -679,7 +686,7 @@ function terrainGeo(ch,st){const i0=ch.cx*CC,j0=ch.cz*CC,n=CC/st,pos=new Float32
  const put=(x,y,z,c)=>{pos[o]=x;pos[o+1]=y;pos[o+2]=z;col[o]=c.r;col[o+1]=c.g;col[o+2]=c.b;o+=3};
  const far=st>1;_wc.setHex(SEASON===3?0x86b8d6:0x3f8fc6);
  // far chunks draw lakes and rivers as a flat water surface baked into the terrain (no separate water plane = no flicker)
- const hv=k=>{const h=H[k];if(!far&&PLF.size){const f=PLF.get(k);if(f!==undefined)return f}return far&&WT[k]&&h<WS[k]-0.05?WS[k]-0.02:h},wet=k=>far&&WT[k]&&H[k]<WS[k]-0.05;
+ const hv=k=>{const h=H[k];if(!far&&PLF.size){const f=PLF.get(k);if(f!==undefined)return f}return far&&WT[k]&&h<WS[k]-0.05?WS[k]-0.35:h},wet=k=>far&&WT[k]&&H[k]<WS[k]-0.05;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const ia=i0+i*st,ja=j0+j*st,ib=ia+st,jb=ja+st,xa=-HALF+ia*GS,xb=-HALF+ib*GS,za=-HALF+ja*GS,zb=-HALF+jb*GS;
   const ka=ja*GN+ia,kb=ja*GN+ib,kc=jb*GN+ia,kd=jb*GN+ib,ha=hv(ka),hb=hv(kb),hc=hv(kc),hd=hv(kd),k=ka;
   const ao=st===1?terrAO(k,(ha+hb+hc+hd)*0.25):1;
@@ -768,7 +775,7 @@ const DECC={tuft:[null,[0x6a7a3c,0x5c6c34,0x78884a],[0x45b090,0x3aa282,0x55c0a0]
 function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bush:[],berry:[],fern:[],mush:[],log:[],pebble:[],reed:[],lily:[],lilyF:[],crag:[]},cut=ch.cut;
  const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};const tr=ch.trees.filter(t=>t.alive||t.stump>0);
  for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=bioPick(vK(x,z),(ra*7919+rb*104729)%1);
-  if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
+  if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(SEA[vK(x,z)]||(ws<0.01&&Math.hypot(x,z)>coastR(x,z)-16))continue;if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
   if((h>34&&b!==3)||!free(x,z)||PLB[vK(x,z)])continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
   let dn=9;for(const t of tr){const dx=t.x-x,dz=t.z-z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const d=Math.hypot(dx,dz);if(d<dn)dn=d}const prox=dn<0.7?0:Math.exp(-(dn-0.7)/1.9);
   let kind=null,acc=0;for(const e of DECB[b]){acc+=e[1];if(rb<acc){if(rc<e[2]+e[3]*prox)kind=e[0];break}}if(!kind)continue;
@@ -912,7 +919,7 @@ const WSZ=192,WSEG=128,DTN=128;
 //  - Gerstner-style waves: the mesh rolls with the long ones, shorter ripples are in the per-pixel normal
 //  - refraction: the scene behind the water is rendered first and sampled with a wobble that grows with depth
 //  - fuzzy reflection: the world mirrored in the water plane, rendered small and blurred
-const DTN2=256,WSZ2=640;
+const DTN2=256,WSZ2=1280;
 const waveGeo=new THREE.PlaneGeometry(WSZ,WSZ,WSEG,WSEG);waveGeo.rotateX(-Math.PI/2);
 const mkWTex=n=>{const dd=new Uint8Array(n*n*4),t=new THREE.DataTexture(dd,n,n,THREE.RGBAFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearFilter;
  const ld=new Uint8Array(n*n*4),l=new THREE.DataTexture(ld,n,n,THREE.RGBAFormat);return{n,dd,t,ld,l,lv:new Float32Array(n*n),tmp:new Float32Array(n*n),px:new Uint8Array(n*n),near:null}};
@@ -983,6 +990,8 @@ const mkWaveMat=U=>new THREE.ShaderMaterial({uniforms:U,vertexShader:W_VS,fragme
 const WLAYER=2;
 const waves=new THREE.Mesh(waveGeo,mkWaveMat(waterU));waves.frustumCulled=false;waves.renderOrder=1;waves.layers.set(WLAYER);world.add(waves);
 const waveGeo2=new THREE.PlaneGeometry(WSZ2,WSZ2,128,128);waveGeo2.rotateX(-Math.PI/2);
+// beyond the edge of the map the sea simply carries on to the horizon
+const seaRing=new THREE.Mesh(new THREE.RingGeometry(770,9000,48,1).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:0x3f8fc6}));seaRing.position.y=-0.45;world.add(seaRing);
 const waves2=new THREE.Mesh(waveGeo2,mkWaveMat(waterU2));waves2.frustumCulled=false;waves2.renderOrder=1;waves2.layers.set(WLAYER);world.add(waves2);
 // rivers: same shading, depth from the ribbon's cross-section, streaks and foam that run with the current
 const riverU=Object.assign({},THREE.UniformsUtils.clone(THREE.UniformsLib.fog),wShare,{tStk:{value:null}});
@@ -1021,7 +1030,7 @@ function updateWater(t,px,pz,amp){const ox=Math.round(px/6)*6,oz=Math.round(pz/6
  waves.position.set(ox,0,oz);waves2.position.set(ox2,0,oz2);waterU.uO.value.set(ox,oz);waterU2.uO.value.set(ox2,oz2);waterU2.uHO.value.set(ox,oz);wShare.uTime.value=t;wShare.uAmp.value=amp;
  // the mirror plane for reflections is the nearest water: still water if there is any around, otherwise the river beside the player
  const cand=wtA.near||wtB.near;let lv=cand?cand.lv:null;if(rvNear&&(!cand||rvNear.d<cand.d-2))lv=rvNear.lv;
- wet.lvl=lv;
+ wet.lvl=lv;seaRing.material.color.setHex(SEASON===3?0x86b8d6:0x3f8fc6);
  _sv.copy(sun.position).sub(sun.target.position).normalize();wShare.uSunDir.value.copy(_sv);const W=weather.cur;
  wShare.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity*(1-W.cloud*0.85));wShare.uSkyCol.value.copy(scene.fog.color);
  // ground wetness from rain builds over about a minute and dries slowly; caustics need direct sun
@@ -1190,10 +1199,15 @@ function buildFalls(){const cvs=document.createElement('canvas');cvs.width=32;cv
   const rv=rivers[f.rv],j=Math.min(rv.P.length-1,f.i+3);foamM.position.set(rv.P[j][0],rv.S[j]+0.1,rv.P[j][1]);f.fx=rv.P[j][0];f.fz=rv.P[j][1];f.fy=rv.S[j];world.add(foamM);f.foam=foamM}}
 function buildCaveEntrances(){const geo=merge([part(G.box,0,1.6,0,3.2,3.6,3,0x0a0a0d),part(G.dode,-2.2,1.2,1.2,1.3,2,1.3,0x6d6a66),part(G.dode,2.2,1.3,1.2,1.3,2.2,1.3,0x6d6a66),part(G.dode,0,3.8,1.2,2.6,1,1.4,0x77736d),part(G.box,-1.5,0.4,1.7,0.18,1.2,0.18,0x6b4a2e),part(G.box,1.5,0.4,1.7,0.18,1.2,0.18,0x6b4a2e),part(G.box,0,1.05,1.7,3.2,0.18,0.18,0x6b4a2e)]);
  const torch=merge([part(G.box,0,0,0,0.1,0.6,0.1,0x6b4a2e)]),fl=new THREE.MeshBasicMaterial({color:0xffb14a});
- for(const c of caves){let r=560;for(;r<700;r+=2){if(getH(Math.cos(c.a)*r,Math.sin(c.a)*r)>14)break}c.x=Math.cos(c.a)*r;c.z=Math.sin(c.a)*r;c.y=getH(c.x,c.z);
-  const m=new THREE.Mesh(geo,MV);m.position.set(c.x,c.y-0.6,c.z);m.rotation.y=Math.atan2(-c.x,-c.z);m.castShadow=true;world.add(m);
+ // cave mouths open in the rock walls of the highlands: find stretches of real cliff (no ramp, a good drop, dry ground at the foot) and spread the caves along them
+ const spots=[];for(const P of plateaus)for(let i=0;i<72;i++){const a=i/72*TAU,ca=Math.cos(a),sa=Math.sin(a);let lo=P.r*0.3,hi=P.r*1.9;for(let k=0;k<22;k++){const mid=(lo+hi)/2;if(platEdge(P,P.x+ca*mid,P.z+sa*mid)>0)lo=mid;else hi=mid}
+   const ex=P.x+ca*lo,ez=P.z+sa*lo,fx=P.x+ca*(lo+9),fz=P.z+sa*(lo+9);if(platRamp(P,ex,ez)>0.04||waterType(fx,fz)||getH(P.x+ca*(lo-4),P.z+sa*(lo-4))-getH(fx,fz)<6||slopeAt(fx,fz)>1.6)continue;spots.push({x:P.x+ca*(lo+5.2),z:P.z+sa*(lo+5.2),a:Math.atan2(-sa,-ca)})}
+ const used=[];
+ for(const c of caves){let best=null,bd=-1;for(const s of spots){let d=1e9;for(const u of used)d=Math.min(d,Math.hypot(u.x-s.x,u.z-s.z));if(d>bd){bd=d;best=s}}
+  if(!best||bd<14){c.x=c.z=9999;c.y=0;c.none=true;continue}used.push(best);c.x=best.x;c.z=best.z;c.a=best.a;c.y=getH(c.x-Math.cos(c.a)*3,c.z-Math.sin(c.a)*3);
+  const m=new THREE.Mesh(geo,MV);m.position.set(c.x,c.y-0.6,c.z);m.rotation.y=Math.atan2(-Math.cos(c.a),-Math.sin(c.a));m.castShadow=true;world.add(m);
   for(const s of[-1,1]){const t=new THREE.Mesh(torch,MV);t.position.set(s*2,2,2);m.add(t);const f=new THREE.Mesh(flameG,fl);f.scale.setScalar(0.35);f.position.set(s*2,2.25,2);m.add(f)}
-  flattenAt(c.x-Math.cos(c.a)*3,c.z-Math.sin(c.a)*3,3)}}
+  flattenAt(c.x-Math.cos(c.a)*3,c.z-Math.sin(c.a)*3,3);clearTrees(c.x-Math.cos(c.a)*5,c.z-Math.sin(c.a)*5,7)}}
 
 // ================= POST-PROCESSING: ambient occlusion, bloom, colour grading =================
 const POST_VS='varying vec2 vUv;void main(){vUv=position.xy*0.5+0.5;gl_Position=vec4(position.xy,0.0,1.0);}';
@@ -1382,7 +1396,9 @@ function foundVillage(x,z,founders,opt){opt=opt||{};
  if(opt.lord!=null&&villages[opt.lord]){v.lord=opt.lord;v.gold+=100;v.stock.wood+=30}
  for(const f of founders){f.v=v.id;f.st='idle';f.t=rr(0.5,2);v.people.push(f)}
  assignJobs(v);log('Settlers founded '+v.name+' by the water'+(v.lord>=0?' under '+villages[v.lord].name+'.':'.'),v);return v}
-function makePerson(vid,x,z){const m=R()<0.5;return{id:nid++,v:vid,name:pick(m?NAMES_M:NAMES_F),fem:!m,x,z,y:getH(x,z),job:'idle',st:'idle',t:rr(0.5,3),tx:x,tz:z,act:'',at:0,tgt:null,k:-1,carry:null,cn:0,loot:null,walk:0,ry:R()*TAU,hp:30,shirt:pick(SHIRTS),hair:pick(HAIRS),skin:pick(SKINS),gone:false,speed:rr(2.6,3.3),say:'',sayT:0,elder:false,side:R()<0.5?1:-1,best:1e9,stuck:0,hidden:false,atk:0,wallet:rr(5,20),pers:ri(0,TRAITS.length-1),tw:[0,0,0,0,0].map(()=>rr(-0.3,0.3)),soldier:false,maxhp:30,shopOwn:false}}
+// nobody shares a name: reputation and requests are tied to the person
+function freshName(m){const L=m?NAMES_M:NAMES_F;for(let t=0;t<40;t++){const nm=pick(L);if(!npcs.some(p=>!p.gone&&p.name===nm))return nm}const nm=pick(L);for(const s of['of the Lake','the Younger','of the Hill','the Elder','of the Shore','the Quiet']){if(!npcs.some(p=>!p.gone&&p.name===nm+' '+s))return nm+' '+s}return nm}
+function makePerson(vid,x,z){const m=R()<0.5;return{id:nid++,v:vid,name:freshName(m),fem:!m,x,z,y:getH(x,z),job:'idle',st:'idle',t:rr(0.5,3),tx:x,tz:z,act:'',at:0,tgt:null,k:-1,carry:null,cn:0,loot:null,walk:0,ry:R()*TAU,hp:30,shirt:pick(SHIRTS),hair:pick(HAIRS),skin:pick(SKINS),gone:false,speed:rr(2.6,3.3),say:'',sayT:0,elder:false,side:R()<0.5?1:-1,best:1e9,stuck:0,hidden:false,atk:0,wallet:rr(5,20),pers:ri(0,TRAITS.length-1),tw:[0,0,0,0,0].map(()=>rr(-0.3,0.3)),soldier:false,maxhp:30,shopOwn:false}}
 const housing=v=>v.builds.reduce((s,b)=>s+(b.type==='house'&&b.prog>=1?b.cap:0),0);
 const vacancy=v=>housing(v)-v.people.length;
 function spawnMigrants(v,k){for(let i=0;i<k;i++){const a=R()*TAU,x=clamp(v.x+Math.cos(a)*110,-520,520),z=clamp(v.z+Math.sin(a)*110,-520,520);const p=makePerson(v.id,x,z);npcs.push(p);v.people.push(p);go(p,v.x+rr(-4,4),v.z+rr(-4,4),'rest',1)}
@@ -1396,7 +1412,7 @@ function need(v,g){const P=v.people.length;return g==='wood'?30+P*3:g==='stone'?
 function price(v,g){return BASEP[g]*clamp(Math.sqrt((need(v,g)+5)/((v.stock[g]||0)+5)),0.5,2.6)*T(v).price}
 const reserveOf=(v,g)=>g==='wood'?30:g==='stone'?20:g==='crops'?v.people.length*4:g==='fish'?v.people.length*2:5;
 function assignJobs(v){const all=v.people.filter(p=>!p.gone),P=all.length;if(!P)return;const m=T(v);for(const p of all)if(p.shopOwn&&v.builds.some(b=>b.type==='shop'&&b.owner===p.id&&b.prog>=1))p.job='shop';const ppl=all.filter(p=>!p.soldier&&p.job!=='shop');
- const want={build:v.sites.length||fenceJob(v)>=0?Math.max(1,Math.round(P*0.22)):0,farm:SEASON===3?0:Math.max(1,Math.round(P*0.24)),fish:v.fishSpot?Math.max(P>=3?1:0,Math.round(P*0.12)):0,guard:P>=6?Math.max(1,Math.round(P*0.07*m.guards)):0,trade:P>=8&&villages.length>1?Math.max(1,Math.round(P*0.05*m.trade)):0,stone:Math.max(P>=3?1:0,Math.round(P*0.18)),smith:v.tier>=1&&P>=8?Math.max(1,Math.round(P*0.05)):0};
+ const want={build:v.sites.length||fenceJob(v)>=0?Math.max(1,Math.round(P*0.22)):0,farm:SEASON===3?0:Math.max(1,Math.round(P*0.24)),fish:v.fishSpot?Math.max(P>=3?1:0,Math.round(P*0.12)):0,guard:0,trade:P>=8&&villages.length>1?Math.max(1,Math.round(P*0.05*m.trade)):0,stone:Math.max(P>=3?1:0,Math.round(P*0.18)),smith:v.tier>=1&&P>=8?Math.max(1,Math.round(P*0.05)):0};
  const slots=[];for(const j of['build','farm','fish','guard','trade','stone','smith'])for(let i=0;i<want[j];i++)slots.push(j);
  ppl.sort((a,b)=>a.id-b.id).forEach((p,i)=>{p.job=slots[i]||'wood'})}
 function has(v,type,done){return v.builds.some(b=>b.type===type&&(!done||b.prog>=1))}
@@ -1541,8 +1557,8 @@ function spawnSettlers(){const a=R()*TAU,sx=Math.cos(a)*515,sz=Math.sin(a)*515,s
  for(let i=0;i<3;i++){const p=makePerson(-1,sx+rr(-3,3),sz+rr(-3,3));p.settle=site;go(p,site.x+rr(-2,2),site.z+rr(-2,2),'settle',0.5);grp.push(p);npcs.push(p)}grp.forEach(p=>p.grp=grp);log('A group of settlers is searching for land by the water.')}
 function worldTick(dt){for(const v of villages)villageTick(v,dt);
  natureAcc+=dt;if(natureAcc>=4){natureTick(natureAcc);natureAcc=0}
- if(isNight()&&!inCave&&cyc()<DAYLEN-60){const maxE=Math.min(10,5+Math.floor(dayNum()/3));if(enemies.length<maxE&&R()<0.07*dt)spawnEnemy()}
- settleT-=dt;if(settleT<=0){settleT=rr(420,640);if(villages.length<12)spawnSettlers()}
+ // (no night creatures any more: Hollowbrook is a peaceful island)
+ settleT-=dt;if(settleT<=0){settleT=rr(420,640);if(villages.length<1)spawnSettlers()}
  standTick(dt);diplomacyTick(dt);warTick(dt);questsTick();firesTick(dt);animalsTick(dt);
  for(let i=npcs.length-1;i>=0;i--)if(npcs[i].gone)npcs.splice(i,1);
  for(let i=enemies.length-1;i>=0;i--)if(enemies[i].gone)enemies.splice(i,1)}
@@ -1590,7 +1606,7 @@ function weatherTick(dt){weather.t-=dt;if(weather.t<=0||!(weather.id in WXW[SEAS
  const ready=smooth(Math.max(0.3,tg.cloud-0.35),Math.max(0.35,tg.cloud-0.05),c.cloud);for(const k of['rain','snow','thunder','dark'])if(tg[k]>0)c[k]=Math.min(c[k],tg[k]*(k==='dark'?Math.max(ready,c.cloud*0.6):ready))}
 
 // ================= SAVE / LOAD =================
-const SAVE_V=13;// requests and standing were added without changing the save format: older saves just start with none
+const SAVE_V=14;// requests and standing were added without changing the save format: older saves just start with none
 function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100,r3=x=>Math.round(x*1000)/1000;
  const Hd=[];for(let k=0;k<H.length;k++)if(H[k]!==H0[k])Hd.push(k,r3(H[k]));
  const Wd=[];for(let k=0;k<WT.length;k++)if(WT[k]!==WT0[k])Wd.push(k,WT[k]);const Wl=[];for(let i=0;i<Wd.length;i+=2)Wl.push(r3(WS[Wd[i]]));
@@ -1601,7 +1617,7 @@ function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100
  const builds=[];for(const c of chunks)for(const b of c.builds)builds.push([b.type,r2(b.x),r2(b.z),r2(b.y),r2(b.ry),r3(b.prog),b.tier,b.v,b.cap,b.cost,b.funded?1:0,b.work,0,b.kind||null,b.owner||null,b.len||null]);
  const vs=villages.map(v=>({id:v.id,name:v.name,x:v.x,z:v.z,stock:v.stock,gold:v.gold,tier:v.tier,mastery:v.mastery,tp:v.tp,people:v.people.map(p=>p.id),plots:v.plots,happy:v.happy,pending:v.pending,log:v.log,tMig:v.tMig,tLeave:v.tLeave,tSlow:v.tSlow,tDis:v.tDis,fishSpot:v.fishSpot,lastElect:v.lastElect,title:v.title,quarry:v.quarry,fields:v.fields,rel:v.rel,al:v.al,lord:v.lord,mil:v.mil,milPts:v.milPts,war:v.war,battle:v.battle,peaceT:v.peaceT,lastDay:v.lastDay,lastVote:v.lastVote,reqs:v.reqs||[],lastPlan:v.lastPlan,colonyT:v.colonyT,joinT:v.joinT,
   elder:v.elder?{id:v.elder.id,name:v.elder.name,fem:v.elder.fem,tr:TRAITS.indexOf(v.elder.trait),g:GOALS.indexOf(v.elder.goal),since:v.elder.since}:null}));
- const ns=npcs.filter(n=>!n.gone&&n.v>=0).map(n=>({id:n.id,v:n.v,name:n.name,fem:n.fem,x:r2(n.x),z:r2(n.z),job:n.job,shirt:n.shirt,hair:n.hair,skin:n.skin,speed:n.speed,hp:n.hp,elder:n.elder,side:n.side,carry:n.carry==='coin'?null:n.carry,cn:n.cn,loot:n.loot,wallet:Math.round(n.wallet||0),pers:n.pers,tw:n.tw,soldier:n.soldier,shopOwn:n.shopOwn,maxhp:n.maxhp}));
+ const ns=npcs.filter(n=>!n.gone&&n.v>=0).map(n=>({id:n.id,v:n.v,name:n.name,rep:Math.round((n.rep||0)*10)/10,fem:n.fem,x:r2(n.x),z:r2(n.z),job:n.job,shirt:n.shirt,hair:n.hair,skin:n.skin,speed:n.speed,hp:n.hp,elder:n.elder,side:n.side,carry:n.carry==='coin'?null:n.carry,cn:n.cn,loot:n.loot,wallet:Math.round(n.wallet||0),pers:n.pers,tw:n.tw,soldier:n.soldier,shopOwn:n.shopOwn,maxhp:n.maxhp}));
  const cuts=[];for(const c of chunks)if(c.cut&&c.cut.size)cuts.push([c.id,[...c.cut]]);
  const pcs=[];for(const c of chunks)for(const p of c.pieces||[])pcs.push([p.t,r2(p.x),r2(p.y),r2(p.z),r2(p.ry),p.d?JSON.parse(JSON.stringify(p.d)):null,p===stand.b?1:0]);
  const ans=animals.filter(a=>a.v>=0).map(a=>[a.sp,r1(a.x),r1(a.z),a.v,a.pen?villages[a.v].fields.indexOf(a.pen):-1]);
@@ -2062,7 +2078,7 @@ function livestock(v){const P=v.people.length;if(P<6)return;const pen=v.fields.f
 
 // ---- military gear: leather first, then slowly copper, bronze, iron, steel ----
 const MILR=[{pts:40,need:{leather:10},tech:0},{pts:300,need:{copper:15,leather:6},tech:2},{pts:700,need:{bronze:15},tech:3},{pts:1300,need:{iron:25},tech:4},{pts:2200,need:{steel:20},tech:5}];
-function milTick(v,dt){const P=v.people.length;let sm=0;for(const p of v.people)if(p.job==='smith')sm++;v.milPts=(v.milPts||0)+dt*(0.004*P+0.03*sm)*(elderVec(v)[0]>0.4?1.5:1);
+function milTick(v,dt){return;const P=v.people.length;let sm=0;for(const p of v.people)if(p.job==='smith')sm++;v.milPts=(v.milPts||0)+dt*(0.004*P+0.03*sm)*(elderVec(v)[0]>0.4?1.5:1);
  const nx=(v.mil==null?-1:v.mil)+1;if(nx<5){const r=MILR[nx];if(v.milPts>=r.pts&&v.tier>=r.tech&&canPay(v,r.need)){pay(v,r.need);v.mil=nx;log(v.name+"'s guards and soldiers now wear "+ARMN[nx].toLowerCase()+' armor.',v)}}}
 const gearOf=v=>v&&v.mil!=null?v.mil:-1;
 function strength(v){let s=0;for(const p of v.people)s+=p.job==='guard'||p.soldier?1.2:0.5;s*=1+(gearOf(v)+1)*0.35;for(const a of allies(v))s+=a.people.length*0.15;return s}
@@ -2075,7 +2091,7 @@ const allies=v=>v.al.map(i=>villages[i]).filter(o=>o&&o.people.length);
 const sameRealm=(a,b)=>a.lord===b.id||b.lord===a.id||(a.lord>=0&&a.lord===b.lord);
 function relLabel(a,b){if(a.war&&a.war.target===b.id||b.war&&b.war.target===a.id)return['At war','#ff6a6a'];if(sameRealm(a,b))return['Same realm','#c8a0ff'];if(isAlly(a,b))return['Allied','#7aff9a'];const r=relOf(a,b);return r>40?['Friendly','#b8f0a0']:r<-40?['Hostile','#ff9a7a']:r<-15?['Rival','#f0c070']:['Neutral','#cccccc']}
 let dipAcc=0;
-function diplomacyTick(dt){dipAcc+=dt;if(dipAcc<10)return;const st=dipAcc;dipAcc=0;const live=villages.filter(v=>v.people.length);
+function diplomacyTick(dt){return;dipAcc+=dt;if(dipAcc<10)return;const st=dipAcc;dipAcc=0;const live=villages.filter(v=>v.people.length);
  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){const a=live[i],b=live[j],d=Math.hypot(a.x-b.x,a.z-b.z);if(d>650)continue;const ea=elderVec(a),eb=elderVec(b);
   let dr=-0.25*(ea[0]+eb[0])+0.2*(ea[4]+eb[4])+0.15*(ea[2]+eb[2])-(d<260?0.15:0)+(sameRealm(a,b)?1:0);addRel(a,b,dr*st/10);
   const r=relOf(a,b);
@@ -2106,7 +2122,7 @@ function declareWar(a,b,goal,yes,no){const ppl=a.people.filter(p=>!p.gone&&!p.aw
 const burning=[];
 function burnBuilding(h){const g=new THREE.Group();for(let i=0;i<5;i++){const f=new THREE.Mesh(flameG,flameMat);f.position.set(rr(-2,2),rr(0.5,3),rr(-2,2));f.scale.setScalar(rr(1.5,3));g.add(f)}g.position.set(h.x,h.y,h.z);world.add(g);burning.push({g,h,t:20})}
 function burnUpdate(dt){for(let i=burning.length-1;i>=0;i--){const b=burning[i];b.t-=dt;b.g.children.forEach((f,j)=>{f.scale.y=2+Math.sin(totalT*12+j)*0.8});if(b.t<=0){world.remove(b.g);if(b.h.ch&&b.h.ch.builds.includes(b.h))removeBuilding(b.h);burning.splice(i,1)}else if(R()<dt*3)chips(b.h.x+rr(-2,2),b.h.y+3,b.h.z+rr(-2,2),0x333333,1)}}
-function warTick(dt){for(const a of villages){const w=a.war;if(!w)continue;const b=villages[w.target],army=w.army.map(npcById).filter(n=>n&&!n.gone&&n.soldier);
+function warTick(dt){return;for(const a of villages){const w=a.war;if(!w)continue;const b=villages[w.target],army=w.army.map(npcById).filter(n=>n&&!n.gone&&n.soldier);
  if(!b||!b.people.length){endWar(a,true);continue}if(!army.length){endWar(a,false);continue}w.t-=dt;
  if(w.state==='muster'&&w.t<=0){w.state='march';w.t=360;for(const s of army)go(s,b.x+rr(-10,10),b.z+rr(-10,10),'rest',0.5);log(a.name+"'s army marches on "+b.name+'.',b)}
  else if(w.state==='march'){const near=army.filter(s=>Math.hypot(s.x-b.x,s.z-b.z)<35).length;if(near>=Math.ceil(army.length*0.6)||w.t<=0){w.state='battle';w.t=240;b.battle=a.id;log('Battle! '+a.name+"'s army attacks "+b.name+'.',b)}}
@@ -2130,7 +2146,8 @@ function fightTick(n,v,dt){// returns true if the NPC is busy fighting
 
 // ---- expansion: the elder decides where new villages go ----
 function compass(dx,dz){const a=(Math.atan2(dx,-dz)/TAU*8+8.5|0)%8;return['north','north-east','east','south-east','south','south-west','west','north-west'][a]}
-function expansion(v){if(v.lord>=0||!v.elder)return;const ev=elderVec(v);if(!(ev[0]>0.3||ev[1]>0.4||v.elder.goal.n==='Grow the village'))return;
+function expansion(v){return;// one village only
+ if(v.lord>=0||!v.elder)return;const ev=elderVec(v);if(!(ev[0]>0.3||ev[1]>0.4||v.elder.goal.n==='Grow the village'))return;
  if(v.people.length<22||v.happy<0.55||v.gold<150||villages.length>=16||(v.colonyT||0)>totalT)return;
  const s=findSite(v.x,v.z,{maxD:300,minV:140});if(!s)return;v.colonyT=totalT+DAYLEN*3;const grp=v.people.filter(p=>!p.elder&&!p.soldier&&!p.shopOwn).slice(-4);if(grp.length<3)return;
  for(const p of grp){removeFromVillage(p,v);p.v=-1;p.job='idle';p.settle=s;p.grp=grp;go(p,s.x+rr(-2,2),s.z+rr(-2,2),'settle',0.5)}s.done=false;s.lord=v.id;v.gold-=100;v.stock.wood=Math.max(0,v.stock.wood-30);
@@ -2191,15 +2208,25 @@ function dockGeo(len,stage){const p=[],L=stage<4?len*(stage+1)/4:len;p.push(part
 const boatGeo=merge([part(G.box,0,0.12,0,1.1,0.3,2.6,0x8b5a2b),part(G.box,0.52,0.32,0,0.08,0.3,2.6,0x6b4a2e),part(G.box,-0.52,0.32,0,0.08,0.3,2.6,0x6b4a2e),part(G.box,0,0.32,1.25,1.1,0.3,0.1,0x6b4a2e),part(G.cone4,0,0.2,1.55,0.55,0.6,0.3,0x8b5a2b,Math.PI/4,Math.PI/2),part(G.box,0,0.3,0.4,1,0.06,0.3,0xa07a4a),part(G.box,0.75,0.4,0,0.05,0.05,1.8,0xc8a070,0,0,0.3),part(G.box,-0.75,0.4,0,0.05,0.05,1.8,0xc8a070,0,0,-0.3)]);
 const boatPool=[];for(let i=0;i<8;i++){const m=new THREE.Mesh(boatGeo,MV);m.castShadow=true;m.visible=false;scene.add(m);boatPool.push(m)}
 function renderBoats(){let u=0;if(!inCave)for(const v of villages){const bt=v.boat;if(!bt||u>=boatPool.length)continue;if(Math.hypot(bt.x-player.x,bt.z-player.z)>220)continue;const m=boatPool[u++];m.visible=true;m.position.set(bt.x,wsAt(bt.x,bt.z)-0.05+Math.sin(totalT*1.5+v.id)*0.04,bt.z);m.rotation.set(Math.sin(totalT*1.2)*0.03,bt.ry,0)}for(;u<boatPool.length;u++)boatPool[u].visible=false}
-// ================= REQUESTS (quests) AND YOUR STANDING WITH EACH VILLAGE =================
-// Every village posts up to three requests: deliveries of fish, cooked food or materials, and bounties on shades.
-// Finishing them pays gold and raises your standing there, which improves market prices and how readily villagers buy from your stand.
+// ================= REQUESTS (quests) AND YOUR REPUTATION WITH EACH VILLAGER =================
+// The village posts up to three requests: deliveries of fish, cooked food or materials. Finishing one pays gold and raises the
+// opinion of the villager who asked.
 let qid=1;
-const REPN=[[-100,'Distrusted','#ff8a7a'],[-15,'Stranger','#cccccc'],[10,'Known','#d8e8a0'],[30,'Liked','#b8f0a0'],[55,'Trusted','#7aff9a'],[80,'Honored','#ffd84a']];
-const repOf=v=>(player.rep&&player.rep[v.id])||0;
+// Reputation is personal: every villager has their own opinion of you (0-100). It grows when they buy from your stand (more for
+// their favourite fish) and when you finish a request for them, and it drops a little if you let them down. A villager who likes
+// you pays more at your stand and offers better rewards. The village market's prices follow the average of everyone's opinion.
+const REPN=[[0,'Stranger','#cccccc'],[10,'Acquaintance','#d8e8a0'],[30,'Friendly','#b8f0a0'],[55,'Friend','#7aff9a'],[80,'Close friend','#ffd84a']];
+const npcRep=n=>(n&&n.rep)||0;
+function npcRepLabel(n){const r=npcRep(n);let o=REPN[0];for(const e of REPN)if(r>=e[0])o=e;return o}
+function addNpcRep(n,d){if(!n)return;const b=npcRepLabel(n)[1];n.rep=clamp(npcRep(n)+d,0,100);const a=npcRepLabel(n)[1];if(a!==b&&d>0){toast(n.name+' now thinks of you as '+(a==='Acquaintance'?'an acquaintance':a==='Friendly'?'friendly':'a '+a.toLowerCase())+'.');sfx('coin')}}
+const whoOf=(v,q)=>v.people.find(p=>p.name===q.who&&!p.gone)||null;
+const repOf=v=>{let s=0,c=0;for(const p of v.people)if(!p.gone){s+=npcRep(p);c++}return c?s/c:0};
 function repLabel(v){const r=repOf(v);let o=REPN[0];for(const e of REPN)if(r>=e[0])o=e;return o}
-function addRep(v,d){if(!v)return;player.rep=player.rep||{};const b=repLabel(v)[1];player.rep[v.id]=clamp(repOf(v)+d,-100,100);const a=repLabel(v)[1];if(a!==b&&d>0)toast(v.name+' now sees you as '+a.toLowerCase()+'.')}
-const repMul=v=>repOf(v)/100;// -1..1
+function addRep(v,d){}
+const repMul=v=>repOf(v)/100;// 0..1
+function peopleHTML(v){const ppl=v.people.filter(p=>!p.gone).slice().sort((a,b)=>npcRep(b)-npcRep(a));
+ let h='<p class="mute">Everyone here has their own opinion of you. Sell them fish at your stand, especially their favourite, and help with their requests. Friends pay more and reward you better.</p>';
+ h+=ppl.map(p=>{const[,lab,col]=npcRepLabel(p),r=npcRep(p),fav=favFish(p);return'<div class="row prow"><span class="nm">'+esc(p.name)+' <span class="mute">'+(JOBN[p.job]||p.job)+(v.elder&&v.elder.id===p.id?' · elder':'')+'</span><br><span class="mute">Favourite fish: '+(r>=10&&fav?esc(fav):'not known yet')+'</span></span><span class="prep"><b style="color:'+col+'">'+lab+'</b><div class="bar"><i style="width:'+r+'%"></i></div></span></div>'}).join('');return h}
 const QASK=['{who} wants {n} {what} for {why}.','{who} is asking for {n} {what}. It\'s for {why}.','{who} needs {n} {what} for {why}.'];
 const QWHY={fish:['a family dinner','the tavern','a feast','drying for winter'],dish:['a sick neighbour','the builders\' lunch','a birthday','the elder\'s table'],mat:['a new roof','fence repairs','the workshop','a cart'],crop:['the bakery','seed stock','the market stall','winter stores']};
 function qName(q){if(q.type==='bounty')return ETIER[q.tier].n+(q.n>1?'s':'');return prodName(q.k)}
@@ -2209,29 +2236,29 @@ function genRequest(v){const d0=Math.hypot(v.x,v.z),ppl=v.people.filter(p=>!p.so
  else if(roll<0.56){const ds=['grilled_fish','fish_stew','flatbread','veggie_soup','baked_potato','roast_carrot','porridge','fried_egg','steak','roast_chicken','mushroom_soup','berry_jam'].filter(k=>IT[k]);const k=pick(ds),n=ri(1,3);q={type:'deliver',cat:'dish',k,n,gold:Math.round(IT[k].price*n*2+8)}}
  else if(roll<0.74){const k=pick(['wood','wood','stone','plank','leather','brick'].filter(k=>IT[k])),n=k==='leather'?ri(2,4):k==='plank'||k==='brick'?ri(6,10):ri(10,16);q={type:'deliver',cat:'mat',k,n,gold:Math.round(Math.max(1.2,IT[k].price)*n*1.6+6)}}
  else if(roll<0.86){const k=pick(['wheat','carrot','potato','pumpkin','berries','mushroom','egg','milk'].filter(k=>IT[k])),n=ri(3,6);q={type:'deliver',cat:'crop',k,n,gold:Math.round(Math.max(2,IT[k].price)*n*1.8+5)}}
- else{const tier=d0>330?2:d0>200?1:R()<0.3?1:0,n=tier?ri(1,2):ri(2,4);q={type:'bounty',tier,n,have:0,gold:(18+tier*22)*n}}
- q.id=qid++;q.v=v.id;q.who=who.name;q.rep=q.type==='bounty'?8+q.tier*4:6;q.exp=totalT+DAYLEN*rr(2.5,4);
+ else{const k=pick(['wood','stone'].filter(k=>IT[k])),n=ri(8,14);q={type:'deliver',cat:'mat',k,n,gold:Math.round(Math.max(1.2,IT[k].price)*n*1.6+6)}}
+ q.id=qid++;q.v=v.id;q.who=who.name;q.rep=10;q.gold=Math.round(q.gold*(1+npcRep(who)/100*0.4));q.exp=totalT+DAYLEN*rr(2.5,4);
  q.text=q.type==='bounty'?who.name+' wants '+q.n+' '+qName(q).toLowerCase()+' hunted down. They have been prowling near '+v.name+' at night.':pick(QASK).replace('{who}',who.name).replace('{n}',q.n).replace('{what}',qName(q).toLowerCase()).replace('{why}',pick(QWHY[q.cat]));return q}
 function requestsDaily(v){v.reqs=(v.reqs||[]).filter(q=>q.exp>totalT||q.taken);if(v.people.length<3)return;let guard=0;while(v.reqs.filter(q=>!q.taken).length<3&&guard++<8){const q=genRequest(v);if(q&&!v.reqs.some(o=>o.type===q.type&&o.k===q.k&&o.tier===q.tier))v.reqs.push(q)}}
 const activeQ=()=>{const o=[];for(const v of villages)for(const q of v.reqs||[])if(q.taken)o.push(q);return o};
 function questAccept(v,id){const q=(v.reqs||[]).find(q=>q.id===id);if(!q||q.taken)return;if(activeQ().length>=6){toast('You already have six requests. Finish or drop one first.');return}q.taken=true;q.exp=Math.max(q.exp,totalT+DAYLEN*3);if(q.type==='bounty')q.have=0;sfx('ui');toast('Accepted: '+q.n+' '+qName(q).toLowerCase()+' for '+v.name+'.')}
-function questDrop(v,id){const q=(v.reqs||[]).find(q=>q.id===id);if(!q)return;v.reqs=v.reqs.filter(o=>o!==q);addRep(v,-2)}
+function questDrop(v,id){const q=(v.reqs||[]).find(q=>q.id===id);if(!q)return;v.reqs=v.reqs.filter(o=>o!==q);addNpcRep(whoOf(v,q),-2)}
 function questTurnIn(v,id){const q=(v.reqs||[]).find(q=>q.id===id);if(!q||!q.taken||qHave(q)<q.n)return;
  if(q.type==='deliver'){let left=q.n;const b=bucketOf();if(b){const arr=contArr('bucket');for(let i=0;i<arr.length&&left>0;i++){const s=arr[i];if(s&&prodOf(s.id)===q.k){const k=Math.min(left,s.n);s.n-=k;left-=k;if(!s.n)arr[i]=null}}}if(left>0)removeItem(s=>prodOf(s.id)===q.k,left);
   const g=q.cat==='fish'?'fish':q.cat==='crop'||q.cat==='dish'?'crops':IT[q.k]&&IT[q.k].good;if(g&&v.stock[g]!=null)v.stock[g]+=q.n}
- player.gold+=q.gold;v.gold=Math.max(0,v.gold-q.gold*0.5);v.happy=Math.min(1,v.happy+0.02);v.reqs=v.reqs.filter(o=>o!==q);addRep(v,q.rep);player.qDone=(player.qDone||0)+1;sfx('coin');toast('Request complete! +'+q.gold+' gold from '+q.who+'.');log('You completed a request for '+q.who+' of '+v.name+'.',v);updHotbar()}
+ player.gold+=q.gold;v.gold=Math.max(0,v.gold-q.gold*0.5);v.happy=Math.min(1,v.happy+0.02);v.reqs=v.reqs.filter(o=>o!==q);addNpcRep(whoOf(v,q),q.rep);player.qDone=(player.qDone||0)+1;sfx('coin');toast('Request complete! +'+q.gold+' gold from '+q.who+'.');log('You completed a request for '+q.who+' of '+v.name+'.',v);updHotbar()}
 function questKill(e){for(const q of activeQ())if(q.type==='bounty'&&(e.tier||0)>=q.tier&&q.have<q.n){q.have++;const v=villages[q.v];toast(q.have>=q.n?'Bounty done. Collect your reward in '+(v?v.name:'the village')+'.':'Bounty: '+q.have+' of '+q.n+' '+qName(q).toLowerCase()+'.');break}}
-function questsTick(){for(const v of villages){if(!v.reqs)continue;for(const q of v.reqs)if(q.taken&&q.exp<totalT){toast('A request for '+q.who+' of '+v.name+' ran out of time.');addRep(v,-3);q.dead=true}v.reqs=v.reqs.filter(q=>!q.dead)}}
+function questsTick(){for(const v of villages){if(!v.reqs)continue;for(const q of v.reqs)if(q.taken&&q.exp<totalT){toast('A request for '+q.who+' of '+v.name+' ran out of time.');addNpcRep(whoOf(v,q),-3);q.dead=true}v.reqs=v.reqs.filter(q=>!q.dead)}}
 const qRow=(v,q,inV)=>{const have=Math.min(q.n,qHave(q)),done=have>=q.n,days=Math.max(0,(q.exp-totalT)/DAYLEN);
- return'<div class="qrow'+(q.taken?' on':'')+'"><div class="qt"><b>'+(q.type==='bounty'?'Bounty: ':'')+q.n+' × '+esc(qName(q))+'</b><span>'+esc(q.text)+'</span><span class="mute">Reward '+q.gold+' gold · standing +'+q.rep+' · '+(days<1?'ends today':Math.ceil(days)+' days left')+(inV?'':' · '+esc(v.name))+'</span>'
+ return'<div class="qrow'+(q.taken?' on':'')+'"><div class="qt"><b>'+(q.type==='bounty'?'Bounty: ':'')+q.n+' × '+esc(qName(q))+'</b><span>'+esc(q.text)+'</span><span class="mute">Reward '+q.gold+' gold · '+esc(q.who)+' will think better of you · '+(days<1?'ends today':Math.ceil(days)+' days left')+(inV?'':' · '+esc(v.name))+'</span>'
   +(q.taken?'<div class="bar"><i style="width:'+have/q.n*100+'%"></i></div>':'')+'</div>'
   +(q.taken?(inV?'<button class="pri" data-a="qturn" data-q="'+q.id+'" '+(done?'':'disabled')+'>'+(done?'Hand in':have+' / '+q.n)+'</button>':'<b class="qp">'+have+' / '+q.n+'</b>')+'<button data-a="qdrop" data-q="'+q.id+'" data-v="'+v.id+'" aria-label="Drop this request">Drop</button>':'<button class="pri" data-a="qacc" data-q="'+q.id+'">Accept</button>')+'</div>'};
-function requestsHTML(v){const[,lab,col]=repLabel(v),r=repOf(v);let h='<div class="grid"><div>Your standing<b style="color:'+col+'">'+lab+'</b><div class="bar"><i style="width:'+(r+100)/2+'%"></i></div></div><div>Market prices<b>'+(r>=0?Math.round(r*0.15)+'% better':Math.round(-r*0.15)+'% worse')+'</b></div></div>';
+function requestsHTML(v){let h='';
  const qs=v.reqs||[];h+='<h3>Requests</h3>'+(qs.length?qs.slice().sort((a,b)=>(b.taken?1:0)-(a.taken?1:0)).map(q=>qRow(v,q,true)).join(''):'<p class="mute">Nobody needs anything right now. New requests are posted each morning.</p>');return h}
 function openJournal(){openPanel('journal');renderJournal()}
 function renderJournal(){const qs=activeQ();let h='<button class="close" data-a="close">Close</button><h2>Journal</h2><p class="mute">Requests you have accepted. Hand them in at the village that asked. Requests completed so far: '+(player.qDone||0)+'.</p>';
  h+=qs.length?qs.map(q=>qRow(villages[q.v],q,false)).join(''):'<p>You have no requests. Visit a village and look at its Requests tab.</p>';
- h+='<h3>Standing</h3>'+villages.filter(v=>v.people.length).map(v=>{const[,lab,col]=repLabel(v);return'<div class="row"><span class="nm">'+esc(v.name)+'</span><b style="color:'+col+'">'+lab+'</b></div>'}).join('');$('pcard').innerHTML=h}
+ h+='<h3>People</h3>'+villages.filter(v=>v.people.length).map(v=>peopleHTML(v)).join('');$('pcard').innerHTML=h}
 // ================= SOUND: everything is synthesised live with Web Audio (no sound files) =================
 let AC=null,MASTER=null,SFXB=null,AMBB=null,REVIN=null,NBUF={},BED={},audioVol=0.8;
 try{const v=localStorage.getItem('hbvol');if(v!=null)audioVol=+v}catch(e){}
@@ -2737,6 +2764,8 @@ function eatItem(i){const s=player.inv[i];if(!s)return false;const d=IT[s.id];if
 function eat(){const p=player;if(eatItem(p.sel))return;let bi=-1,bs=-1;p.inv.forEach((s,i)=>{const d=s&&IT[s.id];if(!d||!d.food)return;const sc=d.food*(d.raw?0.5:1)+(d.heal||0);if(sc>bs){bs=sc;bi=i}});
  if(bi>=0){eatItem(bi);return}toast('Nothing to eat. Catch and cook a fish, harvest crops, or buy food.')}
 function talk(n){const v=n.v>=0?villages[n.v]:null;let s;
+ // people who know you greet you by how well they like you, and friends will tell you their favourite fish
+ if(v&&!n.elder&&npcRep(n)>=10&&R()<0.6){const r=npcRep(n),f=favFish(n);s=r>=55?pick(['Good to see you, friend!','There you are! I was hoping you\'d come by.'])+(f?' If you ever land a '+f+', think of me.':''):pick(['Hello again!','Nice to see you.'])+(f?' I do love a good '+f+', you know.':'');n.say=n.name+': '+s;n.sayT=5;return}
  if(!v)s=n.settle?"We're looking for good land by the water.":n.traveler?'Just passing through. Heard there was fish for sale.':'Hello there.';
  else if(n.soldier){const w=v.war,b=w&&villages[w.target];s=b?'We march on '+b.name+'. We voted to '+GOALN[w.goal]+'.':'Back from the war.'}
  else if(n.elder)s='I am '+rulerTitle(v,n.fem)+' of '+v.name+'. '+v.elder.goal.say;
@@ -2746,7 +2775,7 @@ function talk(n){const v=n.v>=0?villages[n.v]:null;let s;
  else if(v.starving)s="We're running out of food. Fish would help.";
  else if(v.pending)s="We're gathering wood and stone for a new family's house.";
  else if(v.happy>0.72)s='Life is good in '+v.name+'. I have '+Math.round(n.wallet||0)+' coins saved.';else if(v.happy<0.35)s='Things are hard here. Some of us want to leave.';
- else s=pick(['Fine weather for '+(JOBN[n.job]||'honest')+' work.','Stay out of the deep forest at night. Near the mountains the shades are far worse.','Have you tried the fish at the lake stand?','The '+(v.elder?rulerTitle(v,v.elder.fem).toLowerCase()+' keeps us busy':'village needs a leader')+'.','My wage is '+v.wage.toFixed(1)+' gold a day, minus '+Math.round(v.tax*100)+'% tax.']);
+ else s=pick(['Fine weather for '+(JOBN[n.job]||'honest')+' work.','The sea was calm this morning. Good day for a line.','They say the cliffs up on the highland have caves in them.','Have you tried the fish at the lake stand?','The '+(v.elder?rulerTitle(v,v.elder.fem).toLowerCase()+' keeps us busy':'village needs a leader')+'.','My wage is '+v.wage.toFixed(1)+' gold a day, minus '+Math.round(v.tax*100)+'% tax.']);
  n.say=n.name+': '+s;n.sayT=5}
 
 // ================= FISHING =================
@@ -2844,7 +2873,8 @@ function openFishInfo(sp,size,sz,id,kept,where){const base=IT[id].price,rows=[];
  let fan=null,fd=1e9,rich=null,rf=0;const ox=stand.b?stand.b.x:player.x,oz=stand.b?stand.b.z:player.z;
  for(const v of villages){const d=Math.hypot(v.x-ox,v.z-oz);if(!v.people.length)continue;const w=(1+v.tier*0.12)*(1+Math.min(v.gold,600)/2400);if(d<420&&w>rf){rf=w;rich=v}
   if(d<420)for(const n of v.people)if(!n.soldier&&favFish(n)===sp.n&&d<fd){fd=d;fan={n,v}}}
- if(fan)sell+='<br><span class="fan">'+esc(fan.n.name)+' of '+esc(fan.v.name)+' loves '+esc(sp.n)+' and would pay about <b>'+Math.round((stand.b?fairPrice(sp.n)*sizeMul(id):base)*FAVMUL)+'g</b></span>';
+ if(fan&&npcRep(fan.n)<10)sell+='<br><span class="fan">Someone in '+esc(fan.v.name)+' loves '+esc(sp.n)+'. Get to know people to learn who.</span>';
+ else if(fan)sell+='<br><span class="fan">'+esc(fan.n.name)+' of '+esc(fan.v.name)+' loves '+esc(sp.n)+' and would pay about <b>'+Math.round((stand.b?fairPrice(sp.n)*sizeMul(id):base)*FAVMUL)+'g</b></span>';
  else if(rich)sell+='<br><span class="fan">Buyers from '+esc(rich.name)+' pay the most around here</span>';
  rows.push(['Sells for',sell]);
  // requests this fish would help with: ones you have accepted first, then open ones on a village board
@@ -2882,9 +2912,9 @@ function shopVisit(n,v){stand.customers=Math.max(0,stand.customers-1);n.shopping
  let bestK=null,bp=-1;for(const k of avail){if(stand.price[k]==null)stand.price[k]=Math.round(fairPrice(k));const p=buyChance(stand.price[k],fairPrice(k))*(0.6+R()*0.8);if(p>bp){bp=p;bestK=k}}
  // a customer whose favourite fish is on the stand goes straight for it and will pay well over the usual price
  const fav=favFish(n),isFav=fav&&P[fav]&&stand.price[fav]!=null;if(isFav)bestK=fav;
- const p=buyChance(stand.price[bestK],fairPrice(bestK)*(v?1+repMul(v)*0.2:1)*(isFav?FAVMUL:1)),name=prodName(bestK);
+ const p=buyChance(stand.price[bestK],fairPrice(bestK)*(1+npcRep(n)/100*0.25)*(isFav?FAVMUL:1)),name=prodName(bestK);
  if(R()<p){const id=pick(P[bestK]),paid=Math.max(1,Math.round(stand.price[bestK]*sizeMul(id)));stand.stock[id]--;if(!stand.stock[id])delete stand.stock[id];player.gold+=paid;if(v){v.gold-=paid;n.carry='fish';n.cn=1}else n.wallet=Math.max(0,(n.wallet||0)-paid);stand.recent[bestK]=(stand.recent[bestK]||0)+1;
-  floatText(stand.b.x,stand.b.y+3,stand.b.z,'+'+paid+'g '+IT[id].n,'g');sfx('coin');n.say=isFav?'My favourite!':pick(['Thanks!','Looks fresh!','Dinner sorted.','Good price.']);n.sayT=3;if(uiOpen&&panelKind==='stand')renderStand()}
+  floatText(stand.b.x,stand.b.y+3,stand.b.z,'+'+paid+'g '+IT[id].n,'g');sfx('coin');addNpcRep(n,isFav?4:1.5);n.say=isFav?'My favourite!':pick(['Thanks!','Looks fresh!','Dinner sorted.','Good price.']);n.sayT=3;if(uiOpen&&panelKind==='stand')renderStand()}
  else{n.say=p<0.25?'Way too pricey!':p<0.5?'Hmm, a bit much.':'Maybe next time.';n.sayT=3;floatText(stand.b.x,stand.b.y+3,stand.b.z,'No sale: '+name,'r')}}
 function stockStand(){let n=0;const b=bucketOf(),arrs=[player.inv];if(b)arrs.push(contArr('bucket'));for(const a of arrs)for(let i=0;i<a.length;i++){const s=a[i];if(s&&IT[s.id]&&sellableAtStand(IT[s.id])&&s.id!=='bucket'){stand.stock[s.id]=(stand.stock[s.id]||0)+s.n;n+=s.n;a[i]=null}}updHotbar();return n}
 function unstockStand(){for(const id in stand.stock){let left=stand.stock[id];const b=bucketOf();if(b&&IT[id].cat==='fish')left=addTo(contArr('bucket'),'bucket',id,left);left=addItem(id,left);if(left>0)spawnDrop(id,left,player.x,player.y+1,player.z);delete stand.stock[id]}}
@@ -2920,9 +2950,9 @@ function marketGoods(v){const o=[];for(const k of['axe','pick','hoe','shovel','s
 const relRow=(v,o)=>{const[l,c]=relLabel(v,o);return'<div class="row"><span class="nm">'+esc(o.name)+' <span class="mute">('+titleOf(o)+', '+o.people.length+' people'+(o.lord>=0&&villages[o.lord]?', under '+esc(villages[o.lord].name):'')+')</span></span><b style="color:'+c+'">'+l+'</b><span class="mute">'+Math.round(relOf(v,o))+'</span></div>'};
 function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=v.lord>=0?villages[v.lord]:null;
  let h='<button class="close" data-a="close">Close</button><h2>'+esc(v.name)+'</h2><p class="mute">'+titleOf(v)+' · '+tierName(v)+' Age · Treasury '+Math.round(v.gold)+'g'+(lord?' · Part of the realm of '+esc(lord.name):'')+(vassalsOf(v).length?' · Rules '+vassalsOf(v).map(o=>esc(o.name)).join(', '):'')+'</p>';
- h+='<div class="tabs">'+[['info','Overview'],['req','Requests'],['eco','Economy'],['pol','Politics'],['market','Market']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
+ h+='<div class="tabs">'+[['info','Overview'],['req','Requests'],['ppl','People'],['eco','Economy'],['market','Market']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
  if(panelTab==='info'){const food=Math.round(v.stock.crops+v.stock.fish+(v.stock.meat||0)),cap=housing(v);
-  h+='<div class="grid"><div>Population<b>'+pop+'</b></div><div>Housing<b>'+cap+' beds</b></div><div>Happiness<b>'+Math.round(v.happy*100)+'%</b><div class="bar"><i style="width:'+v.happy*100+'%"></i></div></div><div>Food<b>'+food+(v.starving?' (starving)':'')+'</b></div><div>Waiting to move in<b>'+v.pending+'</b></div><div>Guard gear<b>'+(gearOf(v)<0?'None yet':ARMN[gearOf(v)])+'</b></div></div>';
+  h+='<div class="grid"><div>Population<b>'+pop+'</b></div><div>Housing<b>'+cap+' beds</b></div><div>Happiness<b>'+Math.round(v.happy*100)+'%</b><div class="bar"><i style="width:'+v.happy*100+'%"></i></div></div><div>Food<b>'+food+(v.starving?' (starving)':'')+'</b></div><div>Waiting to move in<b>'+v.pending+'</b></div></div>';
   h+='<h3>Leadership</h3>';if(v.elder){const e=v.elder;h+='<p><b>'+rulerTitle(v,e.fem)+' '+esc(e.name)+'</b> — '+e.trait.n+'. '+e.trait.d+'</p><p class="mute">Goal: '+e.goal.n+'. Elections are held each new season.</p>'}else h+='<p class="mute">No leader yet. The village elects an elder once it reaches 8 people.</p>';
   const nt=nextTierReq(v);h+='<h3>Technology</h3><p>Next: <b>'+nt.n+' Age</b> — research '+Math.floor(Math.min(v.tp,nt.tp))+'/'+nt.tp+', needs '+costStr(nt.cost)+'.</p><div class="bar"><i style="width:'+Math.min(100,v.tp/nt.tp*100)+'%"></i></div>';
   h+='<h3>Construction</h3>'+(v.sites.length?v.sites.map(s=>'<div class="row"><span class="nm">'+(s.type==='shop'?SHOPK[s.kind].n:BLABEL[s.type])+'</span><span class="mute">'+(s.funded?'Building · '+Math.round(s.prog*100)+'%':'Needs '+costStr(s.cost))+'</span></div>').join(''):'<p class="mute">Nothing under construction.</p>');
@@ -2931,6 +2961,7 @@ function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=
   const jc={};for(const n of v.people)jc[n.job]=(jc[n.job]||0)+1;h+='<h3>Jobs</h3><p>'+Object.keys(jc).map(j=>jc[j]+' '+(JOBN[j]||j)+(jc[j]>1?'s':'')).join(' · ')+'</p>';
   h+='<h3>Recent events</h3>'+(v.log.length?v.log.slice(0,12).map(l=>'<p class="mute">'+esc(l)+'</p>').join(''):'<p class="mute">Quiet so far.</p>')}
  else if(panelTab==='req')h+=requestsHTML(v);
+ else if(panelTab==='ppl')h+=peopleHTML(v);
  else if(panelTab==='eco'){const ppl=v.people,wal=ppl.reduce((s,p)=>s+(p.wallet||0),0),rich=ppl.slice().sort((a,b)=>(b.wallet||0)-(a.wallet||0)).slice(0,5);
   h+='<div class="grid"><div>Treasury<b>'+Math.round(v.gold)+'g</b></div><div>Daily wage<b>'+v.wage.toFixed(1)+'g</b></div><div>Tax<b>'+Math.round(v.tax*100)+'%</b></div><div>People\'s savings<b>'+Math.round(wal)+'g</b></div></div>';
   h+='<p class="mute">Everyone is paid a wage from the treasury each morning and pays tax back. Villagers buy food from the village market and spend their savings at shops here and in allied villages. Workers who bring goods to the market are paid for them.'+(lord?' A share of the treasury goes to '+esc(lord.name)+' as tribute.':'')+'</p>';
@@ -2973,18 +3004,18 @@ $('pcard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  else if(a==='sell'){const pr=sellPrice(v,k);let n=b.dataset.n==='all'?countItem(k):1;n=Math.min(n,Math.floor(Math.max(0,v.gold)/pr));if(n<1){toast(v.name+" can't afford that right now.");return}removeItem(k,n);const g=IT[k].good;if(g&&BASEP[g])v.stock[g]=(v.stock[g]||0)+n*Math.max(0.2,IT[k].price/BASEP[g]);P.gold+=n*pr;v.gold-=n*pr;sfx('coin')}
  else if(a==='sellf'){let got=0;const arr=contArr('bucket');for(let i=0;i<arr.length;i++){const s=arr[i];if(!s)continue;const pr=sellPrice(v,s.id);while(s.n>0&&v.gold>=pr){s.n--;v.gold-=pr;P.gold+=pr;got+=pr;v.stock.fish++}if(!s.n)arr[i]=null}if(got)sfx('coin');else toast(v.name+" can't afford that right now.")}
  else if(a==='qacc')questAccept(v,+b.dataset.q);else if(a==='qturn')questTurnIn(v,+b.dataset.q);else if(a==='qdrop'){const qv=villages[+b.dataset.v];if(qv)questDrop(qv,+b.dataset.q)}
- else if(a==='give'){const g=b.dataset.g;if(removeItem(g,10)){v.stock[g]+=10;v.happy=Math.min(1,v.happy+0.02);addRep(v,2);toast(v.name+' thanks you for the '+g+'.')}}
+ else if(a==='give'){const g=b.dataset.g;if(removeItem(g,10)){v.stock[g]+=10;v.happy=Math.min(1,v.happy+0.02);if(v.elder){const el=v.people.find(p=>p.id===v.elder.id);if(el)addNpcRep(el,2)}toast(v.name+' thanks you for the '+g+'.')}}
  renderPanel();updHotbar()});
 function openHelp(){openPanel('help');$('pcard').innerHTML='<button class="close" data-a="close">Close</button><h2>Field guide</h2>'
  +'<h3>Controls</h3><p>WASD to move, mouse to look, left click to use what you hold, right click for its second use. 1–8 or the mouse wheel pick a hotbar slot. Tab or I opens your inventory and crafting. E uses things, F eats, Q drops one item, R turns a building piece, M opens the map, J opens your journal, Esc pauses.</p>'
- +'<h3>Biomes</h3><p>The land changes as you travel. Woodland surrounds your starting lake. Swamps lie low beside water, full of reeds, pools and cypress trees. Meadows are dense groves of tall blue-green trees you can walk between. Highlands are flat-topped rises with cliff edges, a ramp or two leading up, and long views from the rim. Dry heath lies far from water, with straw grass and thorn trees. Each has its own plants, animals, shades, ores and, where there is water, fish. Bushes, tall grass, ferns, reeds, mushrooms and fallen logs can all be broken for fiber, berries, mushrooms and wood, and grow back next season. Leafy trees thin out through fall, stand bare in winter and are green again by mid spring.</p>'
- +'<h3>Requests and standing</h3><p>Each village posts requests on its Requests tab: fish, cooked food, materials, or bounties on shades. Accept up to six, then hand them in at the village that asked. Each one pays gold and raises your standing there. Higher standing gets you better market prices and makes those villagers keener to buy from your stand. Dropping a request or letting it run out lowers your standing a little.</p>'
+ +'<h3>Biomes</h3><p>The land changes as you travel. Woodland surrounds your starting lake. Swamps lie low beside water, full of reeds, pools and cypress trees. Meadows are dense groves of tall blue-green trees you can walk between. Highlands are flat-topped rises with cliff edges, a ramp or two leading up, and long views from the rim. Dry heath lies far from water, with straw grass and thorn trees. Each has its own plants, animals, ores and, where there is water, fish. Bushes, tall grass, ferns, reeds, mushrooms and fallen logs can all be broken for fiber, berries, mushrooms and wood, and grow back next season. Leafy trees thin out through fall, stand bare in winter and are green again by mid spring.</p>'
+ +'<h3>Requests and friends</h3><p>The village posts requests on its Requests tab: fish, cooked food or materials. Accept up to six and hand them in at the village. Each pays gold and the villager who asked thinks better of you. Everyone has their own opinion of you, shown on the People tab, and their own favourite fish. Selling to someone at your stand raises their opinion, their favourite most of all. Friends pay more and offer better rewards. Dropping a request or letting it run out disappoints the person who asked.</p>'
  +'<h3>Inventory and crafting</h3><p>You have 16 slots that each hold up to 16 of an item, plus four armor slots. Drag items between slots; right click splits a stack and shift click moves it. Craft tools, weapons, armor and building pieces from the crafting list. Some recipes need a workbench, furnace or anvil close by, which you build yourself.</p>'
  +'<h3>Building</h3><p>Hold a building piece and an aqua outline shows where it will go. Walls snap to the edges of floors and foundations, and pieces can sit on top of each other. Left click places it, R or right click turns it. A builder\'s hammer takes a piece down and gives it back.</p>'
  +'<h3>Fishing, cooking and your stand</h3><p>Cast into lakes, rivers or cave pools. Rivers flow downhill and carry your bobber with the current. Fish go into your bucket. Grill fish and meat on a campfire, hang a pot over it for stews and soups, or smoke fish and meat on a smoker. At your stand, each kind of fish has one price; small ones sell for a little less and large ones for a little more.</p>'
- +'<h3>Survival</h3><p>Health, food and water drain over time. Drink at any water and eat what you catch, grow or cook; raw meat and fish can upset your stomach. Armor reduces damage. At night shades hunt in the forest. Near your starting lake they are small and weak; toward the mountains they grow into dire shades and wraiths. Sleep in a bed to skip the night and set where you wake up.</p>'
- +'<h3>Villages</h3><p>Villagers elect an elder by vote each season, and the elder\'s personality decides taxes, wages, alliances, wars and where new villages are founded. Everyone earns a wage, saves money and spends it at shops that villagers open over time. Villages trade, ally, join larger realms and sometimes go to war: the elder proposes a plan, the people vote on it and on whether to conquer, burn or plunder. Guards start without armor, move to leather and slowly work up to steel. Villages build bridges over rivers and docks with boats for fishing and river trade. Cows, pigs, sheep and chickens roam the meadows and live in village pastures.</p>'
- +'<h3>World</h3><p>Days and nights last 10 minutes each and seasons 1.5 hours. Weather follows the season. Every cave in the mountains is different inside. Your game saves automatically every few minutes and from the pause menu.</p>'}
+ +'<h3>Survival</h3><p>Health, food and water drain over time. Drink at any water and eat what you catch, grow or cook; raw meat and fish can upset your stomach. The island is peaceful: nothing hunts you at night. Sleep in a bed to skip the night and set where you wake up.</p>'
+ +'<h3>The village</h3><p>One village sits in the middle of the island. Its people elect an elder by vote each season, and the elder\'s personality shapes taxes and wages. Everyone earns a wage, saves money and spends it at shops that villagers open over time. The village grows as people move in, builds houses, fields, a dock and bridges, and works its way through the ages as it gathers resources.</p>'
+ +'<h3>World</h3><p>Hollowbrook is a small island ringed by open sea, with the village in the middle. Days and nights last 10 minutes each and seasons 1.5 hours. Weather follows the season. Every cave in the highland cliffs is different inside. Your game saves automatically every few minutes and from the pause menu.</p>'}
 $('pcard').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur()});
 
 // ================= PAUSE / MAP =================
@@ -3024,10 +3055,10 @@ addEventListener('pointerdown',musicKick);addEventListener('keydown',musicKick);
 for(const b of document.querySelectorAll('.tmenu button'))b.addEventListener('mouseenter',()=>{if(!b.disabled)sfx('ui')});
 let mapBase=null;
 function drawMapBase(){const c=document.createElement('canvas');c.width=c.height=400;const x=c.getContext('2d'),img=x.createImageData(400,400);
- for(let j=0;j<400;j++)for(let i=0;i<400;i++){const wx=-HALF+i*4+2,wz=-HALF+j*4+2,h=getH(wx,wz),o=(j*400+i)*4;let r,g,b;
-  if(h<0){r=58;g=150;b=214}else if(h>36){const s=clamp((h-36)/90,0,1);r=g=b=120+s*120}else{const f=forestD(wx,wz);r=120-f*70;g=196-f*70;b=84-f*40;if(h>12){r+=20;g+=10;b+=20}}
+ for(let j=0;j<400;j++)for(let i=0;i<400;i++){const wx=-400+i*2+1,wz=-400+j*2+1,h=getH(wx,wz),o=(j*400+i)*4;let r,g,b;
+  if(waterType(wx,wz)){const dp=clamp((wsAt(wx,wz)-h)/8,0,1);r=70-dp*26;g=160-dp*40;b=220-dp*26}else if(h>36){const s=clamp((h-36)/90,0,1);r=g=b=120+s*120}else{const f=forestD(wx,wz);r=120-f*70;g=196-f*70;b=84-f*40;if(h>12){r+=20;g+=10;b+=20}}
   img.data[o]=r;img.data[o+1]=g;img.data[o+2]=b;img.data[o+3]=255}x.putImageData(img,0,0);mapBase=c}
-function drawMap(){const c=$('map'),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(mapBase,0,0);const m=v=>(v+HALF)/4;
+function drawMap(){const c=$('map'),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(mapBase,0,0);const m=v=>(v+400)/2;
  x.font='bold 11px Rubik,sans-serif';x.textAlign='center';
  for(const cv2 of caves){x.fillStyle='#ddd';x.fillRect(m(cv2.x)-3,m(cv2.z)-3,6,6)}
  for(const f of FARM.keys()){x.fillStyle='#7a5030';x.fillRect(m(cellX(f))-0.5,m(cellZ(f))-0.5,1,1)}
@@ -3206,7 +3237,7 @@ function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.dri
   const r=collide(x,z);p.x=r[0];p.z=r[1];p.moving=true;p.bob+=dt*sp*1.6}else p.moving=false;
  // river current pushes you downstream when swimming or wading
  if(!inCave&&!onDeck&&groundAt(p.x,p.z)<wl-0.3){const fl=flowAt(p.x,p.z);if(fl&&fl.sp>0.02){const k=p.swim?0.85:0.35;const r=collide(p.x+fl.x*fl.sp*k*dt,p.z+fl.z*fl.sp*k*dt);p.x=r[0];p.z=r[1]}}
- if(inCave){p.x=clamp(p.x,-CGH+3,CGH-3);p.z=clamp(p.z,-CGH+3,CGH-3)}else{p.x=clamp(p.x,-785,785);p.z=clamp(p.z,-785,785)}
+ if(inCave){p.x=clamp(p.x,-CGH+3,CGH-3);p.z=clamp(p.z,-CGH+3,CGH-3)}else{p.x=clamp(p.x,-785,785);p.z=clamp(p.z,-785,785);const pr=Math.hypot(p.x,p.z);if(pr>620){p.x*=620/pr;p.z*=620/pr}}
  let g=groundAt(p.x,p.z);if(!inCave){const d2=BRIDGE.has(cellK(p.x,p.z))?BRIDGE.get(cellK(p.x,p.z)):-1e9;if(d2>g&&d2<=p.y+0.6)g=d2;const cs=cliffShelf(p.x,p.z,p.y);if(cs>g)g=cs;const ps=playerSurface(p.x,p.z,p.y);if(ps>g)g=ps}
  if(p.swim){p.vy=0;p.y=Math.max(g,wl-1.3+(keys.Space?0.35:0));p.ground=false}
  else{p.vy-=24*dt;p.y+=p.vy*dt;if(p.y<=g){p.y=g;p.vy=0;p.ground=true}else p.ground=p.y-g<0.08;if(keys.Space&&p.ground&&!frozen){p.vy=7.5;p.ground=false}}
@@ -3260,8 +3291,8 @@ async function checkSave(){if(checking||running)return;checking=true;const s=awa
 function newGame(){const l0=lakes[0];let sp=null;for(let a=0;a<96&&!sp;a++){const ang=a/96*TAU,rr0=lakeRad(l0,l0.x+Math.cos(ang),l0.z+Math.sin(ang))+7,x=l0.x+Math.cos(ang)*rr0,z=l0.z+Math.sin(ang)*rr0,h=getH(x,z);if(h>0.7&&h<4&&slopeAt(x,z)<1.6)sp={x,z}}
  if(!sp)sp={x:l0.x+l0.r+9,z:l0.z};clearTrees(sp.x,sp.z,5);player.x=sp.x;player.z=sp.z;player.y=getH(sp.x,sp.z);player.spawn={x:sp.x,z:sp.z};player.yaw=Math.atan2(sp.x-l0.x,sp.z-l0.z);
  const grp=n=>{const a=[];for(let i=0;i<n;i++){const p=makePerson(-1,0,0);a.push(p);npcs.push(p)}return a};
- const s=findSite(sp.x,sp.z,{avoid:sp,avoidR:45,maxD:170})||findSite(sp.x,sp.z,{avoid:sp,avoidR:45,maxD:320});if(s)foundVillage(s.x,s.z,grp(6),{houses:2,market:true});
- for(let i=0;i<2;i++){const s2=findSite(rr(-300,300),rr(-300,300),{});if(s2)foundVillage(s2.x,s2.z,grp(4),{houses:2})}
+ // one village, in the middle of the island
+ const s=findSite(0,0,{avoid:sp,avoidR:30,maxD:55})||findSite(0,0,{avoid:sp,avoidR:30,maxD:110})||{x:-8,z:-12};foundVillage(s.x,s.z,grp(9),{houses:3,market:true});
  for(const n of npcs){const v=villages[n.v];if(v){n.x=v.x+rr(-6,6);n.z=v.z+rr(-6,6);n.y=getH(n.x,n.z)}else n.gone=true}
  for(const v of villages)tryCreateField(v);SEASON=seasonOf(totalT);
  player.inv=Array(16).fill(null);player.armor={helm:null,chest:null,legs:null,boots:null};

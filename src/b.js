@@ -55,7 +55,12 @@ function baseH(x,z){
  for(const m of massifs){const dx=x-m.x,dz=z-m.z;const bnd=m.r*m.e*1.25+4;if(Math.abs(dx)>bnd||Math.abs(dz)>bnd)continue;
   const ca=Math.cos(m.a),sa=Math.sin(m.a),u=(dx*ca+dz*sa)/m.e,v=-dx*sa+dz*ca,d=Math.hypot(u,v)/(m.r*(0.82+0.36*noise(x/40+m.s,z/40)));if(d>=1)continue;
   const f=(1-d*d)*(1-d*d),pk=Math.pow(1-d,1.7),cr=0.55*ridged(wx/48+m.s,wz/48)+0.3*ridged(wx/19,wz/19+m.s)+0.15*noise(wx/7,wz/7);h+=m.h*(pk*(0.55+0.75*cr)+f*0.22)}
- const mm=smooth(540,730,r);if(mm>0)h+=mm*(50+noise(wx/70,wz/70)*55+ridged(wx/40,wz/40)*30+noise(wx/19,wz/19)*12)+smooth(700,900,r)*40;return h}
+ return h}
+// ---- the world is one island in an open sea: the coastline wanders in and out, the land runs down to a beach and then to the sea bed ----
+const ISL=325,SEA=new Uint8Array(GN*GN);
+function coastR(x,z){const a=Math.atan2(z,x),ca=Math.cos(a),sa=Math.sin(a);return ISL+(noise(ca*1.5+7.3,sa*1.5-2.1)-0.5)*90+(noise(ca*4+31,sa*4+12)-0.5)*36+(noise(x/38+5,z/38-9)-0.5)*18}
+function islandH(x,z,h){const e=Math.hypot(x,z)-coastR(x,z);if(e<-52)return h;const beach=0.95+(noise(x/14,z/14)-0.5)*0.5;if(e<-6){const t=smooth(-52,-6,e);return lerp(h,beach,t*t*(0.55+0.45*t))}
+ const d=e+6;return beach-d*0.15-smooth(8,90,d)*8-smooth(90,400,d)*6}
 // ravines: deep, steep-walled chasms with a rocky floor; cross them by building a bridge
 // highland plateaus: wide flat-topped rises with cliff edges, a couple of ramps up, and a long view from the rim
 const plateaus=[];
@@ -83,11 +88,12 @@ function lakeRad(l,x,z){const a=Math.atan2(z-l.z,x-l.x);let f=1;for(const[h,amp,
 const lakeIn=(l,x,z)=>Math.hypot(x-l.x,z-l.z)<lakeRad(l,x,z);
 function genLayout(){
  lakes.push(mkLake({x:40,z:30,r:32,lv:0}));
- let tries=0;while(lakes.length<9&&tries<800){tries++;const a=R()*TAU,d=rr(130,470),x=Math.cos(a)*d,z=Math.sin(a)*d,r=rr(18,42);if(lakes.every(l=>Math.hypot(l.x-x,l.z-z)>l.r+r+85))lakes.push(mkLake({x,z,r,lv:0}))}
- let mt=0;while(massifs.length<11&&mt<800){mt++;const a=R()*TAU,d=rr(150,480),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=rr(55,115);
-  if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+30))continue;if(massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r+rad*0.6))continue;massifs.push({x,z,r:rad,h:rr(32,64),a:R()*Math.PI,e:rr(1.1,2.2),s:R()*100})}
- const nr=5,a0=R()*TAU,main=lakes.slice();
- for(let k=0;k<nr;k++){const a=a0+k/nr*TAU+rr(-0.25,0.25),sx=Math.cos(a)*618,sz=Math.sin(a)*618;
+ let tries=0;while(lakes.length<5&&tries<800){tries++;const a=R()*TAU,d=rr(105,170),x=Math.cos(a)*d,z=Math.sin(a)*d,r=rr(15,27);if(lakes.every(l=>Math.hypot(l.x-x,l.z-z)>l.r+r+70))lakes.push(mkLake({x,z,r,lv:0}))}
+ let mt=0;while(massifs.length<4&&mt<800){mt++;const a=R()*TAU,d=rr(110,205),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=rr(40,70);
+  if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+30))continue;if(massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r+rad*0.6))continue;massifs.push({x,z,r:rad,h:rr(16,30),a:R()*Math.PI,e:rr(1.1,1.8),s:R()*100})}
+ const nr=3,a0=R()*TAU,main=lakes.slice();
+ for(let k=0;k<nr;k++){let a=a0+k/nr*TAU+rr(-0.25,0.25),sx=0,sz=0;// each river rises inland, well clear of the lakes, and runs down to the nearest one
+  for(let t=0;t<40;t++){sx=Math.cos(a)*188;sz=Math.sin(a)*188;if(main.every(l=>Math.hypot(l.x-sx,l.z-sz)>l.r+95))break;a+=0.31}
   let best=main[0],bd=1e9;for(const l of main){const d=Math.hypot(l.x-sx,l.z-sz);if(d<bd){bd=d;best=l}}
   // the river wanders downhill toward its lake: heading drifts with two layers of noise (long bends and small wiggles)
   const pts=[],ph=R()*100;let x=sx,z=sz,hd=Math.atan2(best.z-sz,best.x-sx),s=0;
@@ -104,29 +110,29 @@ function genLayout(){
   lakes.push(mkLake({x:sx,z:sz,r:7,pool:true,lv:S[0]}));
   for(let i=0;i<P.length-3;i++){if(S[i]-S[i+3]>2.2){falls.push({x:P[i+2][0],z:P[i+2][1],top:S[i],bot:S[i+3],rv:k,i:i+2,a:Math.atan2(P[i+3][1]-P[i][1],P[i+3][0]-P[i][0])});i+=6}}
  }
- let pt=0;while(plateaus.length<5&&pt<900){pt++;const a=R()*TAU,d=rr(210,470),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=rr(75,125);
-  if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+55))continue;if(plateaus.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+rad+60))continue;if(massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r*0.7+rad))continue;
-  let ok=true;for(const rv of rivers){if(riverNear(rv,x,z).d<rad+45){ok=false;break}}if(!ok)continue;
-  const bh=baseH(x,z);if(bh>26)continue;const P=mkLake({x,z,r:rad,lv:0});P.top=bh+rr(15,21);P.ramps=[R()*TAU];P.ramps.push(P.ramps[0]+rr(2,4.2));plateaus.push(P)}
+ let pt=0;while(plateaus.length<2&&pt<4000){pt++;const a=R()*TAU,d=rr(85,170),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=pt>2500?rr(34,44):rr(42,58);
+  if(Math.hypot(x,z)<rad+50)continue;if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+(pt>1200?14:34)))continue;if(plateaus.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+rad+40))continue;if(pt<1800&&massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r*0.6+rad))continue;
+  let ok=true;for(const rv of rivers){if(riverNear(rv,x,z).d<rad+(pt>1200?9:24)){ok=false;break}}if(!ok)continue;
+  const bh=Math.min(baseH(x,z),9);const P=mkLake({x,z,r:rad,lv:0});P.top=bh+rr(11,15);P.ramps=[R()*TAU];P.ramps.push(P.ramps[0]+rr(2,4.2));plateaus.push(P)}
  for(let k=0;k<6;k++){const a=(k+0.5)/6*TAU+a0+rr(-0.15,0.15);caves.push({a,id:k,x:0,z:0,rocks:null,t:-1e9})}
- let rt=0;while(ravines.length<6&&rt<500){rt++;let x=0,z=0;{const a=R()*TAU,d=rr(150,480);x=Math.cos(a)*d;z=Math.sin(a)*d}
-  let hd=R()*TAU;const len=rr(110,240),P=[];let ok=true;
+ let rt=0;while(ravines.length<2&&rt<600){rt++;let x=0,z=0;{const a=R()*TAU,d=rr(95,200);x=Math.cos(a)*d;z=Math.sin(a)*d}
+  let hd=R()*TAU;const len=rr(70,130),P=[];let ok=true;
   for(let s=0;s<=len;s+=3){P.push([x,z]);hd+=(noise(s/60+rt,4.4)-0.5)*0.22;x+=Math.cos(hd)*3;z+=Math.sin(hd)*3;
-   if(Math.hypot(x,z)<120||Math.hypot(x,z)>520||lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+62)){ok=false;break}}
+   if(Math.hypot(x,z)<75||Math.hypot(x,z)>215||lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+50)||plateaus.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+40)){ok=false;break}}
   if(!ok)continue;for(const rv of rivers){for(let i=0;i<P.length&&ok;i+=3)if(riverNear(rv,P[i][0],P[i][1]).d<rv.w+55)ok=false}if(!ok)continue;
   if(ravines.some(o=>P.some((p,i)=>i%4===0&&riverNear(o,p[0],p[1]).d<60)))continue;
-  const w=rr(7,11);let bb=[1e9,1e9,-1e9,-1e9];for(const p of P){bb[0]=Math.min(bb[0],p[0]-w-48);bb[1]=Math.min(bb[1],p[1]-w-48);bb[2]=Math.max(bb[2],p[0]+w+48);bb[3]=Math.max(bb[3],p[1]+w+48)}
-  ravines.push({P,w,dep:rr(14,22),bb,id:ravines.length})}
+  const w=rr(6,9);let bb=[1e9,1e9,-1e9,-1e9];for(const p of P){bb[0]=Math.min(bb[0],p[0]-w-48);bb[1]=Math.min(bb[1],p[1]-w-48);bb[2]=Math.max(bb[2],p[0]+w+48);bb[3]=Math.max(bb[3],p[1]+w+48)}
+  ravines.push({P,w,dep:rr(10,15),bb,id:ravines.length})}
 }
 function riverNear(rv,x,z){let bd=1e18,bi=0,bt=0;const P=rv.P;for(let i=0;i<P.length-1;i++){const ax=P[i][0],az=P[i][1],dx=P[i+1][0]-ax,dz=P[i+1][1]-az,l2=dx*dx+dz*dz||1;const t=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);const ex=ax+dx*t-x,ez=az+dz*t-z,d=ex*ex+ez*ez;if(d<bd){bd=d;bi=i;bt=t}}return{d:Math.sqrt(bd),i:bi,t:bt}}
 function genRows(j0,j1){
- for(let j=j0;j<j1;j++){const z=-HALF+j*GS;for(let i=0;i<GN;i++){const x=-HALF+i*GS;let h=ravineCut(x,z,plateauLift(x,z,baseH(x,z))),wt=0,ws=0,fl=-1;
+ for(let j=j0;j<j1;j++){const z=-HALF+j*GS;for(let i=0;i<GN;i++){const x=-HALF+i*GS;let h=islandH(x,z,ravineCut(x,z,plateauLift(x,z,baseH(x,z)))),wt=0,ws=0,fl=-1;
   for(const l of lakes){const dx=x-l.x,dz=z-l.z,B=l.r*1.45+13;if(Math.abs(dx)>B||Math.abs(dz)>B)continue;const d=Math.hypot(dx,dz),rA=lakeRad(l,x,z),lv=l.lv;
    if(d<rA){const nd=d/rA,bed=lv-0.6-3.4*(1-nd*nd)*(0.8+0.4*noise(x/18+l.s,z/18));if(bed<h)h=bed;wt=1;ws=lv}else if(d<rA+12)h=Math.min(h,lerp(lv+0.5,h,smooth(0,1,(d-rA)/12)))}
   for(const rv of rivers){if(x<rv.bb[0]||x>rv.bb[2]||z<rv.bb[1]||z>rv.bb[3])continue;const q=riverNear(rv,x,z),s=lerp(rv.S[q.i],rv.S[q.i+1],q.t),w=lerp(rv.W[q.i],rv.W[q.i+1],q.t)*(0.86+0.28*noise(x/13+rv.id*5,z/13)),d=q.d;
    if(d<w){const bed=s-0.5-1.7*(1-(d/w)**2);h=Math.min(h,bed);if(!wt){wt=2;ws=s;fl=(rv.id<<16)|q.i}}else if(d<w+10){// banks: always a lip above the water, cut down from higher ground or built up as a levee where the land falls away
     const t=(d-w)/10,bank=s+0.65+(noise(x/5,z/5)-0.5)*0.3;h=h>bank?lerp(bank,h,smooth(0.05,1,t)):lerp(bank,h,smooth(0.42,1,t))}}
-  const k=j*GN+i;H[k]=h;WT[k]=wt;WS[k]=ws;FLOW[k]=fl}}
+  const k=j*GN+i;if(!wt&&h<-0.05&&Math.hypot(x,z)>coastR(x,z)-9){wt=1;ws=0;SEA[k]=1}H[k]=h;WT[k]=wt;WS[k]=ws;FLOW[k]=fl}}
 }
 
 // ---- water has no global level: it only stands where it was generated (lakes, rivers, pools) or where it can actually flow to ----
@@ -159,16 +165,16 @@ const biomeAt=(x,z)=>BIO[vK(x,z)];
 function dwAt(x,z){const i=clamp(Math.round((x+HALF)/DWC),0,DWN-1),j=clamp(Math.round((z+HALF)/DWC),0,DWN-1);return j*DWN+i}
 function finishWorld(){
  // distance from every point to the nearest water, and that water's level
- DW.fill(1e9);for(let j=0;j<DWN;j++)for(let i=0;i<DWN;i++){const x=-HALF+i*DWC,z=-HALF+j*DWC,k=vK(x,z);if(WT[k]){DW[j*DWN+i]=0;DWL[j*DWN+i]=WS[k]}}
+ DW.fill(1e9);for(let j=0;j<DWN;j++)for(let i=0;i<DWN;i++){const x=-HALF+i*DWC,z=-HALF+j*DWC,k=vK(x,z);if(WT[k]&&!SEA[k]){DW[j*DWN+i]=0;DWL[j*DWN+i]=WS[k]}}
  const relax=(i,j,di,dj,c)=>{const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=DWN||jj>=DWN)return;const a=j*DWN+i,b=jj*DWN+ii;if(DW[b]+c<DW[a]){DW[a]=DW[b]+c;DWL[a]=DWL[b]}};
  for(let p=0;p<2;p++){for(let j=0;j<DWN;j++)for(let i=0;i<DWN;i++){relax(i,j,-1,0,DWC);relax(i,j,0,-1,DWC);relax(i,j,-1,-1,DWC*1.414);relax(i,j,1,-1,DWC*1.414)}
   for(let j=DWN-1;j>=0;j--)for(let i=DWN-1;i>=0;i--){relax(i,j,1,0,DWC);relax(i,j,0,1,DWC);relax(i,j,1,1,DWC*1.414);relax(i,j,-1,1,DWC*1.414)}}
  for(let j=0;j<GN;j++){const z=-HALF+j*GS;for(let i=0;i<GN;i++){const x=-HALF+i*GS,k=j*GN+i,r=Math.hypot(x,z);let b=0;
   let pm=0;for(const P of plateaus)pm=Math.max(pm,platMask(P,x,z));
-  if(pm>0.8)b=3;else if(r<545){const q=dwAt(x,z),dist=DW[q],rel=H[k]-DWL[q],n2=noise(x/90+5,z/90+60);
-   if(r>150&&dist<50+n2*40&&rel<3.4&&noise(x/230+40,z/230-17)>0.4)b=1;
-   else if(r>170&&dist>135+n2*50&&pm<0.05&&noise(x/280-70,z/280+22)>0.38)b=4;
-   else if(r>135&&noise(x/230+90,z/230+13)>0.6)b=2}
+  if(pm>0.8)b=3;else if(!SEA[k]){const q=dwAt(x,z),dist=DW[q],rel=H[k]-DWL[q],n2=noise(x/90+5,z/90+60);
+   if(r>75&&dist<44+n2*34&&rel<3.4&&noise(x/120+40,z/120-17)>0.42)b=1;
+   else if(r>95&&dist>70+n2*30&&pm<0.05&&noise(x/140-70,z/140+22)>0.42)b=4;
+   else if(r>70&&noise(x/125+90,z/125+13)>0.64)b=2}
   BIO[k]=b}}
  {const tmp=new Float32Array(GN*GN),src=new Float32Array(GN*GN),RAD=9;const blur=()=>{// box blur, run twice for a soft falloff
    for(let j=0;j<GN;j++){let s=0;const o=j*GN;for(let i=-RAD;i<=RAD;i++)s+=src[o+clamp(i,0,GN-1)];for(let i=0;i<GN;i++){tmp[o+i]=s;s+=src[o+Math.min(GN-1,i+RAD+1)]-src[o+Math.max(0,i-RAD)]}}
@@ -204,7 +210,7 @@ function containWater(){const up=new Float32Array(GN*GN).fill(-1e9),OFF=[0,0.4,0
    const need=L+OFF[ring]+hash3(n%GN,(n/GN)|0,5)*0.14;if(need>up[n])up[n]=need}}
  for(let k=0;k<up.length;k++)if(up[k]>H[k])H[k]=up[k]}
 const TREEB=[[[0,.26],[1,.46],[2,.64],[3,.82],[8,1]],[[4,.46],[9,.76],[10,.88],[2,.95],[0,1]],[[5,.48],[12,.68],[11,.92],[2,.97],[3,1]],[[6,.44],[14,.7],[13,.9],[1,1]],[[7,.44],[15,.76],[0,.88],[6,1]]];
-function treeFor(b,h,r){if(b===0&&(h>22||r>575))return 1;const q=R();for(const[t,c]of TREEB[b])if(q<c)return t;return 0}
+function treeFor(b,h,r){if(b===0&&h>20)return 1;const q=R();for(const[t,c]of TREEB[b])if(q<c)return t;return 0}
 function newTree(x,z,t,s,g){return{x,z,t,s,g,hp:5,alive:true,stump:0,res:0,ry:R()*TAU}}
 function newRock(x,z,kind,s){return{x,z,kind,s,hp:kind==='stone'?4:6,alive:true,res:0,ry:R()*TAU,dead:0}}
 function rockKind(x,z){const r=Math.hypot(x,z),bi=biomeAt(x,z);if(bi===3){const q=R();return q<0.4?'stone':q<0.6?'iron':q<0.78?'coal':q<0.92?'tin':'copper'}if(bi===4){const q=R();return q<0.5?'stone':q<0.85?'copper':q<0.95?'tin':'gold'}if(bi===1)return R()<0.85?'stone':'coal';if(r<460)return R()<0.07?'copper':'stone';const q=R();return q<0.4?'stone':q<0.58?'copper':q<0.72?'tin':q<0.86?'iron':q<0.96?'coal':'gold'}
@@ -220,11 +226,11 @@ function initChunks(){
 const TREEP=[0,0.42,0.95,0.12,0.08];
 function populate(ch){const sp=3.7;
  for(let gz=0;gz<CS-0.1;gz+=sp)for(let gx=0;gx<CS-0.1;gx+=sp){const x=ch.x0+gx+R()*sp,z=ch.z0+gz+R()*sp,fd=forestD(x,z),r=Math.hypot(x,z),k=vK(x,z);
-  let p=BW[0][k]/255*(0.05+fd*0.82);for(let q=1;q<5;q++)p+=BW[q][k]/255*(TREEP[q]+(q>2?fd*0.1:0));if(r>560)p*=0.45;
+  let p=BW[0][k]/255*(0.05+fd*0.82);for(let q=1;q<5;q++)p+=BW[q][k]/255*(TREEP[q]+(q>2?fd*0.1:0));if(H[k]<1.3)p*=0.25;
   const big=noise(x/46+11,z/46-4),small=noise(x/13-3,z/13+7),grove=smooth(0.3,0.62,big*0.62+small*0.38);p*=(0.1+1.75*grove)*0.5;
   if(R()>p||!canTree(x,z,false))continue;let close=false;for(const o of ch.trees){const dx=o.x-x,dz=o.z-z;if(dx*dx+dz*dz<4.4){close=true;break}}if(close)continue;
   const bi=bioPick(k,R()),h=getH(x,z),t=treeFor(bi,h,r);const tr=newTree(x,z,t,rr(0.9,1.12),1);ch.trees.push(tr);tOcc(tr,1)}
  ch.cap=Math.ceil(ch.trees.length*1.1)+2;
- const cb=biomeAt(ch.x0+25,ch.z0+25),far=Math.hypot(ch.x0+25,ch.z0+25)>470,nr=ri(0,2)+(far?4:0)+(cb===3?4:cb===4?2:0);
+ const cb=biomeAt(ch.x0+25,ch.z0+25),far=Math.hypot(ch.x0+25,ch.z0+25)>170,nr=ri(0,2)+(far?2:0)+(cb===3?4:cb===4?2:0);
  for(let i=0;i<nr;i++){const x=ch.x0+R()*CS,z=ch.z0+R()*CS,h=getH(x,z);if(h<wsAt(x,z)+0.8||PLB[vK(x,z)])continue;ch.rocks.push(newRock(x,z,rockKind(x,z),rr(0.7,1.3)*(far?1.3:1)))}
 }

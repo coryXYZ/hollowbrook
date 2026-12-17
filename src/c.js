@@ -226,7 +226,7 @@ function terrainGeo(ch,st){const i0=ch.cx*CC,j0=ch.cz*CC,n=CC/st,pos=new Float32
  const put=(x,y,z,c)=>{pos[o]=x;pos[o+1]=y;pos[o+2]=z;col[o]=c.r;col[o+1]=c.g;col[o+2]=c.b;o+=3};
  const far=st>1;_wc.setHex(SEASON===3?0x86b8d6:0x3f8fc6);
  // far chunks draw lakes and rivers as a flat water surface baked into the terrain (no separate water plane = no flicker)
- const hv=k=>{const h=H[k];if(!far&&PLF.size){const f=PLF.get(k);if(f!==undefined)return f}return far&&WT[k]&&h<WS[k]-0.05?WS[k]-0.02:h},wet=k=>far&&WT[k]&&H[k]<WS[k]-0.05;
+ const hv=k=>{const h=H[k];if(!far&&PLF.size){const f=PLF.get(k);if(f!==undefined)return f}return far&&WT[k]&&h<WS[k]-0.05?WS[k]-0.35:h},wet=k=>far&&WT[k]&&H[k]<WS[k]-0.05;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const ia=i0+i*st,ja=j0+j*st,ib=ia+st,jb=ja+st,xa=-HALF+ia*GS,xb=-HALF+ib*GS,za=-HALF+ja*GS,zb=-HALF+jb*GS;
   const ka=ja*GN+ia,kb=ja*GN+ib,kc=jb*GN+ia,kd=jb*GN+ib,ha=hv(ka),hb=hv(kb),hc=hv(kc),hd=hv(kd),k=ka;
   const ao=st===1?terrAO(k,(ha+hb+hc+hd)*0.25):1;
@@ -315,7 +315,7 @@ const DECC={tuft:[null,[0x6a7a3c,0x5c6c34,0x78884a],[0x45b090,0x3aa282,0x55c0a0]
 function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bush:[],berry:[],fern:[],mush:[],log:[],pebble:[],reed:[],lily:[],lilyF:[],crag:[]},cut=ch.cut;
  const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};const tr=ch.trees.filter(t=>t.alive||t.stump>0);
  for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=bioPick(vK(x,z),(ra*7919+rb*104729)%1);
-  if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
+  if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(SEA[vK(x,z)]||(ws<0.01&&Math.hypot(x,z)>coastR(x,z)-16))continue;if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
   if((h>34&&b!==3)||!free(x,z)||PLB[vK(x,z)])continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
   let dn=9;for(const t of tr){const dx=t.x-x,dz=t.z-z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const d=Math.hypot(dx,dz);if(d<dn)dn=d}const prox=dn<0.7?0:Math.exp(-(dn-0.7)/1.9);
   let kind=null,acc=0;for(const e of DECB[b]){acc+=e[1];if(rb<acc){if(rc<e[2]+e[3]*prox)kind=e[0];break}}if(!kind)continue;
@@ -459,7 +459,7 @@ const WSZ=192,WSEG=128,DTN=128;
 //  - Gerstner-style waves: the mesh rolls with the long ones, shorter ripples are in the per-pixel normal
 //  - refraction: the scene behind the water is rendered first and sampled with a wobble that grows with depth
 //  - fuzzy reflection: the world mirrored in the water plane, rendered small and blurred
-const DTN2=256,WSZ2=640;
+const DTN2=256,WSZ2=1280;
 const waveGeo=new THREE.PlaneGeometry(WSZ,WSZ,WSEG,WSEG);waveGeo.rotateX(-Math.PI/2);
 const mkWTex=n=>{const dd=new Uint8Array(n*n*4),t=new THREE.DataTexture(dd,n,n,THREE.RGBAFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearFilter;
  const ld=new Uint8Array(n*n*4),l=new THREE.DataTexture(ld,n,n,THREE.RGBAFormat);return{n,dd,t,ld,l,lv:new Float32Array(n*n),tmp:new Float32Array(n*n),px:new Uint8Array(n*n),near:null}};
@@ -530,6 +530,8 @@ const mkWaveMat=U=>new THREE.ShaderMaterial({uniforms:U,vertexShader:W_VS,fragme
 const WLAYER=2;
 const waves=new THREE.Mesh(waveGeo,mkWaveMat(waterU));waves.frustumCulled=false;waves.renderOrder=1;waves.layers.set(WLAYER);world.add(waves);
 const waveGeo2=new THREE.PlaneGeometry(WSZ2,WSZ2,128,128);waveGeo2.rotateX(-Math.PI/2);
+// beyond the edge of the map the sea simply carries on to the horizon
+const seaRing=new THREE.Mesh(new THREE.RingGeometry(770,9000,48,1).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:0x3f8fc6}));seaRing.position.y=-0.45;world.add(seaRing);
 const waves2=new THREE.Mesh(waveGeo2,mkWaveMat(waterU2));waves2.frustumCulled=false;waves2.renderOrder=1;waves2.layers.set(WLAYER);world.add(waves2);
 // rivers: same shading, depth from the ribbon's cross-section, streaks and foam that run with the current
 const riverU=Object.assign({},THREE.UniformsUtils.clone(THREE.UniformsLib.fog),wShare,{tStk:{value:null}});
@@ -568,7 +570,7 @@ function updateWater(t,px,pz,amp){const ox=Math.round(px/6)*6,oz=Math.round(pz/6
  waves.position.set(ox,0,oz);waves2.position.set(ox2,0,oz2);waterU.uO.value.set(ox,oz);waterU2.uO.value.set(ox2,oz2);waterU2.uHO.value.set(ox,oz);wShare.uTime.value=t;wShare.uAmp.value=amp;
  // the mirror plane for reflections is the nearest water: still water if there is any around, otherwise the river beside the player
  const cand=wtA.near||wtB.near;let lv=cand?cand.lv:null;if(rvNear&&(!cand||rvNear.d<cand.d-2))lv=rvNear.lv;
- wet.lvl=lv;
+ wet.lvl=lv;seaRing.material.color.setHex(SEASON===3?0x86b8d6:0x3f8fc6);
  _sv.copy(sun.position).sub(sun.target.position).normalize();wShare.uSunDir.value.copy(_sv);const W=weather.cur;
  wShare.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity*(1-W.cloud*0.85));wShare.uSkyCol.value.copy(scene.fog.color);
  // ground wetness from rain builds over about a minute and dries slowly; caustics need direct sun
@@ -737,10 +739,15 @@ function buildFalls(){const cvs=document.createElement('canvas');cvs.width=32;cv
   const rv=rivers[f.rv],j=Math.min(rv.P.length-1,f.i+3);foamM.position.set(rv.P[j][0],rv.S[j]+0.1,rv.P[j][1]);f.fx=rv.P[j][0];f.fz=rv.P[j][1];f.fy=rv.S[j];world.add(foamM);f.foam=foamM}}
 function buildCaveEntrances(){const geo=merge([part(G.box,0,1.6,0,3.2,3.6,3,0x0a0a0d),part(G.dode,-2.2,1.2,1.2,1.3,2,1.3,0x6d6a66),part(G.dode,2.2,1.3,1.2,1.3,2.2,1.3,0x6d6a66),part(G.dode,0,3.8,1.2,2.6,1,1.4,0x77736d),part(G.box,-1.5,0.4,1.7,0.18,1.2,0.18,0x6b4a2e),part(G.box,1.5,0.4,1.7,0.18,1.2,0.18,0x6b4a2e),part(G.box,0,1.05,1.7,3.2,0.18,0.18,0x6b4a2e)]);
  const torch=merge([part(G.box,0,0,0,0.1,0.6,0.1,0x6b4a2e)]),fl=new THREE.MeshBasicMaterial({color:0xffb14a});
- for(const c of caves){let r=560;for(;r<700;r+=2){if(getH(Math.cos(c.a)*r,Math.sin(c.a)*r)>14)break}c.x=Math.cos(c.a)*r;c.z=Math.sin(c.a)*r;c.y=getH(c.x,c.z);
-  const m=new THREE.Mesh(geo,MV);m.position.set(c.x,c.y-0.6,c.z);m.rotation.y=Math.atan2(-c.x,-c.z);m.castShadow=true;world.add(m);
+ // cave mouths open in the rock walls of the highlands: find stretches of real cliff (no ramp, a good drop, dry ground at the foot) and spread the caves along them
+ const spots=[];for(const P of plateaus)for(let i=0;i<72;i++){const a=i/72*TAU,ca=Math.cos(a),sa=Math.sin(a);let lo=P.r*0.3,hi=P.r*1.9;for(let k=0;k<22;k++){const mid=(lo+hi)/2;if(platEdge(P,P.x+ca*mid,P.z+sa*mid)>0)lo=mid;else hi=mid}
+   const ex=P.x+ca*lo,ez=P.z+sa*lo,fx=P.x+ca*(lo+9),fz=P.z+sa*(lo+9);if(platRamp(P,ex,ez)>0.04||waterType(fx,fz)||getH(P.x+ca*(lo-4),P.z+sa*(lo-4))-getH(fx,fz)<6||slopeAt(fx,fz)>1.6)continue;spots.push({x:P.x+ca*(lo+5.2),z:P.z+sa*(lo+5.2),a:Math.atan2(-sa,-ca)})}
+ const used=[];
+ for(const c of caves){let best=null,bd=-1;for(const s of spots){let d=1e9;for(const u of used)d=Math.min(d,Math.hypot(u.x-s.x,u.z-s.z));if(d>bd){bd=d;best=s}}
+  if(!best||bd<14){c.x=c.z=9999;c.y=0;c.none=true;continue}used.push(best);c.x=best.x;c.z=best.z;c.a=best.a;c.y=getH(c.x-Math.cos(c.a)*3,c.z-Math.sin(c.a)*3);
+  const m=new THREE.Mesh(geo,MV);m.position.set(c.x,c.y-0.6,c.z);m.rotation.y=Math.atan2(-Math.cos(c.a),-Math.sin(c.a));m.castShadow=true;world.add(m);
   for(const s of[-1,1]){const t=new THREE.Mesh(torch,MV);t.position.set(s*2,2,2);m.add(t);const f=new THREE.Mesh(flameG,fl);f.scale.setScalar(0.35);f.position.set(s*2,2.25,2);m.add(f)}
-  flattenAt(c.x-Math.cos(c.a)*3,c.z-Math.sin(c.a)*3,3)}}
+  flattenAt(c.x-Math.cos(c.a)*3,c.z-Math.sin(c.a)*3,3);clearTrees(c.x-Math.cos(c.a)*5,c.z-Math.sin(c.a)*5,7)}}
 
 // ================= POST-PROCESSING: ambient occlusion, bloom, colour grading =================
 const POST_VS='varying vec2 vUv;void main(){vUv=position.xy*0.5+0.5;gl_Position=vec4(position.xy,0.0,1.0);}';

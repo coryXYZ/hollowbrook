@@ -51,7 +51,7 @@ function livestock(v){const P=v.people.length;if(P<6)return;const pen=v.fields.f
 
 // ---- military gear: leather first, then slowly copper, bronze, iron, steel ----
 const MILR=[{pts:40,need:{leather:10},tech:0},{pts:300,need:{copper:15,leather:6},tech:2},{pts:700,need:{bronze:15},tech:3},{pts:1300,need:{iron:25},tech:4},{pts:2200,need:{steel:20},tech:5}];
-function milTick(v,dt){const P=v.people.length;let sm=0;for(const p of v.people)if(p.job==='smith')sm++;v.milPts=(v.milPts||0)+dt*(0.004*P+0.03*sm)*(elderVec(v)[0]>0.4?1.5:1);
+function milTick(v,dt){return;const P=v.people.length;let sm=0;for(const p of v.people)if(p.job==='smith')sm++;v.milPts=(v.milPts||0)+dt*(0.004*P+0.03*sm)*(elderVec(v)[0]>0.4?1.5:1);
  const nx=(v.mil==null?-1:v.mil)+1;if(nx<5){const r=MILR[nx];if(v.milPts>=r.pts&&v.tier>=r.tech&&canPay(v,r.need)){pay(v,r.need);v.mil=nx;log(v.name+"'s guards and soldiers now wear "+ARMN[nx].toLowerCase()+' armor.',v)}}}
 const gearOf=v=>v&&v.mil!=null?v.mil:-1;
 function strength(v){let s=0;for(const p of v.people)s+=p.job==='guard'||p.soldier?1.2:0.5;s*=1+(gearOf(v)+1)*0.35;for(const a of allies(v))s+=a.people.length*0.15;return s}
@@ -64,7 +64,7 @@ const allies=v=>v.al.map(i=>villages[i]).filter(o=>o&&o.people.length);
 const sameRealm=(a,b)=>a.lord===b.id||b.lord===a.id||(a.lord>=0&&a.lord===b.lord);
 function relLabel(a,b){if(a.war&&a.war.target===b.id||b.war&&b.war.target===a.id)return['At war','#ff6a6a'];if(sameRealm(a,b))return['Same realm','#c8a0ff'];if(isAlly(a,b))return['Allied','#7aff9a'];const r=relOf(a,b);return r>40?['Friendly','#b8f0a0']:r<-40?['Hostile','#ff9a7a']:r<-15?['Rival','#f0c070']:['Neutral','#cccccc']}
 let dipAcc=0;
-function diplomacyTick(dt){dipAcc+=dt;if(dipAcc<10)return;const st=dipAcc;dipAcc=0;const live=villages.filter(v=>v.people.length);
+function diplomacyTick(dt){return;dipAcc+=dt;if(dipAcc<10)return;const st=dipAcc;dipAcc=0;const live=villages.filter(v=>v.people.length);
  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){const a=live[i],b=live[j],d=Math.hypot(a.x-b.x,a.z-b.z);if(d>650)continue;const ea=elderVec(a),eb=elderVec(b);
   let dr=-0.25*(ea[0]+eb[0])+0.2*(ea[4]+eb[4])+0.15*(ea[2]+eb[2])-(d<260?0.15:0)+(sameRealm(a,b)?1:0);addRel(a,b,dr*st/10);
   const r=relOf(a,b);
@@ -95,7 +95,7 @@ function declareWar(a,b,goal,yes,no){const ppl=a.people.filter(p=>!p.gone&&!p.aw
 const burning=[];
 function burnBuilding(h){const g=new THREE.Group();for(let i=0;i<5;i++){const f=new THREE.Mesh(flameG,flameMat);f.position.set(rr(-2,2),rr(0.5,3),rr(-2,2));f.scale.setScalar(rr(1.5,3));g.add(f)}g.position.set(h.x,h.y,h.z);world.add(g);burning.push({g,h,t:20})}
 function burnUpdate(dt){for(let i=burning.length-1;i>=0;i--){const b=burning[i];b.t-=dt;b.g.children.forEach((f,j)=>{f.scale.y=2+Math.sin(totalT*12+j)*0.8});if(b.t<=0){world.remove(b.g);if(b.h.ch&&b.h.ch.builds.includes(b.h))removeBuilding(b.h);burning.splice(i,1)}else if(R()<dt*3)chips(b.h.x+rr(-2,2),b.h.y+3,b.h.z+rr(-2,2),0x333333,1)}}
-function warTick(dt){for(const a of villages){const w=a.war;if(!w)continue;const b=villages[w.target],army=w.army.map(npcById).filter(n=>n&&!n.gone&&n.soldier);
+function warTick(dt){return;for(const a of villages){const w=a.war;if(!w)continue;const b=villages[w.target],army=w.army.map(npcById).filter(n=>n&&!n.gone&&n.soldier);
  if(!b||!b.people.length){endWar(a,true);continue}if(!army.length){endWar(a,false);continue}w.t-=dt;
  if(w.state==='muster'&&w.t<=0){w.state='march';w.t=360;for(const s of army)go(s,b.x+rr(-10,10),b.z+rr(-10,10),'rest',0.5);log(a.name+"'s army marches on "+b.name+'.',b)}
  else if(w.state==='march'){const near=army.filter(s=>Math.hypot(s.x-b.x,s.z-b.z)<35).length;if(near>=Math.ceil(army.length*0.6)||w.t<=0){w.state='battle';w.t=240;b.battle=a.id;log('Battle! '+a.name+"'s army attacks "+b.name+'.',b)}}
@@ -119,7 +119,8 @@ function fightTick(n,v,dt){// returns true if the NPC is busy fighting
 
 // ---- expansion: the elder decides where new villages go ----
 function compass(dx,dz){const a=(Math.atan2(dx,-dz)/TAU*8+8.5|0)%8;return['north','north-east','east','south-east','south','south-west','west','north-west'][a]}
-function expansion(v){if(v.lord>=0||!v.elder)return;const ev=elderVec(v);if(!(ev[0]>0.3||ev[1]>0.4||v.elder.goal.n==='Grow the village'))return;
+function expansion(v){return;// one village only
+ if(v.lord>=0||!v.elder)return;const ev=elderVec(v);if(!(ev[0]>0.3||ev[1]>0.4||v.elder.goal.n==='Grow the village'))return;
  if(v.people.length<22||v.happy<0.55||v.gold<150||villages.length>=16||(v.colonyT||0)>totalT)return;
  const s=findSite(v.x,v.z,{maxD:300,minV:140});if(!s)return;v.colonyT=totalT+DAYLEN*3;const grp=v.people.filter(p=>!p.elder&&!p.soldier&&!p.shopOwn).slice(-4);if(grp.length<3)return;
  for(const p of grp){removeFromVillage(p,v);p.v=-1;p.job='idle';p.settle=s;p.grp=grp;go(p,s.x+rr(-2,2),s.z+rr(-2,2),'settle',0.5)}s.done=false;s.lord=v.id;v.gold-=100;v.stock.wood=Math.max(0,v.stock.wood-30);
