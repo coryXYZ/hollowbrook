@@ -260,17 +260,29 @@ const lineGeo=new THREE.BufferGeometry();lineGeo.setAttribute('position',new THR
 function endFish(){fishing.st='none';bobber.visible=false;fishLine.visible=false;$('fishui').hidden=true}
 function fishClick(){const f=fishing,p=player;
  if(f.st==='none'){const w=tgt.wat;if(!w||w.t>17){toast('Aim at the water to cast your line.');p.cd=0.4;return}if(w.t<2.2){toast('Aim a little further out.');return}
-  const h=hourNow(),dd=(h>5&&h<8)||(h>17&&h<20);f.st='wait';f.x=w.x;f.z=w.z;f.y=w.y!=null?w.y:waterLevel(w.x,w.z);f.wt=w.wt;f.t=rr(4,12)/(1+rodTier()*0.2)*(dd?0.7:1)*(weather.cur.rain>0.2?0.75:1);swing(0.5);sfx('cast');return}
+  const h=hourNow(),dd=(h>5&&h<8)||(h>17&&h<20);f.st='wait';f.x=w.x;f.z=w.z;f.y=w.y!=null?w.y:waterLevel(w.x,w.z);f.wt=w.wt;f.t=rr(4,12)/(1+rodTier()*0.2)*(dd?0.7:1)*(weather.cur.rain>0.2?0.75:1);swing(0.5);sfx('cast');
+  // the float is flicked out on the forward stroke, flies in an arc with line whirring off the reel, and lands with a plop
+  f.st='cast';f.ct=-0.2;f.cd=0.42+Math.min(w.t,17)*0.032;f.whir=false;return}
+ if(f.st==='cast')return;
  if(f.st==='wait'){endFish();p.cd=0.3;return}
  if(f.st==='bite'){f.st='reel';f.sp=chooseFish(f.wt);f.ten=20;f.prog=0;f.pt=0;f.idle=0;$('fishui').hidden=false;return}}
 function chooseFish(wt){const night=isNight(),rod=rodTier();const cw=inCave&&cd?cd.th.deco:'';const ok=FISH.filter(f=>(f.w==='any'?wt!==3:f.w==='lake'?wt===1:f.w==='river'?wt===2:f.w==='cave'?wt===3:wt===3&&f.w===cw)&&f.s.includes(SEASON)&&(f.t==='any'||(f.t==='night')===night)&&(inCave||((f.b==null||f.b===biomeAt(fishing.x,fishing.z))&&(!f.hi||wsAt(fishing.x,fishing.z)>18||biomeAt(fishing.x,fishing.z)===3))));const L=ok.length?ok:[FISHBY.Perch];
  let tot=0;const w=L.map(f=>{const x=f.r*(f.r<10?1+rod*0.25:1);tot+=x;return x});let q=R()*tot;for(let i=0;i<L.length;i++){q-=w[i];if(q<=0)return L[i]}return L[0]}
-function fishUpdate(dt){const f=fishing;if(f.st==='none')return;const wl=inCave?waterLevel():wsAt(f.x,f.z);
+// rings spreading on the water where something lands
+const ripples=[];{const g=new THREE.RingGeometry(0.82,1,28);g.rotateX(-Math.PI/2);for(let i=0;i<4;i++){const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,fog:true}));m.visible=false;m.renderOrder=6;scene.add(m);ripples.push({m,t:9,d:0})}}
+function ripple(x,y,z){let k=0;for(const r of ripples){if(r.t>1.4){r.t=0;r.d=k*0.22;r.m.position.set(x,y+0.04,z);if(++k>=3)break}}}
+function ripplesTick(dt){for(const r of ripples){if(r.t>1.6){r.m.visible=false;continue}r.t+=dt;const u=(r.t-r.d)/1.1;if(u<=0||u>=1){r.m.visible=false;continue}r.m.visible=true;r.m.scale.setScalar(0.15+u*1.5);r.m.material.opacity=0.6*(1-u)}}
+function fishUpdate(dt){ripplesTick(dt);const f=fishing;if(f.st==='none')return;const wl=inCave?waterLevel():wsAt(f.x,f.z);
  // the river current slowly drags the bobber downstream
  if(!inCave&&f.st!=='none'){const fl=flowAt(f.x,f.z);if(fl&&fl.sp>0.05&&isWaterAt(f.x+fl.x*fl.sp*dt*0.3,f.z+fl.z*fl.sp*dt*0.3)){f.x+=fl.x*fl.sp*dt*0.3;f.z+=fl.z*fl.sp*dt*0.3}}
  const hd=heldDef();if(!hd||hd.tool!=='rod'||Math.hypot(player.x-f.x,player.z-f.z)>22||player.dead){endFish();return}
- bobber.visible=fishLine.visible=true;bobber.position.set(f.x,wl+Math.sin(totalT*3)*0.04-(f.st==='bite'?0.22:f.st==='reel'?0.12+Math.sin(totalT*14)*0.06:0),f.z);
- const tip=vmTool.localToWorld(_v.set(0,1.32,0));const a=lineGeo.attributes.position.array;a[0]=tip.x;a[1]=tip.y;a[2]=tip.z;a[3]=bobber.position.x;a[4]=bobber.position.y+0.1;a[5]=bobber.position.z;lineGeo.attributes.position.needsUpdate=true;
+ const tip=vmTool.localToWorld(_v.set(0,1.32,0));
+ if(f.st==='cast'){f.ct+=dt;const u=clamp(f.ct/f.cd,0,1);bobber.visible=fishLine.visible=f.ct>=0;
+  if(f.ct>=0&&!f.whir){f.whir=true;sfx('reelout');f.sx=tip.x;f.sy=tip.y;f.sz=tip.z}
+  if(f.ct>=0){const e2=1-(1-u)*(1-u)*0.35-0.65*(1-u),arc=(0.6+Math.hypot(f.x-f.sx,f.z-f.sz)*0.16)*4*u*(1-u);bobber.position.set(lerp(f.sx,f.x,e2),lerp(f.sy,wl,u*u)+arc,lerp(f.sz,f.z,e2));bobber.rotation.x=u*9}
+  if(u>=1){f.st='wait';bobber.rotation.x=0;sfx('linehit',f.x,wl,f.z);chips(f.x,wl+0.1,f.z,0xdff4ff,10);ripple(f.x,wl,f.z)}}
+ else{bobber.visible=fishLine.visible=true;bobber.position.set(f.x,wl+Math.sin(totalT*3)*0.04-(f.st==='bite'?0.22:f.st==='reel'?0.12+Math.sin(totalT*14)*0.06:0),f.z)}
+const a=lineGeo.attributes.position.array;a[0]=tip.x;a[1]=tip.y;a[2]=tip.z;a[3]=bobber.position.x;a[4]=bobber.position.y+0.1;a[5]=bobber.position.z;lineGeo.attributes.position.needsUpdate=true;
  if(f.st==='wait'){f.t-=dt;if(f.t<=0){f.st='bite';f.t=1.2;sfx('bite');chips(f.x,wl+0.1,f.z,0xbfe6ff,6)}}
  else if(f.st==='bite'){f.t-=dt;if(f.t<=0){f.st='wait';f.t=rr(4,10);toast('It got away.')}}
  else if(f.st==='reel'){const sp=f.sp,rod=rodTier();f.pt-=dt;if(f.pt<=0){f.pt=rr(0.5,1.6);f.pull=R()<0.45?rr(0.6,1.4)*sp.d:0}

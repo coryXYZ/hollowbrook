@@ -118,8 +118,9 @@ const CR={blob:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs,cy=P.cy||0.8;
   for(const[t]of tips)cr.push([G.cone5,t[0],t[1],t[2],P.cs*0.42,P.cs*0.5,P.cs*0.42,rf(0,6),0,lshade(0.88)])},
  willow:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs;cr.push([lg(rf),top[0],top[1]+0.2,top[2],S*1.5,S*0.55,S*1.5,rf(0,6),0,lshade(1)]);if(hi)clumps(cr,rx,top[0],top[1]+0.2,top[2],S*1.3,0.5,4);
   for(const[t,w]of tips){cr.push([lg(rf),t[0],t[1]+0.15,t[2],S*w*1.05,S*w*0.5,S*w*1.05,rf(0,6),0,lshade(0.92)]);
-   for(let j=0;j<3;j++){const a=rf(0,TAU),d=S*w*rf(0.4,0.85),l=rf(0.9,2.1);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.1,t[2]+Math.sin(a)*d,0.09,l,0.09,a,0,lshade(0.86),[t[0],t[1]-l/2+0.1,t[2]]])}
-   if(hi){clumps(cr,rx,t[0],t[1]+0.15,t[2],S*w*0.9,0.5,2);for(let j=0;j<4;j++){const a=rx(0,TAU),d=S*w*rx(0.45,0.92),l=rx(0.7,2.4);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.1,t[2]+Math.sin(a)*d,0.07,l,0.11,a,0,lshade(rx(0.74,0.96),rx(0,1)<0.3),[t[0],t[1]-l/2+0.1,t[2]]])}}}},
+   // hanging strands start inside the leaf clump above them (and stay hooked to it when the crown thins in fall)
+   for(let j=0;j<3;j++){const a=rf(0,TAU),d=S*w*rf(0.15,0.55),l=rf(0.9,2.1);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.22,t[2]+Math.sin(a)*d,0.09,l,0.09,a,0,lshade(0.86),[t[0],t[1]+0.22,t[2]]])}
+   if(hi){clumps(cr,rx,t[0],t[1]+0.15,t[2],S*w*0.9,0.5,2);for(let j=0;j<4;j++){const a=rx(0,TAU),d=S*w*rx(0.15,0.6),l=rx(0.7,2.4);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.22,t[2]+Math.sin(a)*d,0.07,l,0.11,a,0,lshade(rx(0.74,0.96),rx(0,1)<0.3),[t[0],t[1]+0.22,t[2]]])}}}},
  flat:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs;for(const[t,w]of tips){cr.push([G.cyl8,t[0],t[1]+0.12,t[2],S*w*rf(0.9,1.2),S*0.2,S*w*rf(0.9,1.2),rf(0,6),0,lshade(0.92)]);
    if(hi)for(let j=0;j<3;j++){const a=rx(0,TAU),d=S*w*rx(0.6,1),q=S*w*rx(0.4,0.6);cr.push([lg(rx),t[0]+Math.cos(a)*d,t[1]+0.12+rx(-0.1,0.22),t[2]+Math.sin(a)*d,q,S*0.2,q,rx(0,6),0,lshade(rx(0.8,1),rx(0,1)<0.3),[t[0],t[1]+0.12,t[2]]])}}
   cr.push([G.cyl8,top[0],top[1]+0.3,top[2],S*1.1,S*0.22,S*1.1,0,0,lshade(1)]);if(hi)clumps(cr,rx,top[0],top[1]+0.34,top[2],S*0.9,0.25,4)}};
@@ -506,12 +507,14 @@ void main(){vec3 wp=(modelMatrix*vec4(position,1.0)).xyz;vFl=wp.xz;vec2 uv=(wp.x
  vec4 lq=texture2D(uLvl,uv);wp.y+=(floor(lq.r*255.0+0.5)*256.0+floor(lq.g*255.0+0.5))/65535.0*128.0-8.0;
  vRC=uReflMat*vec4(wp,1.0);
  float dep=max(0.0,4.0-texture2D(uDepth,uv).r*5.0);
+ // the sea: low rollers travel in toward the beach and the waterline runs a little way up the sand and back
+ if(lq.b>0.5){float nzs=sin(wp.x*0.11)*sin(wp.z*0.09)*3.0;float ph=dep*5.5+uTime*1.1+nzs;wp.y+=pow(max(0.0,sin(ph)),2.0)*0.075*smoothstep(2.2,0.35,dep)*smoothstep(0.0,0.25,dep)+0.06*sin(uTime*0.9+nzs)*smoothstep(1.2,0.0,dep);}
  float att=uGeo*uAmp*smoothstep(0.2,1.1,dep)*(1.0-smoothstep(76.0,94.0,max(abs(wp.x-uO.x),abs(wp.z-uO.y))));
  if(att>0.001){vec2 p=wp.xz;vec3 d=vec3(0.0);GV(0.80,0.60,7.0,0.045,0.55) GV(-0.35,0.94,4.3,0.030,0.6) wp+=d*att;}
  vWP=wp;vec4 mvPosition=viewMatrix*vec4(wp,1.0);gl_Position=projectionMatrix*mvPosition;
  #include <fog_vertex>
 }`;
-const W_FS=`uniform sampler2D uDepth;uniform vec2 uO;uniform float uSz;uniform float uTN;uniform float uHole;uniform vec2 uHO;
+const W_FS=`uniform sampler2D uDepth;uniform sampler2D uLvl;uniform vec2 uO;uniform float uSz;uniform float uTN;uniform float uHole;uniform vec2 uHO;
 varying vec3 vWP;varying vec2 vFl;varying vec4 vRC;
 #include <fog_pars_fragment>
 `+W_SHADE+`
@@ -523,6 +526,10 @@ void main(){vec2 duv=(vFl-uO)/uSz+0.5+0.5/uTN;vec4 dq=texture2D(uDepth,duv);if(d
  float fn=vn(vFl*1.6+vec2(uTime*0.22,-uTime*0.17));float edge=(1.0-smoothstep(0.02,0.13,depth+(fn-0.5)*0.07))*(0.45+0.55*fn);
  float ringPos=0.34+0.1*sin(uTime*1.3+fn*3.0);float ring=(1.0-smoothstep(0.02,0.06,abs(depth-ringPos)))*smoothstep(0.38,0.62,fn);
  float foam=clamp(edge*0.75+ring*0.4,0.0,1.0)*dfw;
+ // surf: each roller grows a foam crest as it reaches the shallows and spills onto the beach
+ if(texture2D(uLvl,duv).b>0.5){float nzs=sin(vFl.x*0.11)*sin(vFl.y*0.09)*3.0;float ph=depth*5.5+uTime*1.1+nzs;float crest=pow(max(0.0,sin(ph)),7.0);
+  float surf=crest*smoothstep(1.7,0.2,depth)*(0.5+0.5*vn(vFl*0.9+vec2(uTime*0.3,0.0)))+(1.0-smoothstep(0.0,0.22,depth))*(0.35+0.3*sin(uTime*0.9+nzs));
+  foam=clamp(foam+surf*(1.0-smoothstep(120.0,260.0,distance(vWP.xz,uP.xz))),0.0,1.0);}
  gl_FragColor=shadeWater(vWP,N,depth,vRC,foam);
  #include <fog_fragment>
 }`;
@@ -560,7 +567,7 @@ function fillWTex(T,ox,oz,sz){const n=T.n,st=sz/n,lv=T.lv,px=T.px;let nd=1e9,nl=
  let a=lv,b=T.tmp;for(let p=0;p<3;p++){for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*n+i;let v=a[q];if(v<-1e8){if(i>0)v=Math.max(v,a[q-1]);if(i<n-1)v=Math.max(v,a[q+1]);if(j>0)v=Math.max(v,a[q-n]);if(j<n-1)v=Math.max(v,a[q+n]);if(v>-1e8)px[q]=p===0?190:p===1?120:55}b[q]=v}const t=a;a=b;b=t}
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*n+i,o=q*4,l=a[q]>-1e8?a[q]:0,x=ox-sz/2+i*st,z=oz-sz/2+j*st;
   T.dd[o]=Math.round(clamp((getH(x,z)-l+4)/5,0,1)*255);T.dd[o+1]=px[q]===255?255:0;T.dd[o+2]=px[q];T.dd[o+3]=255;
-  const e=Math.round(clamp((l+8)/128,0,1)*65535);T.ld[o]=e>>8;T.ld[o+1]=e&255;T.ld[o+2]=0;T.ld[o+3]=255}
+  const e=Math.round(clamp((l+8)/128,0,1)*65535);T.ld[o]=e>>8;T.ld[o+1]=e&255;T.ld[o+2]=px[q]&&SEA[vK(x,z)]?255:0;T.ld[o+3]=255}
  T.t.needsUpdate=true;T.l.needsUpdate=true}
 let wOX=NaN,wOZ=NaN,wOX2=NaN,wOZ2=NaN,wetT=0,rvNear=null;const wet={lvl:null,caus:{value:0},rain:{value:0}};
 function updateWater(t,px,pz,amp){const ox=Math.round(px/6)*6,oz=Math.round(pz/6)*6,ox2=Math.round(px/20)*20,oz2=Math.round(pz/20)*20;

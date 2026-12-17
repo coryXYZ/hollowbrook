@@ -131,7 +131,8 @@ function genRows(j0,j1){
    if(d<rA){const nd=d/rA,bed=lv-0.6-3.4*(1-nd*nd)*(0.8+0.4*noise(x/18+l.s,z/18));if(bed<h)h=bed;wt=1;ws=lv}else if(d<rA+12)h=Math.min(h,lerp(lv+0.5,h,smooth(0,1,(d-rA)/12)))}
   for(const rv of rivers){if(x<rv.bb[0]||x>rv.bb[2]||z<rv.bb[1]||z>rv.bb[3])continue;const q=riverNear(rv,x,z),s=lerp(rv.S[q.i],rv.S[q.i+1],q.t),w=lerp(rv.W[q.i],rv.W[q.i+1],q.t)*(0.86+0.28*noise(x/13+rv.id*5,z/13)),d=q.d;
    if(d<w){const bed=s-0.5-1.7*(1-(d/w)**2);h=Math.min(h,bed);if(!wt){wt=2;ws=s;fl=(rv.id<<16)|q.i}}else if(d<w+10){// banks: always a lip above the water, cut down from higher ground or built up as a levee where the land falls away
-    const t=(d-w)/10,bank=s+0.65+(noise(x/5,z/5)-0.5)*0.3;h=h>bank?lerp(bank,h,smooth(0.05,1,t)):lerp(bank,h,smooth(0.42,1,t))}}
+    const t=(d-w)/10,bank=s+0.65+(noise(x/5,z/5)-0.5)*0.3;// never inside a lake or the sea: a river mouth must stay open water
+    if(h>bank)h=lerp(bank,h,smooth(0.05,1,t));else if(!wt&&h>-0.05)h=lerp(bank,h,smooth(0.42,1,t))}}
   const k=j*GN+i;if(!wt&&h<-0.05&&Math.hypot(x,z)>coastR(x,z)-9){wt=1;ws=0;SEA[k]=1}H[k]=h;WT[k]=wt;WS[k]=ws;FLOW[k]=fl}}
 }
 

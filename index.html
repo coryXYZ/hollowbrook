@@ -355,7 +355,8 @@ function genRows(j0,j1){
    if(d<rA){const nd=d/rA,bed=lv-0.6-3.4*(1-nd*nd)*(0.8+0.4*noise(x/18+l.s,z/18));if(bed<h)h=bed;wt=1;ws=lv}else if(d<rA+12)h=Math.min(h,lerp(lv+0.5,h,smooth(0,1,(d-rA)/12)))}
   for(const rv of rivers){if(x<rv.bb[0]||x>rv.bb[2]||z<rv.bb[1]||z>rv.bb[3])continue;const q=riverNear(rv,x,z),s=lerp(rv.S[q.i],rv.S[q.i+1],q.t),w=lerp(rv.W[q.i],rv.W[q.i+1],q.t)*(0.86+0.28*noise(x/13+rv.id*5,z/13)),d=q.d;
    if(d<w){const bed=s-0.5-1.7*(1-(d/w)**2);h=Math.min(h,bed);if(!wt){wt=2;ws=s;fl=(rv.id<<16)|q.i}}else if(d<w+10){// banks: always a lip above the water, cut down from higher ground or built up as a levee where the land falls away
-    const t=(d-w)/10,bank=s+0.65+(noise(x/5,z/5)-0.5)*0.3;h=h>bank?lerp(bank,h,smooth(0.05,1,t)):lerp(bank,h,smooth(0.42,1,t))}}
+    const t=(d-w)/10,bank=s+0.65+(noise(x/5,z/5)-0.5)*0.3;// never inside a lake or the sea: a river mouth must stay open water
+    if(h>bank)h=lerp(bank,h,smooth(0.05,1,t));else if(!wt&&h>-0.05)h=lerp(bank,h,smooth(0.42,1,t))}}
   const k=j*GN+i;if(!wt&&h<-0.05&&Math.hypot(x,z)>coastR(x,z)-9){wt=1;ws=0;SEA[k]=1}H[k]=h;WT[k]=wt;WS[k]=ws;FLOW[k]=fl}}
 }
 
@@ -578,8 +579,9 @@ const CR={blob:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs,cy=P.cy||0.8;
   for(const[t]of tips)cr.push([G.cone5,t[0],t[1],t[2],P.cs*0.42,P.cs*0.5,P.cs*0.42,rf(0,6),0,lshade(0.88)])},
  willow:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs;cr.push([lg(rf),top[0],top[1]+0.2,top[2],S*1.5,S*0.55,S*1.5,rf(0,6),0,lshade(1)]);if(hi)clumps(cr,rx,top[0],top[1]+0.2,top[2],S*1.3,0.5,4);
   for(const[t,w]of tips){cr.push([lg(rf),t[0],t[1]+0.15,t[2],S*w*1.05,S*w*0.5,S*w*1.05,rf(0,6),0,lshade(0.92)]);
-   for(let j=0;j<3;j++){const a=rf(0,TAU),d=S*w*rf(0.4,0.85),l=rf(0.9,2.1);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.1,t[2]+Math.sin(a)*d,0.09,l,0.09,a,0,lshade(0.86),[t[0],t[1]-l/2+0.1,t[2]]])}
-   if(hi){clumps(cr,rx,t[0],t[1]+0.15,t[2],S*w*0.9,0.5,2);for(let j=0;j<4;j++){const a=rx(0,TAU),d=S*w*rx(0.45,0.92),l=rx(0.7,2.4);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.1,t[2]+Math.sin(a)*d,0.07,l,0.11,a,0,lshade(rx(0.74,0.96),rx(0,1)<0.3),[t[0],t[1]-l/2+0.1,t[2]]])}}}},
+   // hanging strands start inside the leaf clump above them (and stay hooked to it when the crown thins in fall)
+   for(let j=0;j<3;j++){const a=rf(0,TAU),d=S*w*rf(0.15,0.55),l=rf(0.9,2.1);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.22,t[2]+Math.sin(a)*d,0.09,l,0.09,a,0,lshade(0.86),[t[0],t[1]+0.22,t[2]]])}
+   if(hi){clumps(cr,rx,t[0],t[1]+0.15,t[2],S*w*0.9,0.5,2);for(let j=0;j<4;j++){const a=rx(0,TAU),d=S*w*rx(0.15,0.6),l=rx(0.7,2.4);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.22,t[2]+Math.sin(a)*d,0.07,l,0.11,a,0,lshade(rx(0.74,0.96),rx(0,1)<0.3),[t[0],t[1]+0.22,t[2]]])}}}},
  flat:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs;for(const[t,w]of tips){cr.push([G.cyl8,t[0],t[1]+0.12,t[2],S*w*rf(0.9,1.2),S*0.2,S*w*rf(0.9,1.2),rf(0,6),0,lshade(0.92)]);
    if(hi)for(let j=0;j<3;j++){const a=rx(0,TAU),d=S*w*rx(0.6,1),q=S*w*rx(0.4,0.6);cr.push([lg(rx),t[0]+Math.cos(a)*d,t[1]+0.12+rx(-0.1,0.22),t[2]+Math.sin(a)*d,q,S*0.2,q,rx(0,6),0,lshade(rx(0.8,1),rx(0,1)<0.3),[t[0],t[1]+0.12,t[2]]])}}
   cr.push([G.cyl8,top[0],top[1]+0.3,top[2],S*1.1,S*0.22,S*1.1,0,0,lshade(1)]);if(hi)clumps(cr,rx,top[0],top[1]+0.34,top[2],S*0.9,0.25,4)}};
@@ -966,12 +968,14 @@ void main(){vec3 wp=(modelMatrix*vec4(position,1.0)).xyz;vFl=wp.xz;vec2 uv=(wp.x
  vec4 lq=texture2D(uLvl,uv);wp.y+=(floor(lq.r*255.0+0.5)*256.0+floor(lq.g*255.0+0.5))/65535.0*128.0-8.0;
  vRC=uReflMat*vec4(wp,1.0);
  float dep=max(0.0,4.0-texture2D(uDepth,uv).r*5.0);
+ // the sea: low rollers travel in toward the beach and the waterline runs a little way up the sand and back
+ if(lq.b>0.5){float nzs=sin(wp.x*0.11)*sin(wp.z*0.09)*3.0;float ph=dep*5.5+uTime*1.1+nzs;wp.y+=pow(max(0.0,sin(ph)),2.0)*0.075*smoothstep(2.2,0.35,dep)*smoothstep(0.0,0.25,dep)+0.06*sin(uTime*0.9+nzs)*smoothstep(1.2,0.0,dep);}
  float att=uGeo*uAmp*smoothstep(0.2,1.1,dep)*(1.0-smoothstep(76.0,94.0,max(abs(wp.x-uO.x),abs(wp.z-uO.y))));
  if(att>0.001){vec2 p=wp.xz;vec3 d=vec3(0.0);GV(0.80,0.60,7.0,0.045,0.55) GV(-0.35,0.94,4.3,0.030,0.6) wp+=d*att;}
  vWP=wp;vec4 mvPosition=viewMatrix*vec4(wp,1.0);gl_Position=projectionMatrix*mvPosition;
  #include <fog_vertex>
 }`;
-const W_FS=`uniform sampler2D uDepth;uniform vec2 uO;uniform float uSz;uniform float uTN;uniform float uHole;uniform vec2 uHO;
+const W_FS=`uniform sampler2D uDepth;uniform sampler2D uLvl;uniform vec2 uO;uniform float uSz;uniform float uTN;uniform float uHole;uniform vec2 uHO;
 varying vec3 vWP;varying vec2 vFl;varying vec4 vRC;
 #include <fog_pars_fragment>
 `+W_SHADE+`
@@ -983,6 +987,10 @@ void main(){vec2 duv=(vFl-uO)/uSz+0.5+0.5/uTN;vec4 dq=texture2D(uDepth,duv);if(d
  float fn=vn(vFl*1.6+vec2(uTime*0.22,-uTime*0.17));float edge=(1.0-smoothstep(0.02,0.13,depth+(fn-0.5)*0.07))*(0.45+0.55*fn);
  float ringPos=0.34+0.1*sin(uTime*1.3+fn*3.0);float ring=(1.0-smoothstep(0.02,0.06,abs(depth-ringPos)))*smoothstep(0.38,0.62,fn);
  float foam=clamp(edge*0.75+ring*0.4,0.0,1.0)*dfw;
+ // surf: each roller grows a foam crest as it reaches the shallows and spills onto the beach
+ if(texture2D(uLvl,duv).b>0.5){float nzs=sin(vFl.x*0.11)*sin(vFl.y*0.09)*3.0;float ph=depth*5.5+uTime*1.1+nzs;float crest=pow(max(0.0,sin(ph)),7.0);
+  float surf=crest*smoothstep(1.7,0.2,depth)*(0.5+0.5*vn(vFl*0.9+vec2(uTime*0.3,0.0)))+(1.0-smoothstep(0.0,0.22,depth))*(0.35+0.3*sin(uTime*0.9+nzs));
+  foam=clamp(foam+surf*(1.0-smoothstep(120.0,260.0,distance(vWP.xz,uP.xz))),0.0,1.0);}
  gl_FragColor=shadeWater(vWP,N,depth,vRC,foam);
  #include <fog_fragment>
 }`;
@@ -1020,7 +1028,7 @@ function fillWTex(T,ox,oz,sz){const n=T.n,st=sz/n,lv=T.lv,px=T.px;let nd=1e9,nl=
  let a=lv,b=T.tmp;for(let p=0;p<3;p++){for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*n+i;let v=a[q];if(v<-1e8){if(i>0)v=Math.max(v,a[q-1]);if(i<n-1)v=Math.max(v,a[q+1]);if(j>0)v=Math.max(v,a[q-n]);if(j<n-1)v=Math.max(v,a[q+n]);if(v>-1e8)px[q]=p===0?190:p===1?120:55}b[q]=v}const t=a;a=b;b=t}
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*n+i,o=q*4,l=a[q]>-1e8?a[q]:0,x=ox-sz/2+i*st,z=oz-sz/2+j*st;
   T.dd[o]=Math.round(clamp((getH(x,z)-l+4)/5,0,1)*255);T.dd[o+1]=px[q]===255?255:0;T.dd[o+2]=px[q];T.dd[o+3]=255;
-  const e=Math.round(clamp((l+8)/128,0,1)*65535);T.ld[o]=e>>8;T.ld[o+1]=e&255;T.ld[o+2]=0;T.ld[o+3]=255}
+  const e=Math.round(clamp((l+8)/128,0,1)*65535);T.ld[o]=e>>8;T.ld[o+1]=e&255;T.ld[o+2]=px[q]&&SEA[vK(x,z)]?255:0;T.ld[o+3]=255}
  T.t.needsUpdate=true;T.l.needsUpdate=true}
 let wOX=NaN,wOZ=NaN,wOX2=NaN,wOZ2=NaN,wetT=0,rvNear=null;const wet={lvl:null,caus:{value:0},rain:{value:0}};
 function updateWater(t,px,pz,amp){const ox=Math.round(px/6)*6,oz=Math.round(pz/6)*6,ox2=Math.round(px/20)*20,oz2=Math.round(pz/20)*20;
@@ -2319,6 +2327,9 @@ const SND={
  splash:(d,t)=>{nz(d,t,{ft:'lowpass',f0:3500,f1:450,Q:0.7,dur:0.45,vol:0.5,c:'w'});for(let i=0;i<5;i++)tone(d,t+0.05+R()*0.3,{f0:rr(500,1100),f1:rr(1200,2000),dur:0.05,vol:0.06})},
  plop:(d,t)=>{tone(d,t,{f0:700,f1:220,dur:0.1,vol:0.3});nz(d,t,{ft:'lowpass',f0:1800,f1:400,Q:0.7,dur:0.18,vol:0.18})},
  bite:(d,t)=>{SND.plop(d,t);SND.plop(d,t+0.18)},
+ // line running off the reel: a quick fading ratchet whirr; then the float landing: a plop with a little splash
+ reelout:(d,t)=>{for(let i=0;i<26;i++)nz(d,t+i*0.024,{ft:'bandpass',f0:2400+i*55,Q:7,dur:0.013,vol:0.055*(1-i/30)});nz(d,t,{ft:'highpass',f0:3000,Q:0.7,dur:0.55,vol:0.03,a:0.1,c:'p'})},
+ linehit:(d,t)=>{SND.plop(d,t);nz(d,t+0.01,{ft:'lowpass',f0:2600,f1:700,Q:0.8,dur:0.22,vol:0.2,c:'w'});tone(d,t+0.06,{f0:900,f1:1500,dur:0.05,vol:0.05})},
  catch:(d,t)=>{SND.splash(d,t);for(let i=0;i<6;i++)nz(d,t+0.3+i*0.07,{ft:'lowpass',f0:2500,Q:0.8,dur:0.05,vol:0.18,c:'p'})},
  thunder:(d,t)=>{nz(d,t,{ft:'highpass',f0:1500,Q:0.5,dur:0.25,vol:0.4});nz(d,t+0.05,{ft:'lowpass',f0:420,f1:80,gl:3,Q:0.6,dur:rr(3.5,5.5),vol:0.9,a:0.12,c:'b'});for(let i=0;i<4;i++)nz(d,t+0.5+R()*2.5,{ft:'lowpass',f0:200,Q:0.7,dur:1.2,vol:0.5,a:0.2,c:'b'})},
  treecrack:(d,t)=>{// a sharp crack, then wood fibres groaning and snapping faster and faster as the trunk leans, then the crown rushing through the air
@@ -2786,17 +2797,29 @@ const lineGeo=new THREE.BufferGeometry();lineGeo.setAttribute('position',new THR
 function endFish(){fishing.st='none';bobber.visible=false;fishLine.visible=false;$('fishui').hidden=true}
 function fishClick(){const f=fishing,p=player;
  if(f.st==='none'){const w=tgt.wat;if(!w||w.t>17){toast('Aim at the water to cast your line.');p.cd=0.4;return}if(w.t<2.2){toast('Aim a little further out.');return}
-  const h=hourNow(),dd=(h>5&&h<8)||(h>17&&h<20);f.st='wait';f.x=w.x;f.z=w.z;f.y=w.y!=null?w.y:waterLevel(w.x,w.z);f.wt=w.wt;f.t=rr(4,12)/(1+rodTier()*0.2)*(dd?0.7:1)*(weather.cur.rain>0.2?0.75:1);swing(0.5);sfx('cast');return}
+  const h=hourNow(),dd=(h>5&&h<8)||(h>17&&h<20);f.st='wait';f.x=w.x;f.z=w.z;f.y=w.y!=null?w.y:waterLevel(w.x,w.z);f.wt=w.wt;f.t=rr(4,12)/(1+rodTier()*0.2)*(dd?0.7:1)*(weather.cur.rain>0.2?0.75:1);swing(0.5);sfx('cast');
+  // the float is flicked out on the forward stroke, flies in an arc with line whirring off the reel, and lands with a plop
+  f.st='cast';f.ct=-0.2;f.cd=0.42+Math.min(w.t,17)*0.032;f.whir=false;return}
+ if(f.st==='cast')return;
  if(f.st==='wait'){endFish();p.cd=0.3;return}
  if(f.st==='bite'){f.st='reel';f.sp=chooseFish(f.wt);f.ten=20;f.prog=0;f.pt=0;f.idle=0;$('fishui').hidden=false;return}}
 function chooseFish(wt){const night=isNight(),rod=rodTier();const cw=inCave&&cd?cd.th.deco:'';const ok=FISH.filter(f=>(f.w==='any'?wt!==3:f.w==='lake'?wt===1:f.w==='river'?wt===2:f.w==='cave'?wt===3:wt===3&&f.w===cw)&&f.s.includes(SEASON)&&(f.t==='any'||(f.t==='night')===night)&&(inCave||((f.b==null||f.b===biomeAt(fishing.x,fishing.z))&&(!f.hi||wsAt(fishing.x,fishing.z)>18||biomeAt(fishing.x,fishing.z)===3))));const L=ok.length?ok:[FISHBY.Perch];
  let tot=0;const w=L.map(f=>{const x=f.r*(f.r<10?1+rod*0.25:1);tot+=x;return x});let q=R()*tot;for(let i=0;i<L.length;i++){q-=w[i];if(q<=0)return L[i]}return L[0]}
-function fishUpdate(dt){const f=fishing;if(f.st==='none')return;const wl=inCave?waterLevel():wsAt(f.x,f.z);
+// rings spreading on the water where something lands
+const ripples=[];{const g=new THREE.RingGeometry(0.82,1,28);g.rotateX(-Math.PI/2);for(let i=0;i<4;i++){const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,fog:true}));m.visible=false;m.renderOrder=6;scene.add(m);ripples.push({m,t:9,d:0})}}
+function ripple(x,y,z){let k=0;for(const r of ripples){if(r.t>1.4){r.t=0;r.d=k*0.22;r.m.position.set(x,y+0.04,z);if(++k>=3)break}}}
+function ripplesTick(dt){for(const r of ripples){if(r.t>1.6){r.m.visible=false;continue}r.t+=dt;const u=(r.t-r.d)/1.1;if(u<=0||u>=1){r.m.visible=false;continue}r.m.visible=true;r.m.scale.setScalar(0.15+u*1.5);r.m.material.opacity=0.6*(1-u)}}
+function fishUpdate(dt){ripplesTick(dt);const f=fishing;if(f.st==='none')return;const wl=inCave?waterLevel():wsAt(f.x,f.z);
  // the river current slowly drags the bobber downstream
  if(!inCave&&f.st!=='none'){const fl=flowAt(f.x,f.z);if(fl&&fl.sp>0.05&&isWaterAt(f.x+fl.x*fl.sp*dt*0.3,f.z+fl.z*fl.sp*dt*0.3)){f.x+=fl.x*fl.sp*dt*0.3;f.z+=fl.z*fl.sp*dt*0.3}}
  const hd=heldDef();if(!hd||hd.tool!=='rod'||Math.hypot(player.x-f.x,player.z-f.z)>22||player.dead){endFish();return}
- bobber.visible=fishLine.visible=true;bobber.position.set(f.x,wl+Math.sin(totalT*3)*0.04-(f.st==='bite'?0.22:f.st==='reel'?0.12+Math.sin(totalT*14)*0.06:0),f.z);
- const tip=vmTool.localToWorld(_v.set(0,1.32,0));const a=lineGeo.attributes.position.array;a[0]=tip.x;a[1]=tip.y;a[2]=tip.z;a[3]=bobber.position.x;a[4]=bobber.position.y+0.1;a[5]=bobber.position.z;lineGeo.attributes.position.needsUpdate=true;
+ const tip=vmTool.localToWorld(_v.set(0,1.32,0));
+ if(f.st==='cast'){f.ct+=dt;const u=clamp(f.ct/f.cd,0,1);bobber.visible=fishLine.visible=f.ct>=0;
+  if(f.ct>=0&&!f.whir){f.whir=true;sfx('reelout');f.sx=tip.x;f.sy=tip.y;f.sz=tip.z}
+  if(f.ct>=0){const e2=1-(1-u)*(1-u)*0.35-0.65*(1-u),arc=(0.6+Math.hypot(f.x-f.sx,f.z-f.sz)*0.16)*4*u*(1-u);bobber.position.set(lerp(f.sx,f.x,e2),lerp(f.sy,wl,u*u)+arc,lerp(f.sz,f.z,e2));bobber.rotation.x=u*9}
+  if(u>=1){f.st='wait';bobber.rotation.x=0;sfx('linehit',f.x,wl,f.z);chips(f.x,wl+0.1,f.z,0xdff4ff,10);ripple(f.x,wl,f.z)}}
+ else{bobber.visible=fishLine.visible=true;bobber.position.set(f.x,wl+Math.sin(totalT*3)*0.04-(f.st==='bite'?0.22:f.st==='reel'?0.12+Math.sin(totalT*14)*0.06:0),f.z)}
+const a=lineGeo.attributes.position.array;a[0]=tip.x;a[1]=tip.y;a[2]=tip.z;a[3]=bobber.position.x;a[4]=bobber.position.y+0.1;a[5]=bobber.position.z;lineGeo.attributes.position.needsUpdate=true;
  if(f.st==='wait'){f.t-=dt;if(f.t<=0){f.st='bite';f.t=1.2;sfx('bite');chips(f.x,wl+0.1,f.z,0xbfe6ff,6)}}
  else if(f.st==='bite'){f.t-=dt;if(f.t<=0){f.st='wait';f.t=rr(4,10);toast('It got away.')}}
  else if(f.st==='reel'){const sp=f.sp,rod=rodTier();f.pt-=dt;if(f.pt<=0){f.pt=rr(0.5,1.6);f.pull=R()<0.45?rr(0.6,1.4)*sp.d:0}

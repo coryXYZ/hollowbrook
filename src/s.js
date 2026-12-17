@@ -58,6 +58,9 @@ const SND={
  splash:(d,t)=>{nz(d,t,{ft:'lowpass',f0:3500,f1:450,Q:0.7,dur:0.45,vol:0.5,c:'w'});for(let i=0;i<5;i++)tone(d,t+0.05+R()*0.3,{f0:rr(500,1100),f1:rr(1200,2000),dur:0.05,vol:0.06})},
  plop:(d,t)=>{tone(d,t,{f0:700,f1:220,dur:0.1,vol:0.3});nz(d,t,{ft:'lowpass',f0:1800,f1:400,Q:0.7,dur:0.18,vol:0.18})},
  bite:(d,t)=>{SND.plop(d,t);SND.plop(d,t+0.18)},
+ // line running off the reel: a quick fading ratchet whirr; then the float landing: a plop with a little splash
+ reelout:(d,t)=>{for(let i=0;i<26;i++)nz(d,t+i*0.024,{ft:'bandpass',f0:2400+i*55,Q:7,dur:0.013,vol:0.055*(1-i/30)});nz(d,t,{ft:'highpass',f0:3000,Q:0.7,dur:0.55,vol:0.03,a:0.1,c:'p'})},
+ linehit:(d,t)=>{SND.plop(d,t);nz(d,t+0.01,{ft:'lowpass',f0:2600,f1:700,Q:0.8,dur:0.22,vol:0.2,c:'w'});tone(d,t+0.06,{f0:900,f1:1500,dur:0.05,vol:0.05})},
  catch:(d,t)=>{SND.splash(d,t);for(let i=0;i<6;i++)nz(d,t+0.3+i*0.07,{ft:'lowpass',f0:2500,Q:0.8,dur:0.05,vol:0.18,c:'p'})},
  thunder:(d,t)=>{nz(d,t,{ft:'highpass',f0:1500,Q:0.5,dur:0.25,vol:0.4});nz(d,t+0.05,{ft:'lowpass',f0:420,f1:80,gl:3,Q:0.6,dur:rr(3.5,5.5),vol:0.9,a:0.12,c:'b'});for(let i=0;i<4;i++)nz(d,t+0.5+R()*2.5,{ft:'lowpass',f0:200,Q:0.7,dur:1.2,vol:0.5,a:0.2,c:'b'})},
  treecrack:(d,t)=>{// a sharp crack, then wood fibres groaning and snapping faster and faster as the trunk leans, then the crown rushing through the air
