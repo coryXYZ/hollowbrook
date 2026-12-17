@@ -167,7 +167,8 @@ function completeSite(s,v){s.prog=1;s.funded=true;v.sites=v.sites.filter(o=>o!==
 function go(n,x,z,act,t){n.tx=x;n.tz=z;n.act=act;n.at=t;n.st='go';n.best=1e9;n.stuck=0;n.path=null;n.pi=0;n.retry=0;if(!n.pq){n.pq=true;pathQ.push(n)}}
 function release(n){if(n.tgt&&n.tgt.res)n.tgt.res=0;n.tgt=null}
 function stepToward(n,dt,sp){const dx=n.tx-n.x,dz=n.tz-n.z,d=Math.hypot(dx,dz);if(d<0.05)return d;let a=Math.atan2(dx,dz);const tw=waterType(n.tx,n.tz)>0;
- for(const off of[0,0.7,-0.7,1.4,-1.4,2.1,-2.1]){const b=a+off*n.side;if(tw&&off===0)break;{const lx=n.x+Math.sin(b)*2.2,lz=n.z+Math.cos(b)*2.2;if(getH(lx,lz)>wsAt(lx,lz)-0.35){a=b;break}}}
+ for(const off of[0,0.7,-0.7,1.4,-1.4,2.1,-2.1]){const b=a+off*n.side;if(tw&&off===0)break;{const lx=n.x+Math.sin(b)*2.2,lz=n.z+Math.cos(b)*2.2;if(getH(lx,lz)>wsAt(lx,lz)-0.35&&!tooSteep(n.x,n.z,Math.sin(b),Math.cos(b))){a=b;break}}}
+ if(tooSteep(n.x,n.z,Math.sin(a),Math.cos(a)))return d;
  const s=Math.min(sp*dt,d);n.x+=Math.sin(a)*s;n.z+=Math.cos(a)*s;n.ry=a;n.walk+=s*2.4;return d}
 function wander(n,v,r){go(n,v.x+rr(-r,r),v.z+rr(-r,r),'rest',rr(2,6))}
 function nearestEnemy(x,z,r){let b=null,bd=r;for(const e of enemies){if(e.dying||e.burn)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<bd){bd=d;b=e}}return b}
@@ -249,7 +250,7 @@ function enemyUpdate(e,dt){if(e.dying){e.dying+=dt;if(e.dying>0.8)e.gone=true;re
  if(tx===null){e.t-=dt;if(e.t<=0){e.t=rr(3,7);e.tx=e.home.x+rr(-25,25);e.tz=e.home.z+rr(-25,25)}tx=e.tx;tz=e.tz}
  const dx=tx-e.x,dz=tz-e.z,d=Math.hypot(dx,dz);
  if(tg&&d<1.8){e.ry=Math.atan2(dx,dz);if(e.atk<=0){e.atk=1.1;if(tg==='p')hurtPlayer(e.dmg||9);else{tg.hp-=e.dmg||9;tg.say='Help!';tg.sayT=2;if(tg.hp<=0)killNPC(tg)}}}
- else if(d>0.3){const sp=tg?(e.sp||5.2):2;e.x+=dx/d*sp*dt;e.z+=dz/d*sp*dt;e.ry=Math.atan2(dx,dz);e.walk+=dt*sp*2.5}
+ else if(d>0.3&&!tooSteep(e.x,e.z,dx/d,dz/d)){const sp=tg?(e.sp||5.2):2;e.x+=dx/d*sp*dt;e.z+=dz/d*sp*dt;e.ry=Math.atan2(dx,dz);e.walk+=dt*sp*2.5}
  if(e.kx||e.kz){e.x+=e.kx*dt;e.z+=e.kz*dt;e.kx*=0.88;e.kz*=0.88;if(Math.abs(e.kx)<0.05){e.kx=0;e.kz=0}}
  e.y=Math.max(getH(e.x,e.z),wsAt(e.x,e.z)-0.8)}
 
@@ -286,7 +287,7 @@ const hK=new Int32Array(1<<18),hP=new Float32Array(1<<18);let hN=0;
 function hPush(k,p){if(hN>=hK.length)return;let i=hN++;while(i>0){const q=(i-1)>>1;if(hP[q]<=p)break;hK[i]=hK[q];hP[i]=hP[q];i=q}hK[i]=k;hP[i]=p}
 function hPop(){const top=hK[0],k=hK[--hN],p=hP[hN];let i=0;for(;;){let c=i*2+1;if(c>=hN)break;if(c+1<hN&&hP[c+1]<hP[c])c++;if(hP[c]>=p)break;hK[i]=hK[c];hP[i]=hP[c];i=c}hK[i]=k;hP[i]=p;return top}
 function navCost(k){if(BRIDGE.has(k))return 0.8;const a=H[k],b=H[k+1],c=H[k+GN],d=H[k+GN+1],mx=Math.max(a,b,c,d),mn=Math.min(a,b,c,d),av=(a+b+c+d)*0.25,dep=Math.max(WS[k],WS[k+1],WS[k+GN],WS[k+GN+1])-av;
- if(mx-mn>3.4||dep>1.9)return -1;const o=OCC[k];if(o===1||o===7)return -1;if(o===4){const f=FENCE.get(k);if(f&&f.built&&!f.gate)return -1}if(TOCC[k])return -1;
+ if(mx-mn>2.8||dep>1.9)return -1;const o=OCC[k];if(o===1||o===7)return -1;if(o===4){const f=FENCE.get(k);if(f&&f.built&&!f.gate)return -1}if(TOCC[k])return -1;
  let cst=1+(mx-mn)*0.5;if(dep>0.1)cst+=6;if(o===3)cst*=0.75;return cst}
 const NB=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.4142],[1,-1,1.4142],[-1,1,1.4142],[-1,-1,1.4142]];
 function findPath(sx,sz,tx,tz){const s=cellK(sx,sz),g=cellK(tx,tz);if(s===g)return[[tx,tz]];pStamp++;hN=0;const gi=g%GN,gj=(g/GN)|0;

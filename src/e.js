@@ -620,6 +620,9 @@ function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.dri
  const sp=(p.swim?2.8:sprint&&p.food>5&&p.water>5?8.5:5)*(fishing.st==='reel'?0.35:1)*(inCave?1:1-W.snow*W.wind*0.15);const l=Math.hypot(mx,mz);
  if(l){mx/=l;mz/=l;const s=Math.sin(p.yaw),c=Math.cos(p.yaw);const dx=(mx*c+mz*s)*sp*dt,dz=(-mx*s+mz*c)*sp*dt;let x=p.x+dx,z=p.z+dz;
   if(inCave){const lim=p.y+1.0;if(caveH(x,z)>lim){if(caveH(p.x+dx,p.z)<=lim){z=p.z}else if(caveH(p.x,p.z+dz)<=lim){x=p.x}else{x=p.x;z=p.z}}}
+  // steep ground can't be walked up: slide along it instead, or stop. Not while swimming, wading out of water, or on something built
+  if(!inCave&&!p.swim&&!onDeck&&getH(p.x,p.z)>wl-0.3&&playerSurface(p.x,p.z,p.y)<=getH(p.x,p.z)+0.05&&playerSurface(x,z,p.y+0.6)<=getH(x,z)+0.05){const ml=Math.hypot(dx,dz)||1;
+   if(tooSteep(p.x,p.z,dx/ml,dz/ml)){if(dx&&!tooSteep(p.x,p.z,Math.sign(dx),0)){z=p.z}else if(dz&&!tooSteep(p.x,p.z,0,Math.sign(dz))){x=p.x}else{x=p.x;z=p.z}}}
   const r=collide(x,z);p.x=r[0];p.z=r[1];p.moving=true;p.bob+=dt*sp*1.6}else p.moving=false;
  // river current pushes you downstream when swimming or wading
  if(!inCave&&!onDeck&&groundAt(p.x,p.z)<wl-0.3){const fl=flowAt(p.x,p.z);if(fl&&fl.sp>0.02){const k=p.swim?0.85:0.35;const r=collide(p.x+fl.x*fl.sp*k*dt,p.z+fl.z*fl.sp*k*dt);p.x=r[0];p.z=r[1]}}

@@ -36,6 +36,9 @@ function wsAt(x,z){const k=cellK(x,z);return Math.max(WS[k],WS[k+1],WS[k+GN],WS[
 function waterType(x,z){const k=cellK(x,z),ws=Math.max(WS[k],WS[k+1],WS[k+GN],WS[k+GN+1]);if(getH(x,z)>=ws-0.05)return 0;return WT[k]||WT[k+1]||WT[k+GN]||WT[k+GN+1]}
 function flowAt(x,z){const f=FLOW[vK(x,z)];if(f<0)return null;const rv=rivers[f>>16],i=Math.min(f&0xffff,rv.P.length-2),a=rv.P[i],c=rv.P[i+1],dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz)||1,slope=Math.max(0,rv.S[i]-rv.S[i+1])/L;return{x:dx/L,z:dz/L,sp:1.1+Math.min(6,slope*14)}}
 function forestD(x,z){return smooth(0.30,0.6,noise(x/110+7,z/110+3)*0.75+noise(x/33,z/33+9)*0.25)}
+// would walking from (x,z) in direction (dx,dz) mean climbing ground too steep to walk? Steeper than about 45 degrees and more than a
+// big step high; short banks and ledges can still be stepped up, and going downhill is never blocked
+function tooSteep(x,z,dx,dz){const h0=getH(x,z);return getH(x+dx*0.7,z+dz*0.7)-h0>0.7&&getH(x+dx*1.5,z+dz*1.5)-h0>1.25}
 function slopeAt(x,z){return Math.abs(getH(x+1,z)-getH(x-1,z))+Math.abs(getH(x,z+1)-getH(x,z-1))}
 
 // ridged noise: sharp crests and soft valleys, like eroded mountain ridges

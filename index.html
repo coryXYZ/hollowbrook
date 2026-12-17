@@ -247,6 +247,9 @@ function wsAt(x,z){const k=cellK(x,z);return Math.max(WS[k],WS[k+1],WS[k+GN],WS[
 function waterType(x,z){const k=cellK(x,z),ws=Math.max(WS[k],WS[k+1],WS[k+GN],WS[k+GN+1]);if(getH(x,z)>=ws-0.05)return 0;return WT[k]||WT[k+1]||WT[k+GN]||WT[k+GN+1]}
 function flowAt(x,z){const f=FLOW[vK(x,z)];if(f<0)return null;const rv=rivers[f>>16],i=Math.min(f&0xffff,rv.P.length-2),a=rv.P[i],c=rv.P[i+1],dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz)||1,slope=Math.max(0,rv.S[i]-rv.S[i+1])/L;return{x:dx/L,z:dz/L,sp:1.1+Math.min(6,slope*14)}}
 function forestD(x,z){return smooth(0.30,0.6,noise(x/110+7,z/110+3)*0.75+noise(x/33,z/33+9)*0.25)}
+// would walking from (x,z) in direction (dx,dz) mean climbing ground too steep to walk? Steeper than about 45 degrees and more than a
+// big step high; short banks and ledges can still be stepped up, and going downhill is never blocked
+function tooSteep(x,z,dx,dz){const h0=getH(x,z);return getH(x+dx*0.7,z+dz*0.7)-h0>0.7&&getH(x+dx*1.5,z+dz*1.5)-h0>1.25}
 function slopeAt(x,z){return Math.abs(getH(x+1,z)-getH(x-1,z))+Math.abs(getH(x,z+1)-getH(x,z-1))}
 
 // ridged noise: sharp crests and soft valleys, like eroded mountain ridges
@@ -1403,7 +1406,8 @@ function completeSite(s,v){s.prog=1;s.funded=true;v.sites=v.sites.filter(o=>o!==
 function go(n,x,z,act,t){n.tx=x;n.tz=z;n.act=act;n.at=t;n.st='go';n.best=1e9;n.stuck=0;n.path=null;n.pi=0;n.retry=0;if(!n.pq){n.pq=true;pathQ.push(n)}}
 function release(n){if(n.tgt&&n.tgt.res)n.tgt.res=0;n.tgt=null}
 function stepToward(n,dt,sp){const dx=n.tx-n.x,dz=n.tz-n.z,d=Math.hypot(dx,dz);if(d<0.05)return d;let a=Math.atan2(dx,dz);const tw=waterType(n.tx,n.tz)>0;
- for(const off of[0,0.7,-0.7,1.4,-1.4,2.1,-2.1]){const b=a+off*n.side;if(tw&&off===0)break;{const lx=n.x+Math.sin(b)*2.2,lz=n.z+Math.cos(b)*2.2;if(getH(lx,lz)>wsAt(lx,lz)-0.35){a=b;break}}}
+ for(const off of[0,0.7,-0.7,1.4,-1.4,2.1,-2.1]){const b=a+off*n.side;if(tw&&off===0)break;{const lx=n.x+Math.sin(b)*2.2,lz=n.z+Math.cos(b)*2.2;if(getH(lx,lz)>wsAt(lx,lz)-0.35&&!tooSteep(n.x,n.z,Math.sin(b),Math.cos(b))){a=b;break}}}
+ if(tooSteep(n.x,n.z,Math.sin(a),Math.cos(a)))return d;
  const s=Math.min(sp*dt,d);n.x+=Math.sin(a)*s;n.z+=Math.cos(a)*s;n.ry=a;n.walk+=s*2.4;return d}
 function wander(n,v,r){go(n,v.x+rr(-r,r),v.z+rr(-r,r),'rest',rr(2,6))}
 function nearestEnemy(x,z,r){let b=null,bd=r;for(const e of enemies){if(e.dying||e.burn)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<bd){bd=d;b=e}}return b}
@@ -1485,7 +1489,7 @@ function enemyUpdate(e,dt){if(e.dying){e.dying+=dt;if(e.dying>0.8)e.gone=true;re
  if(tx===null){e.t-=dt;if(e.t<=0){e.t=rr(3,7);e.tx=e.home.x+rr(-25,25);e.tz=e.home.z+rr(-25,25)}tx=e.tx;tz=e.tz}
  const dx=tx-e.x,dz=tz-e.z,d=Math.hypot(dx,dz);
  if(tg&&d<1.8){e.ry=Math.atan2(dx,dz);if(e.atk<=0){e.atk=1.1;if(tg==='p')hurtPlayer(e.dmg||9);else{tg.hp-=e.dmg||9;tg.say='Help!';tg.sayT=2;if(tg.hp<=0)killNPC(tg)}}}
- else if(d>0.3){const sp=tg?(e.sp||5.2):2;e.x+=dx/d*sp*dt;e.z+=dz/d*sp*dt;e.ry=Math.atan2(dx,dz);e.walk+=dt*sp*2.5}
+ else if(d>0.3&&!tooSteep(e.x,e.z,dx/d,dz/d)){const sp=tg?(e.sp||5.2):2;e.x+=dx/d*sp*dt;e.z+=dz/d*sp*dt;e.ry=Math.atan2(dx,dz);e.walk+=dt*sp*2.5}
  if(e.kx||e.kz){e.x+=e.kx*dt;e.z+=e.kz*dt;e.kx*=0.88;e.kz*=0.88;if(Math.abs(e.kx)<0.05){e.kx=0;e.kz=0}}
  e.y=Math.max(getH(e.x,e.z),wsAt(e.x,e.z)-0.8)}
 
@@ -1522,7 +1526,7 @@ const hK=new Int32Array(1<<18),hP=new Float32Array(1<<18);let hN=0;
 function hPush(k,p){if(hN>=hK.length)return;let i=hN++;while(i>0){const q=(i-1)>>1;if(hP[q]<=p)break;hK[i]=hK[q];hP[i]=hP[q];i=q}hK[i]=k;hP[i]=p}
 function hPop(){const top=hK[0],k=hK[--hN],p=hP[hN];let i=0;for(;;){let c=i*2+1;if(c>=hN)break;if(c+1<hN&&hP[c+1]<hP[c])c++;if(hP[c]>=p)break;hK[i]=hK[c];hP[i]=hP[c];i=c}hK[i]=k;hP[i]=p;return top}
 function navCost(k){if(BRIDGE.has(k))return 0.8;const a=H[k],b=H[k+1],c=H[k+GN],d=H[k+GN+1],mx=Math.max(a,b,c,d),mn=Math.min(a,b,c,d),av=(a+b+c+d)*0.25,dep=Math.max(WS[k],WS[k+1],WS[k+GN],WS[k+GN+1])-av;
- if(mx-mn>3.4||dep>1.9)return -1;const o=OCC[k];if(o===1||o===7)return -1;if(o===4){const f=FENCE.get(k);if(f&&f.built&&!f.gate)return -1}if(TOCC[k])return -1;
+ if(mx-mn>2.8||dep>1.9)return -1;const o=OCC[k];if(o===1||o===7)return -1;if(o===4){const f=FENCE.get(k);if(f&&f.built&&!f.gate)return -1}if(TOCC[k])return -1;
  let cst=1+(mx-mn)*0.5;if(dep>0.1)cst+=6;if(o===3)cst*=0.75;return cst}
 const NB=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.4142],[1,-1,1.4142],[-1,1,1.4142],[-1,-1,1.4142]];
 function findPath(sx,sz,tx,tz){const s=cellK(sx,sz),g=cellK(tx,tz);if(s===g)return[[tx,tz]];pStamp++;hN=0;const gi=g%GN,gj=(g/GN)|0;
@@ -3087,6 +3091,9 @@ function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.dri
  const sp=(p.swim?2.8:sprint&&p.food>5&&p.water>5?8.5:5)*(fishing.st==='reel'?0.35:1)*(inCave?1:1-W.snow*W.wind*0.15);const l=Math.hypot(mx,mz);
  if(l){mx/=l;mz/=l;const s=Math.sin(p.yaw),c=Math.cos(p.yaw);const dx=(mx*c+mz*s)*sp*dt,dz=(-mx*s+mz*c)*sp*dt;let x=p.x+dx,z=p.z+dz;
   if(inCave){const lim=p.y+1.0;if(caveH(x,z)>lim){if(caveH(p.x+dx,p.z)<=lim){z=p.z}else if(caveH(p.x,p.z+dz)<=lim){x=p.x}else{x=p.x;z=p.z}}}
+  // steep ground can't be walked up: slide along it instead, or stop. Not while swimming, wading out of water, or on something built
+  if(!inCave&&!p.swim&&!onDeck&&getH(p.x,p.z)>wl-0.3&&playerSurface(p.x,p.z,p.y)<=getH(p.x,p.z)+0.05&&playerSurface(x,z,p.y+0.6)<=getH(x,z)+0.05){const ml=Math.hypot(dx,dz)||1;
+   if(tooSteep(p.x,p.z,dx/ml,dz/ml)){if(dx&&!tooSteep(p.x,p.z,Math.sign(dx),0)){z=p.z}else if(dz&&!tooSteep(p.x,p.z,0,Math.sign(dz))){x=p.x}else{x=p.x;z=p.z}}}
   const r=collide(x,z);p.x=r[0];p.z=r[1];p.moving=true;p.bob+=dt*sp*1.6}else p.moving=false;
  // river current pushes you downstream when swimming or wading
  if(!inCave&&!onDeck&&groundAt(p.x,p.z)<wl-0.3){const fl=flowAt(p.x,p.z);if(fl&&fl.sp>0.02){const k=p.swim?0.85:0.35;const r=collide(p.x+fl.x*fl.sp*k*dt,p.z+fl.z*fl.sp*k*dt);p.x=r[0];p.z=r[1]}}
