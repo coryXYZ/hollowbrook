@@ -49,3 +49,111 @@ function openJournal(){openPanel('journal');renderJournal()}
 function renderJournal(){const qs=activeQ();let h='<button class="close" data-a="close">Close</button><h2>Journal</h2><p class="mute">Requests you have accepted. Hand them in at the village that asked. Requests completed so far: '+(player.qDone||0)+'.</p>';
  h+=qs.length?qs.map(q=>qRow(villages[q.v],q,false)).join(''):'<p>You have no requests. Visit a village and look at its Requests tab.</p>';
  h+='<h3>People</h3>'+villages.filter(v=>v.people.length).map(v=>peopleHTML(v)).join('');$('pcard').innerHTML=h}
+
+// ================= THE LAKE VILLAGE =================
+// One fixed fishing village on stilts over the centre lake. Its layout is generated (always the same way): an uneven plaza, three
+// boardwalk arms that jog as they go, end platforms, side jetties, and houses of different sizes set at different depths off the walk.
+const VD=0.9,VF=VD+0.12;let _vplan=null;
+function villagePlan(){if(_vplan)return _vplan;const rnd=RNG(4417),rr2=(a,b)=>a+rnd()*(b-a),ri2=(a,b)=>Math.floor(rr2(a,b+0.999)),pk=a=>a[Math.floor(rnd()*a.length)];
+ const walk=new Set(),occ=new Set(),key=(x,z)=>x+','+z,houses=[],jetties=[];
+ // plaza: an 8 x 8 square of boards with its corners bitten off unevenly
+ for(let x=-8;x<=6;x+=2)for(let z=-8;z<=6;z+=2)walk.add(key(x,z));
+ for(const[cx,cz,sx,sz]of[[-8,-8,1,1],[6,-8,-1,1],[-8,6,1,-1],[6,6,-1,-1]]){const n=ri2(1,2);for(let a=0;a<=n;a++)for(let b=0;a+b<=n-(rnd()<0.5?1:0);b++)walk.delete(key(cx+2*a*sx,cz+2*b*sz))}
+ const kinds4=['family','hall','workshop'],kinds3=['boathouse','family2','workshop'],kinds2=['cottage','fisher','cottage2','fisher2'];let k4=ri2(0,2),k3=ri2(0,2),k2=ri2(0,3),tav=false;
+ // an arm: 2 boards wide, running out from the plaza, shifting sideways by a board once or twice along the way
+ const arm=(x0,z0,ax,az,lx,lz,L)=>{const off=[];let o=0;const j1=ri2(4,6),j2=ri2(9,11),d1=pk([-1,1]),d2=pk([-1,1,0]);for(let a=0;a<L;a++){if(a===j1)o+=d1;if(a===j2)o+=d2;off.push(o)}
+  const W=(a,v)=>[x0+2*a*ax+2*v*lx,z0+2*a*az+2*v*lz];
+  for(let a=0;a<L;a++)for(const v of[off[a],off[a]+1]){const c=W(a,v);walk.add(key(c[0],c[1]))}
+  // where it jogs, fill the inside corner so the walk never pinches
+  for(let a=1;a<L;a++)if(off[a]!==off[a-1])for(const v of[off[a],off[a]+1]){const c=W(a-1,v);walk.add(key(c[0],c[1]))}
+  // end platform
+  const pl=ri2(3,4),pw=ri2(1,2);for(let a=L;a<L+pl;a++)for(let v=off[L-1]-pw;v<=off[L-1]+1+pw;v++){if((a===L+pl-1)&&(v===off[L-1]-pw||v===off[L-1]+1+pw)&&rnd()<0.6)continue;const c=W(a,v);walk.add(key(c[0],c[1]))}
+  const end=W(L+pl-1,off[L-1]),endc=W(L+1,off[L-1]);
+  // houses down both sides, each a different size, some pushed back behind a small porch deck
+  for(const s of[1,-1]){let a=ri2(1,2);while(a<L-1){let w=pk([2,3,3,3,4,4,5]),d=pk([2,2,4,4]);if(w===2)d=2;if(w===5){d=4;if(tav)w=4}if(a+w>L-1){w=L-1-a;if(w<2)break;if(w===2)d=2}
+    let edge=-1e9;for(let q=a;q<a+w;q++)edge=Math.max(edge,s>0?off[q]+2:-(off[q]-1));const sb=rnd()<0.45?1:0,front=edge+sb;
+    const cells=[];let ok=true;for(let i=0;i<w&&ok;i++)for(let j=0;j<d;j++){const c=W(a+i,s*(front+j));if(walk.has(key(c[0],c[1]))||occ.has(key(c[0],c[1]))){ok=false;break}cells.push(c)}
+    // keep a board's width clear of other houses
+    if(ok)for(let i=-1;i<=w&&ok;i++)for(let j=0;j<=d;j++){const c=W(a+i,s*(front+j));if(occ.has(key(c[0],c[1]))&&!cells.some(q=>q[0]===c[0]&&q[1]===c[1])){ok=false;break}}
+    if(!ok){a++;continue}
+    for(const c of cells)occ.add(key(c[0],c[1]));
+    const door=w>=4?ri2(1,2):w===3?1:ri2(0,1),porch=[];
+    for(let i=0;i<w;i++){const q=a+i,e0=s>0?off[q]+2:-(off[q]-1);for(let v=e0;v<front;v++){const c=W(q,s*v);walk.add(key(c[0],c[1]));porch.push(c)}}
+    const o=W(a,s*front),kind=w===5?(tav=true,'tavern'):d===4?(w===4?kinds4[k4++%3]:kinds3[k3++%3]):w>=4?'long':w===3?kinds2[k2++%4]:'hut';
+    const h={ox:o[0],oz:o[1],w,d,kind,wm:pk(['w','w','w','s']),rm:pk(['w','s','t','g','r','w','t']),door,ix:ax,iz:az,jx:lx*s,jz:lz*s,sb};
+    h.cell=(i,j)=>[h.ox+2*i*h.ix+2*j*h.jx,h.oz+2*i*h.iz+2*j*h.jz];h.beds={cottage:1,cottage2:1,family:w>3?3:2,family2:w>3?3:2,fisher:1,fisher2:1,boathouse:1,long:2,tavern:2,hut:1,workshop:1,hall:2}[kind];houses.push(h);a+=w+ri2(1,2)}}
+  // a short fishing jetty off one side
+  {const a=ri2(2,L-3),s=pk([1,-1]),n=ri2(2,3),cs=[];let ok=true;for(let v=0;v<n+1;v++){const c=W(a,s>0?off[a]+2+v:off[a]-1-v);if(occ.has(key(c[0],c[1])))ok=false;cs.push(c)}
+   for(const dd of[-1,1]){const c=W(a+dd,s>0?off[a]+2:off[a]-1);if(occ.has(key(c[0],c[1])))ok=false}
+   if(ok){cs.pop();for(const c of cs)walk.add(key(c[0],c[1]));jetties.push({c:cs[cs.length-1],dx:lx*s,dz:lz*s})}}
+  return{end,endc,ax,az}};
+ const arms=[arm(8,-2,1,0,0,1,ri2(13,15)),arm(-10,-2,-1,0,0,1,ri2(13,15)),arm(-2,-10,0,-1,1,0,ri2(13,15))];
+ // the south pier runs until it reaches dry land, then a few boards more, with a jetty off it
+ let zs=8;for(;zs<96;zs+=2){walk.add(key(-2,zs));walk.add(key(0,zs));if(!waterType(-1,zs+2)&&getH(-1,zs+2)>VD-0.25)break}for(const z of[zs+2,zs+4]){walk.add(key(-2,z));walk.add(key(0,z))}const shore={x:-1,z:zs+8};
+ {const z=8+2*ri2(3,6),s=pk([1,-1]);for(let i=1;i<=3;i++)walk.add(key(s>0?0+2*i:-2-2*i,z));jetties.push({c:[s>0?6:-8,z],dx:s,dz:0})}
+ // nav cells (2 m squares with corners on even coordinates) that are fully boarded over
+ const nav=[];for(const s of walk){const[x,z]=s.split(',').map(Number);if(walk.has(key(x+2,z))&&walk.has(key(x,z+2))&&walk.has(key(x+2,z+2)))nav.push([x+1,z+1])}
+ const near=(x,z)=>{let b=nav[0],bd=1e9;for(const n of nav){const d=(n[0]-x)*(n[0]-x)+(n[1]-z)*(n[1]-z);if(d<bd){bd=d;b=n}}return b};
+ for(const h of houses){const dc=h.cell(h.door,0);h.home=near(dc[0]-h.jx*2.5,dc[1]-h.jz*2.5)}
+ const pois=[];for(let i=0;i<14;i++)pois.push(near(-7+((i*5)%14),-7+((i*9)%14)));for(const A of arms){pois.push(near(A.end[0],A.end[1]),near(A.endc[0],A.endc[1]),near(A.endc[0]+3,A.endc[1]+3))}for(const j of jetties)pois.push(near(j.c[0],j.c[1]));for(const p of[[-1,zs],[-1,zs+4],[20,-1],[-22,-1],[-1,-22],[-1,20]])pois.push(near(p[0],p[1]));for(const h of houses)pois.push(h.home);
+ return _vplan={walk,occ,nav,houses,pois,shore,pierZ:zs,arms,jetties}}
+function villageDecks(){const P=villagePlan();for(const n of P.nav){const k=cellK(n[0],n[1]);BRIDGE.set(k,VF);if(OCC[k]===7)OCC[k]=0}}
+function buildLakeVillage(v){const P=villagePlan(),rnd=RNG(9031),pk=a=>a[Math.floor(rnd()*a.length)],put=(t,x,y,z,ry)=>{const p=addPiece(t,x,y,z,ry||0);p.d=Object.assign(p.d||{},{vil:1});return p};
+ const floors=new Set(P.walk);for(const s of P.occ)floors.add(s);const has=(x,z)=>floors.has(x+','+z),hw=(x,z)=>P.walk.has(x+','+z);
+ let n=0;for(const s of floors){const[x,z]=s.split(',').map(Number);put('floor_w',x,VD,z,((x+z)/2)%2?Math.PI/2:0);
+  // stilts under the boards
+  if((x/2+z/2)%3===0||!has(x+2,z)&&!has(x,z+2))put('stilt',x+0.8,VD-5.92,z+0.8,n++)}
+ for(const h of P.houses)buildVHouse(h,put,rnd);
+ // the edges of the walk: railings with gaps, mooring posts, and the odd ladder down to the water
+ const edges=[];for(const s of P.walk){const[x,z]=s.split(',').map(Number);for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]])if(!has(x+2*dx,z+2*dz))edges.push([x,z,dx,dz])}
+ const boats=[];
+ for(const[x,z,dx,dz]of edges){const r=rnd(),ex=x+dx,ez=z+dz,ry=Math.atan2(dx,dz);
+  if(r<0.5)put('rail',ex-dx*0.07,VF,ez-dz*0.07,ry);else if(r<0.62)put('mooring',ex-dx*0.2+dz*0.8,VD-0.5,ez-dz*0.2+dx*0.8,0);else if(r<0.67)put('ladder',ex+dx*0.06,VF,ez+dz*0.06,ry);
+  else if(r<0.7&&boats.length<7&&!has(x+4*dx,z+4*dz)&&!has(x+6*dx,z+6*dz)&&isWaterAt(x+3.2*dx,z+3.2*dz)&&boats.every(b=>Math.hypot(b[0]-x,b[1]-z)>12)){boats.push([x,z]);addPiece('boat',x+2.1*dx,wsAt(x,z)-0.14,z+2.1*dz,ry+Math.PI/2);put('mooring',ex-dx*0.2,VD-0.5,ez-dz*0.2,0)}}
+ // plaza: notice board, brazier, market stalls, benches, lanterns, strings of flags
+ put('brazier',-1,VF,-1,0);put('board',-1,VF,-6.6,0);put('stall',-6.2,VF,-2,Math.PI/2);put('stall',4.2,VF,1,-Math.PI/2);put('stall',3.2,VF,-5.4,-0.5);
+ for(const[x,z,ry]of[[-3,2.6,0],[1,2.6,0],[-4.6,-0.4,Math.PI/2],[2.6,-1.6,-Math.PI/2]])put('chair',x,VF,z,ry+Math.PI);
+ for(const[t,x,z,ry]of[['barrel',-6.4,1.4,0],['crate',-6.3,2.6,0.3],['crate',-5.4,2.2,-0.2],['barrel',4.6,-2.4,0],['crate',4.5,3.4,0.5],['fishrack',-4.6,4.9,0.15],['netrack',2.6,5.2,-0.1],['barrel',0.9,-6.4,0],['crate',-3.2,-6.3,0.2]])if(hw(Math.round((x-1)/2)*2,Math.round((z-1)/2)*2))put(t,x,VF,z,ry);
+ for(const[x,z]of[[-6,-6],[4,-6],[-6,4],[4,4]])if(hw(x,z)||hw(x-2,z-2))put('lamp',x,VF,z,0);
+ put('bunting',-1,VF+3.4,-5,0.12);put('bunting',-1,VF+3.5,3,-0.1);put('bunting',-5,VF+3.3,-1,Math.PI/2+0.08);
+ // arm ends and jetties: working corners with racks, barrels, a smoker, seats for fishing
+ let e=0;for(const A of P.arms){const[x,z]=A.end,px=-A.az,pz=A.ax;put('lamp',x+1,VF,z+1,0);put(e%2?'fishrack':'netrack',x+1-A.ax*0.2+px*2.4,VF,z+1-A.az*0.2+pz*2.4,Math.atan2(A.ax,A.az)+Math.PI/2);put('barrel',x+1-px*2.2,VF,z+1-pz*2.2,0);put('crate',x+1-px*2.3-A.ax*1.1,VF,z+1-pz*2.3-A.az*1.1,0.4);put('crate',x+1-px*1.4-A.ax*1.3,VF,z+1-pz*1.4-A.az*1.3,-0.2);if(e===0)put('smoker',A.endc[0]+1+px*2.4,VF,A.endc[1]+1+pz*2.4,0);put('chair',x+1+A.ax*0.4,VF,z+1+A.az*0.4,Math.atan2(-A.ax,-A.az)+Math.PI);e++
+  // lanterns along the arm
+  for(let t=0.28;t<0.9;t+=0.3){const lx=Math.round(lerp(A.ax*9,A.endc[0],t)/2)*2,lz=Math.round(lerp(A.az*9,A.endc[1],t)/2)*2;for(const[ox,oz]of[[0,0],[2,0],[0,2],[-2,0],[0,-2]])if(hw(lx+ox,lz+oz)&&(!hw(lx+ox+2*px,lz+oz+2*pz)||!hw(lx+ox-2*px,lz+oz-2*pz))){const sd=hw(lx+ox+2*px,lz+oz+2*pz)?-1:1;put('lamp',lx+ox+sd*px*0.7,VF,lz+oz+sd*pz*0.7,0);break}}}
+ for(const j of P.jetties){const[x,z]=j.c;put('chair',x+j.dx*0.3,VF,z+j.dz*0.3,Math.atan2(-j.dx,-j.dz)+Math.PI);put('barrel',x-j.dx*0.4+j.dz*0.6,VF,z-j.dz*0.4+j.dx*0.6,0);put('mooring',x+j.dx*0.9-j.dz*0.8,VD-0.5,z+j.dz*0.9-j.dx*0.8,0)}
+ for(const z of[P.pierZ+2,Math.round(P.pierZ/2/2)*2+2,12]){put('lamp',-2.7,VF,z,0)}
+ if(boats.length<3)for(const[x,z,ry]of[[3.6,P.pierZ-10,0],[-5.6,P.pierZ-16,0]])if(isWaterAt(x,z)&&!has(Math.round(x/2)*2,Math.round(z/2)*2))addPiece('boat',x,wsAt(x,z)-0.14,z,ry);
+ clearTrees(P.shore.x,P.shore.z-3,8);villageDecks();return P}
+function buildVHouse(h,put,rnd){const{w,d,ix,iz,jx,jz,cell,kind}=h,W='wall_'+h.wm,WI='window_'+h.wm,DW='doorway_'+h.wm,pk=a=>a[Math.floor(rnd()*a.length)],sh=pk(['shutters','shutters2','shutters',null]),fb=rnd()<0.75;
+ const edge=(i,j,ux,uz,t)=>{const c=cell(i,j),ry=Math.atan2(ux,uz),p=put(t,c[0]+ux,VF,c[1]+uz,ry);
+  // dress the outside of window walls
+  if(t===WI){if(sh)put(sh,c[0]+ux,VF,c[1]+uz,ry);if(fb&&rnd()<0.7)put('fbox',c[0]+ux,VF,c[1]+uz,ry)}return p};
+ const open=kind==='boathouse';
+ for(let i=0;i<w;i++){if(i===h.door){edge(i,0,-jx,-jz,DW);const c=cell(i,0);if(!open)put('door',c[0]-jx,VF,c[1]-jz,Math.atan2(-jx,-jz));if(h.sb||rnd()<0.5)put('awning',c[0]-jx,VF,c[1]-jz,Math.atan2(-jx,-jz));
+    if(kind==='tavern'||kind==='workshop'||kind==='hall')put('sign',c[0]-jx*1.1+ix*0.95,VF,c[1]-jz*1.1+iz*0.95,Math.atan2(-jx,-jz))}
+  else if(!open||i===0)edge(i,0,-jx,-jz,w===2||(i+h.door)%2?WI:W);
+  edge(i,d-1,jx,jz,(i%2===1||w===2)?WI:W)}
+ for(let j=0;j<d;j++){edge(0,j,-ix,-iz,j%2||d===2?WI:W);edge(w-1,j,ix,iz,(j+1)%2?WI:W)}
+ // corner posts
+ for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]]){const c=cell(a<0?0:w-1,b<0?0:d-1);put('pillar_w',c[0]+a*ix+b*jx,VF,c[1]+a*iz+b*jz,0)}
+ // one roof over the whole house, ridge along its length; a chimney where there is a hearth
+ const c0=cell(0,0),cx=c0[0]+ix*(w-1)+jx*(d-1),cz=c0[1]+iz*(w-1)+jz*(d-1);put('vroof_'+h.wm+h.rm+w+d,cx,VF+2.6,cz,Math.atan2(-iz,ix));
+ if(d===4&&kind!=='boathouse')put('chimney',cx+ix*(w-1.3),VF+2.6+2.45,cz+iz*(w-1.3),0);
+ // furniture: positions are (cell i, cell j, offset along the house, offset toward the back, turn)
+ const b0=Math.atan2(jx,jz),F=(t,i,j,di,dj,r)=>{const c=cell(i,j);return put(t,c[0]+ix*di+jx*dj,VF,c[1]+iz*di+jz*dj,b0+(r||0))},HP=Math.PI/2,B=d-1,R=w-1;
+ const bed=(i,side)=>F('bed',i,B,side*0.35,-0.1,Math.PI),chairs=(i,j,di,dj)=>{F('table',i,j,di,dj,0);F('chair',i,j,di-1.05,dj,HP);F('chair',i,j,di+1.05,dj,-HP)};
+ F('torch',0,0,-0.75,-0.75,0);F('rug',h.door,0,0,0.35,0);
+ if(kind==='cottage'||kind==='cottage2'){bed(0,-1);F('chest',R,B,0.3,0.6,Math.PI);chairs(R,0,-0.2,0.1);if(w>2)F('shelf',1,B,0,0.76,Math.PI);if(kind==='cottage2')F('barrel',0,0,-0.5,0.2,0)}
+ else if(kind==='family'||kind==='family2'){bed(0,-1);bed(R,1);if(w>3)bed(1,0.4);chairs(1,1,0.6,0);F('chair',1,1,0.6,0.9,Math.PI);F('furnace',R,1,0.35,0.2,-HP);F('chest',0,1,-0.55,0.3,HP);F('chest',R,2,0.55,0.2,-HP);F('shelf',0,2,-0.76,0,HP);F('crate',R,0,0.5,-0.4,0.3);F('rug',1,2,0.5,0.3,HP)}
+ else if(kind==='fisher'||kind==='fisher2'){bed(0,-1);F('netrack',R,B,0.1,0.8,0);F('barrel',R,0,0.5,-0.3,0);F('crate',R,0,-0.35,-0.5,0.2);if(w>2)F('chest',1,B,0,0.6,Math.PI);F('chair',0,0,0.3,0.2,HP)}
+ else if(kind==='boathouse'){bed(0,-1);F('bench',R,B,0.1,0.5,Math.PI);F('netrack',1,B,0.3,0.82,0);F('barrel',R,1,0.55,0,0);F('barrel',R,1,0.5,0.9,0);F('crate',0,1,-0.5,0,0.2);F('crate',0,2,-0.5,-0.3,-0.3);F('chest',R,2,0.55,0.4,-HP);F('fishrack',1,1,0.4,0.3,HP)}
+ else if(kind==='long'){bed(0,-1);bed(R,1);chairs(1,0,0.3,0.2);F('shelf',2,B,0,0.76,Math.PI);F('chest',1,B,0,0.6,Math.PI);F('barrel',R,0,0.5,-0.4,0)}
+ else if(kind==='tavern'){chairs(0,1,0.2,0);chairs(1,2,0.6,0.3);chairs(3,1,0.4,0.2);F('table',R,2,0.1,0.4,HP);F('shelf',R,3,0.76,0,-HP);F('barrel',R,2,0.6,-0.7,0);F('barrel',R,1,0.6,-0.3,0);F('barrel',R,0,0.55,-0.3,0);F('furnace',0,2,-0.35,0.2,HP);bed(0,-1);bed(1,0.4);F('chest',2,B,0.3,0.6,Math.PI);F('chair',3,3,0,0.3,Math.PI);F('rug',2,1,0,0.3,0)}
+ else if(kind==='hut'){bed(0,-1);F('chest',R,B,0.3,0.6,Math.PI);F('chair',R,0,0.3,0,-HP)}
+ else if(kind==='workshop'){bed(0,-1);F('bench',2,B,0.3,0.5,Math.PI);F('furnace',R,1,0.35,0.3,-HP);F('anvil',1,1,0.6,0.3,0);F('crate',0,1,-0.5,0,0.2);F('crate',0,1,-0.45,0.8,-0.2);F('barrel',0,2,-0.55,0.2,0);F('shelf',R,2,0.76,0.4,-HP);F('chest',1,B,0,0.6,Math.PI)}
+ else if(kind==='hall'){bed(0,-1);bed(R,1);F('table',1,1,1,0.4,0);F('table',1,1,1,1.3,0);for(const s of[-1,1]){F('chair',1,1,1+s*1.05,0.4,-s*HP);F('chair',1,1,1+s*1.05,1.3,-s*HP)}F('shelf',0,1,-0.76,0.3,HP);F('shelf',R,1,0.76,0.3,-HP);F('chest',1,B,0,0.6,Math.PI);F('chest',2,B,0,0.6,Math.PI);F('furnace',R,2,0.35,0.3,-HP);F('rug',1,2,1,0.6,HP)}}
+// ---- the people who live there: no jobs or economy, just a quiet routine ----
+function villagerThink(n,v){const P=villagePlan();if((isNight()||shelter())&&n.hx!=null){go(n,n.hx,n.hz,'home',0.6);return}
+ const p=P.pois[Math.floor(R()*P.pois.length)];go(n,p[0]+rr(-0.35,0.35),p[1]+rr(-0.35,0.35),'rest',rr(5,18))}
+function settleVillagers(v){const P=villagePlan(),roles=['fish','fish','fish','trade','build','wood','smith','shop','farm','fish','stone','fish','trade','fish','build','fish','farm','wood'];let k=0;
+ for(const h of P.houses)for(let b=0;b<h.beds;b++){const p=makePerson(v.id,h.home[0],h.home[1]);p.hx=h.home[0];p.hz=h.home[1];p.job=roles[k++%roles.length];p.st='idle';p.t=rr(0.5,6);p.y=VF;v.people.push(p);npcs.push(p)}}

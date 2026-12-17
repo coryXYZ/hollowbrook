@@ -212,13 +212,16 @@ function plantAt(ter,s){if(!ter||inCave)return;const k=cellK(ter.x,ter.z),pl=FAR
  s.n--;if(!s.n)player.inv[player.sel]=null;pl.crop=crop;pl.g=0;pl.owner='p';dirtyCell(k);if(!CROPS[crop].seasons.includes(SEASON))toast(CROPS[crop].n+' is out of season and will grow slowly.');updHotbar()}
 function harvestPlot(k){const pl=FARM.get(k);if(!pl||!pl.crop)return;if(pl.g<1){toast(CROPS[pl.crop].n+' is '+Math.floor(pl.g*100)+'% grown.');return}
  if(pl.owner!=='p'&&pl.owner>=0){toast('That field belongs to '+villages[pl.owner].name+'.');return}const C=CROPS[pl.crop],q=C.yield;giveOrDrop(pl.crop,q);giveOrDrop('seed_'+pl.crop,1+(R()<0.5?1:0));floatText(cellX(k),getH(cellX(k),cellZ(k))+1,cellZ(k),'+'+q+' '+C.n.toLowerCase(),'g');pl.crop=null;pl.g=0;dirtyCell(k);updHotbar()}
-function interact(){const o=tgt.obj;
+function interact(){if(player.boat)return leaveBoat();const o=tgt.obj;
  if(o&&o.t<4.8){switch(o.kind){case'build':{const b=o.obj;const v=villages[b.v];if(b.type==='shop'&&b.prog>=1)return openShop(b);if(!v)return;return openVillage(v,b.type==='market'?'market':'info')}
   case'npc':return talk(o.obj);case'cave':return enterCave(o.obj);case'exit':return exitCave();case'animal':return useAnimal(o.obj);
   case'piece':return usePiece(o.obj)}}
  if(tgt.crop>=0){const pl=FARM.get(tgt.crop);if(pl&&pl.crop)return harvestPlot(tgt.crop)}
  if((tgt.wat&&tgt.wat.t<4.5)||player.swim)return drink()}
 function usePiece(p){const P=PIECES[p.t];
+ if(P.inter==='sit'){player.sit={x:p.x,z:p.z};toast('You sit down. Move to get up.');return}
+ if(P.inter==='boat')return boardBoat(p);
+ if(P.inter==='village')return openVillage(villages[0],'req');
  if(p===stand.b||p.t==='stand'){if(!stand.b)stand.b=p;return openStand()}
  if(P.door){p.d.open=!p.d.open;p.ch.dirty=true;sfx('door',p.x,p.y+1,p.z);return}
  if(P.inter==='chest')return openInventory({t:'chest',d:p.d,p});
@@ -240,6 +243,7 @@ function eat(){const p=player;if(eatItem(p.sel))return;let bi=-1,bs=-1;p.inv.for
 function talk(n){const v=n.v>=0?villages[n.v]:null;let s;
  // people who know you greet you by how well they like you, and friends will tell you their favourite fish
  if(v&&!n.elder&&npcRep(n)>=10&&R()<0.6){const r=npcRep(n),f=favFish(n);s=r>=55?pick(['Good to see you, friend!','There you are! I was hoping you\'d come by.'])+(f?' If you ever land a '+f+', think of me.':''):pick(['Hello again!','Nice to see you.'])+(f?' I do love a good '+f+', you know.':'');n.say=n.name+': '+s;n.sayT=5;return}
+ if(v){s=pick(['Fine day on the water.','The big ones bite at dawn and dusk.','Take a boat out if you like. They\'re for everyone.','Mind the boards when it rains.','I hear there are caves in the highland cliffs.','The inlet runs all the way to the sea.','Have you tried the fish at the stand?','Rain brings the fish up.','Check the notice board on the plaza if you want work.']);n.say=n.name+': '+s;n.sayT=5;return}
  if(!v)s=n.settle?"We're looking for good land by the water.":n.traveler?'Just passing through. Heard there was fish for sale.':'Hello there.';
  else if(n.soldier){const w=v.war,b=w&&villages[w.target];s=b?'We march on '+b.name+'. We voted to '+GOALN[w.goal]+'.':'Back from the war.'}
  else if(n.elder)s='I am '+rulerTitle(v,n.fem)+' of '+v.name+'. '+v.elder.goal.say;
@@ -434,9 +438,9 @@ const sellPrice=(v,id)=>Math.max(1,Math.floor(IT[id].price*mktMul(v,id)*(IT[id].
 function marketGoods(v){const o=[];for(const k of['axe','pick','hoe','shovel','sword','rod','spear'])for(let t=0;t<=Math.min(5,v.tier);t++)if(IT[k+'_'+t])o.push(k+'_'+t);
  for(const s of ARMSL)for(let t=0;t<=Math.max(0,gearOf(v));t++)o.push(s+'_'+t);o.push('hammer','bucket','pot','seed_wheat','seed_carrot','seed_potato','seed_pumpkin','plank','p_campfire','p_bench','p_chest','p_bed');return o}
 const relRow=(v,o)=>{const[l,c]=relLabel(v,o);return'<div class="row"><span class="nm">'+esc(o.name)+' <span class="mute">('+titleOf(o)+', '+o.people.length+' people'+(o.lord>=0&&villages[o.lord]?', under '+esc(villages[o.lord].name):'')+')</span></span><b style="color:'+c+'">'+l+'</b><span class="mute">'+Math.round(relOf(v,o))+'</span></div>'};
-function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=v.lord>=0?villages[v.lord]:null;
- let h='<button class="close" data-a="close">Close</button><h2>'+esc(v.name)+'</h2><p class="mute">'+titleOf(v)+' · '+tierName(v)+' Age · Treasury '+Math.round(v.gold)+'g'+(lord?' · Part of the realm of '+esc(lord.name):'')+(vassalsOf(v).length?' · Rules '+vassalsOf(v).map(o=>esc(o.name)).join(', '):'')+'</p>';
- h+='<div class="tabs">'+[['info','Overview'],['req','Requests'],['ppl','People'],['eco','Economy'],['market','Market']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
+function renderVillage(){const v=panelV,P=player,pop=v.people.length;const lord=null;if(panelTab!=='req'&&panelTab!=='ppl')panelTab='req';
+ let h='<button class="close" data-a="close">Close</button><h2>'+esc(v.name)+'</h2><p class="mute">Fishing village on the lake · '+pop+' people</p>';
+ h+='<div class="tabs">'+[['req','Requests'],['ppl','People']].map(([k,n])=>'<button data-a="tab" data-t="'+k+'" class="'+(panelTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
  if(panelTab==='info'){const food=Math.round(v.stock.crops+v.stock.fish+(v.stock.meat||0)),cap=housing(v);
   h+='<div class="grid"><div>Population<b>'+pop+'</b></div><div>Housing<b>'+cap+' beds</b></div><div>Happiness<b>'+Math.round(v.happy*100)+'%</b><div class="bar"><i style="width:'+v.happy*100+'%"></i></div></div><div>Food<b>'+food+(v.starving?' (starving)':'')+'</b></div><div>Waiting to move in<b>'+v.pending+'</b></div></div>';
   h+='<h3>Leadership</h3>';if(v.elder){const e=v.elder;h+='<p><b>'+rulerTitle(v,e.fem)+' '+esc(e.name)+'</b> — '+e.trait.n+'. '+e.trait.d+'</p><p class="mute">Goal: '+e.goal.n+'. Elections are held each new season.</p>'}else h+='<p class="mute">No leader yet. The village elects an elder once it reaches 8 people.</p>';
@@ -500,7 +504,7 @@ function openHelp(){openPanel('help');$('pcard').innerHTML='<button class="close
  +'<h3>Building</h3><p>Hold a building piece and an aqua outline shows where it will go. Walls snap to the edges of floors and foundations, and pieces can sit on top of each other. Left click places it, R or right click turns it. A builder\'s hammer takes a piece down and gives it back.</p>'
  +'<h3>Fishing, cooking and your stand</h3><p>Cast into lakes, rivers or cave pools. Rivers flow downhill and carry your bobber with the current. Fish go into your bucket. Grill fish and meat on a campfire, hang a pot over it for stews and soups, or smoke fish and meat on a smoker. At your stand, each kind of fish has one price; small ones sell for a little less and large ones for a little more.</p>'
  +'<h3>Survival</h3><p>Health, food and water drain over time. Drink at any water and eat what you catch, grow or cook; raw meat and fish can upset your stomach. The island is peaceful: nothing hunts you at night. Sleep in a bed to skip the night and set where you wake up.</p>'
- +'<h3>The village</h3><p>One village sits in the middle of the island. Its people elect an elder by vote each season, and the elder\'s personality shapes taxes and wages. Everyone earns a wage, saves money and spends it at shops that villagers open over time. The village grows as people move in, builds houses, fields, a dock and bridges, and works its way through the ages as it gathers resources.</p>'
+ +'<h3>The village</h3><p>The fishing village stands on stilts over the big lake in the middle of the island, at the end of the pier where you start. Its houses are open: walk in, sit on the chairs, sleep in a bed at night. The notice board on the plaza lists requests and shows what everyone thinks of you. Rowing boats are tied up around the boardwalks for anyone to use: press E on one to climb in, look where you want to go and hold W to row, and press E by a shore or pier to step out. An inlet joins the lake to the sea, so you can row all the way out.</p>'
  +'<h3>World</h3><p>Hollowbrook is a small island ringed by open sea, with the village in the middle. Days and nights last 10 minutes each and seasons 1.5 hours. Weather follows the season. Every cave in the highland cliffs is different inside. Your game saves automatically every few minutes and from the pause menu.</p>'}
 $('pcard').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur()});
 
@@ -709,10 +713,24 @@ function updHud(dt){const P=player;updHearts(P.hp);$('fdf').style.width=P.food+'
 // ================= MAIN LOOP =================
 let last=performance.now(),simAcc=0,wasNight=false,autoT=0,mistT=0;
 function onSeason(s){SEASON=s;buildCliffs();for(const ch of chunks){ch.dirty=true;ch.cut=null;ch.dhp=null}if(s===3){for(const[k,pl]of FARM)if(pl.crop){pl.crop=null;pl.g=0}log('Winter has come. Fields freeze and crops wither.')}else log(SEAS[s]+' has arrived.');
- for(const v of villages){if(v.elder)elect(v,true);assignJobs(v)}}
+}
+// ---- rowing boats ----
+const boatMesh=new THREE.Mesh(merge(boatParts()),MV);boatMesh.visible=false;scene.add(boatMesh);
+function boardBoat(p){if(player.boat||inCave)return;if(fishing.st!=='none')endFish();player.boat={x:p.x,z:p.z,ry:p.ry,v:0,st:0};removePiece(p);player.sit=null;sfx('water',p.x,p.y,p.z);toast('You climb into the boat. Look where you want to go and hold W to row, S to back up. Press E by a shore or pier to get out.')}
+function leaveBoat(){const b=player.boat,wl=wsAt(b.x,b.z);let best=null;
+ for(let r=1.7;r<=4.6&&!best;r+=0.6)for(let i=0;i<16&&!best;i++){const a=i/16*TAU,x=b.x+Math.cos(a)*r,z=b.z+Math.sin(a)*r,g=getH(x,z),ps=playerSurface(x,z,wl+2.2),s=Math.max(g,ps);if(s>wl+0.08&&s<wl+2.1&&(ps>g||slopeAt(x,z)<1.6))best={x,z,s}}
+ if(!best){toast('Row up to a shore or a pier to get out.');return}
+ player.boat=null;addPiece('boat',b.x,wl-0.14,b.z,b.ry);player.x=best.x;player.z=best.z;player.y=best.s;player.vy=0;sfx('step',best.x,best.s,best.z)}
+function boatDrive(dt,mx,mz){const b=player.boat,p=player,thr=-mz;b.v+=((thr>0?5.4:thr<0?-2:0)-b.v)*Math.min(1,dt*1.3);
+ {const da=Math.atan2(Math.sin(p.yaw-b.ry),Math.cos(p.yaw-b.ry));b.ry+=clamp(da,-1,1)*dt*1.7*Math.min(1,Math.abs(b.v)/2.5+(thr?0.8:0.25))}
+ const fx=-Math.sin(b.ry),fz=-Math.cos(b.ry),ok=(x,z)=>isWaterAt(x,z)&&wsAt(x,z)-getH(x,z)>0.4&&playerSurface(x,z,wsAt(x,z)+2.4)<wsAt(x,z)+0.2;
+ const nx=b.x+fx*b.v*dt,nz=b.z+fz*b.v*dt,sg=b.v<0?-1:1;if(ok(nx,nz)&&ok(nx+fx*1.5*sg,nz+fz*1.5*sg)){b.x=nx;b.z=nz}else b.v*=-0.15;
+ b.st+=Math.abs(b.v)*dt;if(b.st>2.4){b.st=0;sfx('water',b.x,0,b.z)}}
 function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.drinkCd-=dt;
  if(p.dead){p.deadT-=dt;if(p.deadT<=0)respawn();return}
  const frozen=uiOpen||mapOpen;let mx=0,mz=0;if(!frozen){if(keys.KeyW)mz-=1;if(keys.KeyS)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;if(keys.ArrowLeft)p.yaw+=dt*2.2;if(keys.ArrowRight)p.yaw-=dt*2.2;if(keys.ArrowUp)p.pitch=clamp(p.pitch+dt*1.6,-1.5,1.5);if(keys.ArrowDown)p.pitch=clamp(p.pitch-dt*1.6,-1.5,1.5)}
+ if(p.sit){if(mx||mz||keys.Space)p.sit=null;else{p.x=p.sit.x;p.z=p.sit.z}}
+ if(p.boat){boatDrive(dt,frozen?0:mx,frozen?0:mz);mx=0;mz=0}
  const wl=waterLevel();const hd=heldDef();const deck=inCave?-1e9:BRIDGE.has(cellK(p.x,p.z))?BRIDGE.get(cellK(p.x,p.z)):-1e9,onDeck=deck>-1e8&&p.y>=deck-0.6;p.swim=!onDeck&&groundAt(p.x,p.z)<wl-1.25&&!!isWaterAt(p.x,p.z);const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!(hd&&hd.tool==='shovel');const W=weather.cur;
  const sp=(p.swim?2.8:sprint&&p.food>5&&p.water>5?8.5:5)*(fishing.st==='reel'?0.35:1)*(inCave?1:1-W.snow*W.wind*0.15);const l=Math.hypot(mx,mz);
  if(l){mx/=l;mz/=l;const s=Math.sin(p.yaw),c=Math.cos(p.yaw);const dx=(mx*c+mz*s)*sp*dt,dz=(-mx*s+mz*c)*sp*dt;let x=p.x+dx,z=p.z+dz;
@@ -728,9 +746,10 @@ function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.dri
  if(p.swim){p.vy=0;p.y=Math.max(g,wl-1.3+(keys.Space?0.35:0));p.ground=false}
  else{p.vy-=24*dt;p.y+=p.vy*dt;if(p.y<=g){p.y=g;p.vy=0;p.ground=true}else p.ground=p.y-g<0.08;if(keys.Space&&p.ground&&!frozen){p.vy=7.5;p.ground=false}}
  if(inCave&&caveCell(p.x,p.z)===3&&p.y<CY+0.3){hurtPlayer(dt*15,true);if(R()<dt*4){$('vig').style.opacity=0.8;setTimeout(()=>$('vig').style.opacity=0,150)}}
+ if(p.boat){const b=p.boat,w0=wsAt(b.x,b.z);p.x=b.x;p.z=b.z;p.y=w0-0.5;p.vy=0;p.swim=false;p.moving=false;boatMesh.visible=true;boatMesh.position.set(b.x,w0-0.14+Math.sin(totalT*2)*0.03,b.z);boatMesh.rotation.set(Math.sin(totalT*1.7)*0.02,b.ry,Math.sin(totalT*2.3)*0.025)}else boatMesh.visible=false;
  const cold=inCave?0:W.snow*0.6;const m=(sprint&&p.moving?1.8:1);p.food=Math.max(0,p.food-dt*0.12*m*(1+cold));p.water=Math.max(0,p.water-dt*0.17*m*(SEASON===1&&!isNight()&&W.cloud<0.5?1.25:1));
  if(p.food<=0||p.water<=0)hurtPlayer(dt*0.8,true);else if(p.food>40&&p.water>40&&p.hp<100)p.hp=Math.min(100,p.hp+dt*0.5);
- camera.position.set(p.x,p.y+1.65+(p.moving&&p.ground?Math.sin(p.bob*2)*0.05:0),p.z);camera.rotation.set(p.pitch,p.yaw,0);
+ camera.position.set(p.x,p.y+1.65-(p.sit?0.55:0)+(p.moving&&p.ground?Math.sin(p.bob*2)*0.05:0),p.z);camera.rotation.set(p.pitch,p.yaw,0);
  if(shakeT>0){shakeT=Math.max(0,shakeT-dt);const k=shakeT*shakeT*0.5;camera.position.y+=Math.sin(totalT*61)*k;camera.rotation.x+=Math.sin(totalT*47)*k*0.12;camera.rotation.z=Math.sin(totalT*53)*k*0.08}}
 let shakeT=0,leafStep=-1;
 function collide(x,z){const push=(ox,oz,r)=>{const dx=x-ox,dz=z-oz,d=Math.hypot(dx,dz),m=r+0.35;if(d<m&&d>1e-4){x=ox+dx/d*m;z=oz+dz/d*m}};
@@ -776,11 +795,10 @@ let saveStr=null,checking=false;
 async function checkSave(){if(checking||running)return;checking=true;const s=await readSave();checking=false;if(s&&!running){saveStr=s;$('cont').hidden=false;$('loadb').disabled=false}}
 function newGame(){const l0=lakes[0];let sp=null;for(let a=0;a<96&&!sp;a++){const ang=a/96*TAU,rr0=lakeRad(l0,l0.x+Math.cos(ang),l0.z+Math.sin(ang))+7,x=l0.x+Math.cos(ang)*rr0,z=l0.z+Math.sin(ang)*rr0,h=getH(x,z);if(h>0.7&&h<4&&slopeAt(x,z)<1.6)sp={x,z}}
  if(!sp)sp={x:l0.x+l0.r+9,z:l0.z};clearTrees(sp.x,sp.z,5);player.x=sp.x;player.z=sp.z;player.y=getH(sp.x,sp.z);player.spawn={x:sp.x,z:sp.z};player.yaw=Math.atan2(sp.x-l0.x,sp.z-l0.z);
- const grp=n=>{const a=[];for(let i=0;i<n;i++){const p=makePerson(-1,0,0);a.push(p);npcs.push(p)}return a};
- // one village, in the middle of the island
- const s=findSite(0,0,{avoid:sp,avoidR:30,maxD:55})||findSite(0,0,{avoid:sp,avoidR:30,maxD:110})||{x:-8,z:-12};foundVillage(s.x,s.z,grp(9),{houses:3,market:true});
- for(const n of npcs){const v=villages[n.v];if(v){n.x=v.x+rr(-6,6);n.z=v.z+rr(-6,6);n.y=getH(n.x,n.z)}else n.gone=true}
- for(const v of villages)tryCreateField(v);SEASON=seasonOf(totalT);
+ // the lake village and the people who live in it; you start on the shore at the foot of its pier
+ {const v=newVillageObj(villages.length,vname(),0,0);villages.push(v);recalcMods(v);const P=buildLakeVillage(v);settleVillagers(v);
+  sp={x:P.shore.x+3,z:P.shore.z+2};clearTrees(sp.x,sp.z,5);player.x=sp.x;player.z=sp.z;player.y=getH(sp.x,sp.z);player.spawn={x:sp.x,z:sp.z};player.yaw=0}
+ SEASON=seasonOf(totalT);
  player.inv=Array(16).fill(null);player.armor={helm:null,chest:null,legs:null,boots:null};
  player.rep={};player.qDone=0;qid=1;for(const v of villages)requestsDaily(v);
  for(const[id,n,d]of[['rod_0',1],['bucket',1,{cap:3}],['p_stand',1],['seed_wheat',4],['seed_carrot',4]])if(IT[id]&&n)addItem(id,n,d);addItem('berries',6);addItem('p_campfire',1);

@@ -86,12 +86,18 @@ function segDist(pts,x,z){let best=1e9;for(let i=0;i<pts.length-1;i++){const ax=
 function mkLake(o){o.s=R()*50;o.hm=[[2,rr(0.06,0.17),R()*TAU],[3,rr(0.05,0.13),R()*TAU],[4,rr(0.02,0.07),R()*TAU],[6,rr(0.01,0.04),R()*TAU]];return o}
 function lakeRad(l,x,z){const a=Math.atan2(z-l.z,x-l.x);let f=1;for(const[h,amp,ph]of l.hm)f+=amp*Math.sin(h*a+ph);f+=0.26*(noise(Math.cos(a)*1.6+l.s,Math.sin(a)*1.6-l.s)-0.5)+0.08*(noise(Math.cos(a)*5+l.s,Math.sin(a)*5)-0.5);return l.r*clamp(f,0.6,1.42)}
 const lakeIn=(l,x,z)=>Math.hypot(x-l.x,z-l.z)<lakeRad(l,x,z);
+const inlet={a:0};
 function genLayout(){
- lakes.push(mkLake({x:40,z:30,r:32,lv:0}));
- let tries=0;while(lakes.length<5&&tries<800){tries++;const a=R()*TAU,d=rr(105,170),x=Math.cos(a)*d,z=Math.sin(a)*d,r=rr(15,27);if(lakes.every(l=>Math.hypot(l.x-x,l.z-z)>l.r+r+70))lakes.push(mkLake({x,z,r,lv:0}))}
+ // the big lake in the middle of the island, home of the fishing village; its outline is kept fairly round
+ {const l=mkLake({x:0,z:0,r:50,lv:0});for(const q of l.hm)q[1]*=0.45;lakes.push(l)}
+ let tries=0;while(lakes.length<5&&tries<800){tries++;const a=R()*TAU,d=rr(135,185),x=Math.cos(a)*d,z=Math.sin(a)*d,r=rr(14,22);if(lakes.every(l=>Math.hypot(l.x-x,l.z-z)>l.r+r+62))lakes.push(mkLake({x,z,r,lv:0}))}
+ // a winding inlet joins the centre lake to the sea: a chain of small overlapping basins that wanders out to the coast, taking the
+ // heading that stays furthest from the other lakes, and widening as it nears the sea
+ {let ba=0,bd=-1;for(let i=0;i<48;i++){const a=i/48*TAU;if(Math.sin(a)>0.35)continue;let d=1e9;for(const l of lakes.slice(1)){const t=clamp(l.x*Math.cos(a)+l.z*Math.sin(a),0,400),px=Math.cos(a)*t,pz=Math.sin(a)*t;d=Math.min(d,Math.hypot(l.x-px,l.z-pz)-l.r)}if(d>bd){bd=d;ba=a}}
+  const ca=Math.cos(ba),sa=Math.sin(ba),ph=R()*TAU;inlet.a=ba;for(let d=44;d<430;d+=8){const w=Math.sin(d/41+ph)*17*smooth(44,90,d)+Math.sin(d/17+ph*2)*5,x=ca*d-sa*w,z=sa*d+ca*w;if(Math.hypot(x,z)>coastR(x,z)+26)break;lakes.push(mkLake({x,z,r:lerp(8.5,13,smooth(120,330,d)),lv:0,chan:true}))}}
  let mt=0;while(massifs.length<4&&mt<800){mt++;const a=R()*TAU,d=rr(110,205),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=rr(40,70);
   if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+30))continue;if(massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r+rad*0.6))continue;massifs.push({x,z,r:rad,h:rr(16,30),a:R()*Math.PI,e:rr(1.1,1.8),s:R()*100})}
- const nr=3,a0=R()*TAU,main=lakes.slice();
+ const nr=3,a0=R()*TAU,main=lakes.filter(l=>!l.chan);
  for(let k=0;k<nr;k++){let a=a0+k/nr*TAU+rr(-0.25,0.25),sx=0,sz=0;// each river rises inland, well clear of the lakes, and runs down to the nearest one
   for(let t=0;t<40;t++){sx=Math.cos(a)*188;sz=Math.sin(a)*188;if(main.every(l=>Math.hypot(l.x-sx,l.z-sz)>l.r+95))break;a+=0.31}
   let best=main[0],bd=1e9;for(const l of main){const d=Math.hypot(l.x-sx,l.z-sz);if(d<bd){bd=d;best=l}}
@@ -224,13 +230,15 @@ function initChunks(){
 }
 // Trees grow in groves of different sizes with clearings between them, not on an even grid: two layers of noise make
 // big and small patches, spots are jittered, and no two trunks stand closer than about 2 m.
-const TREEP=[0,0.42,0.95,0.12,0.08];
+const TREEP=[0,0.5,0.95,0.3,0.22];
 function populate(ch){const sp=3.7;
  for(let gz=0;gz<CS-0.1;gz+=sp)for(let gx=0;gx<CS-0.1;gx+=sp){const x=ch.x0+gx+R()*sp,z=ch.z0+gz+R()*sp,fd=forestD(x,z),r=Math.hypot(x,z),k=vK(x,z);
   let p=BW[0][k]/255*(0.05+fd*0.82);for(let q=1;q<5;q++)p+=BW[q][k]/255*(TREEP[q]+(q>2?fd*0.1:0));if(H[k]<1.3)p*=0.25;
-  const big=noise(x/46+11,z/46-4),small=noise(x/13-3,z/13+7),grove=smooth(0.3,0.62,big*0.62+small*0.38);p*=(0.1+1.75*grove)*0.5;
-  if(R()>p||!canTree(x,z,false))continue;let close=false;for(const o of ch.trees){const dx=o.x-x,dz=o.z-z;if(dx*dx+dz*dz<4.4){close=true;break}}if(close)continue;
-  const bi=bioPick(k,R()),h=getH(x,z),t=treeFor(bi,h,r);const tr=newTree(x,z,t,rr(0.9,1.12),1);ch.trees.push(tr);tOcc(tr,1)}
+  const big=noise(x/46+11,z/46-4),small=noise(x/13-3,z/13+7),grove=smooth(0.3,0.62,big*0.62+small*0.38);p=Math.min(0.95,(p+0.12)*(0.42+1.5*grove)*0.72);
+  // old-growth giants: all round the centre lake, and in a few groves elsewhere, the trees are far taller and broader
+  const giant=smooth(165,78,r)*0.95+smooth(0.6,0.78,noise(x/75+50,z/75-20))*0.75,sc=rr(0.9,1.12)*(1+giant*rr(0.75,1.15)),sep=2.1*(0.75+0.55*sc);
+  if(R()>p||!canTree(x,z,false))continue;let close=false;for(const o of ch.trees){const dx=o.x-x,dz=o.z-z,m=Math.max(sep,2.1*(0.75+0.55*o.s));if(dx*dx+dz*dz<m*m){close=true;break}}if(close)continue;
+  const bi=bioPick(k,R()),h=getH(x,z),t=treeFor(bi,h,r);const tr=newTree(x,z,t,sc,1);ch.trees.push(tr);tOcc(tr,1)}
  ch.cap=Math.ceil(ch.trees.length*1.1)+2;
  const cb=biomeAt(ch.x0+25,ch.z0+25),far=Math.hypot(ch.x0+25,ch.z0+25)>170,nr=ri(0,2)+(far?2:0)+(cb===3?4:cb===4?2:0);
  for(let i=0;i<nr;i++){const x=ch.x0+R()*CS,z=ch.z0+R()*CS,h=getH(x,z);if(h<wsAt(x,z)+0.8||PLB[vK(x,z)])continue;ch.rocks.push(newRock(x,z,rockKind(x,z),rr(0.7,1.3)*(far?1.3:1)))}
