@@ -1008,6 +1008,9 @@ function updateWater(t,px,pz,amp){const ox=Math.round(px/6)*6,oz=Math.round(pz/6
  wet.caus.value=clamp(_sv.y*2.5,0,1)*clamp(sun.intensity*1.2,0,1)*(1-W.cloud*0.8)}
 
 // ---- sky ----
+// per biome: [fog colour, how strongly it tints the air, view distance multiplier, where the fog starts (m)]
+// woodland clear · swamp thick murky green · meadow soft teal haze · highland thin cold air · heath warm dust
+const BIOFOG=[[0xbfe3ff,0,1,55],[0x7f9c74,0.85,0.2,4],[0x9fdcd6,0.6,0.42,18],[0xcfdcec,0.3,1.2,90],[0xe6c890,0.65,0.48,22]],bioFog={w:[1,0,0,0,0]};
 const skyU={top:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3(0,1,0)},sunCol:{value:new THREE.Color()},glow:{value:1}};
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1250,24,14),new THREE.ShaderMaterial({uniforms:skyU,side:THREE.BackSide,depthWrite:false,
  vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -1098,8 +1101,12 @@ function updateSky(dt){const c=cyc(),day=c<HALFDAY,p=day?c/HALFDAY:(c-HALFDAY)/H
  if(W.fog>0.05)hor.lerp(_t1.copy(SKYC.fog).multiplyScalar(0.25+0.75*dl),W.fog*0.7);
  if(flash>0){flash-=dt;top.lerp(_t1.setHex(0xe8eeff),0.7);hor.lerp(_t1,0.7)}
  skyU.sunDir.value.copy(dir);skyU.sunCol.value.setHex(day?0xffd9a0:0x8090b0).multiplyScalar(day?1:0.35);skyU.glow.value=(1-cl*0.85)*(day?1:0.5);
+ // biome atmosphere: every biome has its own fog colour and thickness, and the air shifts gradually as you walk from one into the next
+ {const k=vK(player.x,player.z);let s=0;for(let b=0;b<5;b++)s+=BW[b][k];if(s>0)for(let b=0;b<5;b++)bioFog.w[b]+=(BW[b][k]/s-bioFog.w[b])*Math.min(1,dt*0.6)}
+ let bS=0,bF=0,bN=0;_t2.setRGB(0,0,0);for(let b=0;b<5;b++){const w=bioFog.w[b],F=BIOFOG[b];bS+=w*F[1];bF+=w*F[2];bN+=w*F[3];_t1.setHex(F[0]);_t2.r+=_t1.r*w*F[1];_t2.g+=_t1.g*w*F[1];_t2.b+=_t1.b*w*F[1]}
+ if(bS>0.001){_t2.multiplyScalar((0.16+0.84*dl)*(1-W.dark*0.4)/bS);hor.lerp(_t2,bS*(1-W.fog*0.6))}
  scene.fog.color.copy(hor);
- let far=day?1100:620;far*=1-0.5*Math.max(W.rain,W.snow);far=lerp(far,75,Math.pow(W.fog,0.8));scene.fog.far=far;scene.fog.near=lerp(55,1,W.fog);
+ let far=day?1100:620;far*=bF;far*=1-0.5*Math.max(W.rain,W.snow);far=lerp(far,75,Math.pow(W.fog,0.8));scene.fog.far=far;scene.fog.near=lerp(bN,1,W.fog);
  // lights
  // the sun and moon sit behind every mountain (just inside the far plane) so terrain always hides them
  if(day){sunM.position.copy(cp).addScaledVector(dir,1650);moonM.position.set(0,-3000,0)}else{moonM.position.copy(cp).addScaledVector(dir,1650);sunM.position.set(0,-3000,0)}
