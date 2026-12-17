@@ -226,12 +226,14 @@ function terrainGeo(ch,st){const i0=ch.cx*CC,j0=ch.cz*CC,n=CC/st,pos=new Float32
  const put=(x,y,z,c)=>{pos[o]=x;pos[o+1]=y;pos[o+2]=z;col[o]=c.r;col[o+1]=c.g;col[o+2]=c.b;o+=3};
  const far=st>1;_wc.setHex(SEASON===3?0x86b8d6:0x3f8fc6);
  // far chunks draw lakes and rivers as a flat water surface baked into the terrain (no separate water plane = no flicker)
- const hv=k=>{const h=H[k];return far&&WT[k]&&h<WS[k]-0.05?WS[k]-0.02:h},wet=k=>far&&WT[k]&&H[k]<WS[k]-0.05;
+ const hv=k=>{const h=H[k];if(!far&&PLF.size){const f=PLF.get(k);if(f!==undefined)return f}return far&&WT[k]&&h<WS[k]-0.05?WS[k]-0.02:h},wet=k=>far&&WT[k]&&H[k]<WS[k]-0.05;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const ia=i0+i*st,ja=j0+j*st,ib=ia+st,jb=ja+st,xa=-HALF+ia*GS,xb=-HALF+ib*GS,za=-HALF+ja*GS,zb=-HALF+jb*GS;
   const ka=ja*GN+ia,kb=ja*GN+ib,kc=jb*GN+ia,kd=jb*GN+ib,ha=hv(ka),hb=hv(kb),hc=hv(kc),hd=hv(kd),k=ka;
   const ao=st===1?terrAO(k,(ha+hb+hc+hd)*0.25):1;
-  let c=(far&&wet(ka)+wet(kb)+wet(kc)>=2)?_wc:groundCol(xa+GS*st/3,za+GS*st/3,(ha+hb+hc)/3,Math.max(ha,hb,hc)-Math.min(ha,hb,hc),k,st,0).multiplyScalar(ao);put(xa,ha,za,c);put(xa,hc,zb,c);put(xb,hb,za,c);
-  c=(far&&wet(kb)+wet(kc)+wet(kd)>=2)?_wc:groundCol(xb-GS*st/3,zb-GS*st/3,(hb+hc+hd)/3,Math.max(hb,hc,hd)-Math.min(hb,hc,hd),k,st,1).multiplyScalar(ao);put(xb,hb,za,c);put(xa,hc,zb,c);put(xb,hd,zb,c)}
+  // a triangle that runs from the top of a highland cliff to its foot is not drawn: the rock wall covers that gap
+  const cut=(p,q,r,h1,h2,h3)=>!far&&PLIN[p]!==2&&PLIN[q]!==2&&PLIN[r]!==2&&(PLIN[p]+PLIN[q]+PLIN[r])%3!==0&&Math.max(h1,h2,h3)-Math.min(h1,h2,h3)>3.4;
+  let c;if(!cut(ka,kb,kc,ha,hb,hc)){c=(far&&wet(ka)+wet(kb)+wet(kc)>=2)?_wc:groundCol(xa+GS*st/3,za+GS*st/3,(ha+hb+hc)/3,Math.max(ha,hb,hc)-Math.min(ha,hb,hc),k,st,0).multiplyScalar(ao);put(xa,ha,za,c);put(xa,hc,zb,c);put(xb,hb,za,c)}
+  if(!cut(kb,kc,kd,hb,hc,hd)){c=(far&&wet(kb)+wet(kc)+wet(kd)>=2)?_wc:groundCol(xb-GS*st/3,zb-GS*st/3,(hb+hc+hd)/3,Math.max(hb,hc,hd)-Math.min(hb,hc,hd),k,st,1).multiplyScalar(ao);put(xb,hb,za,c);put(xa,hc,zb,c);put(xb,hd,zb,c)}}
  // skirts hang below every chunk edge so the seam between detail levels never shows a crack
  const sk=far?14:6;_gc2.setHex(0x5e5446);
  const quad=(x1,y1,z1,x2,y2,z2)=>{put(x1,y1,z1,_gc2);put(x1,y1-sk,z1,_gc2);put(x2,y2,z2,_gc2);put(x2,y2,z2,_gc2);put(x1,y1-sk,z1,_gc2);put(x2,y2-sk,z2,_gc2);
@@ -314,7 +316,7 @@ function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bu
  const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};const tr=ch.trees.filter(t=>t.alive||t.stump>0);
  for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=bioPick(vK(x,z),(ra*7919+rb*104729)%1);
   if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
-  if((h>34&&b!==3)||!free(x,z))continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
+  if((h>34&&b!==3)||!free(x,z)||PLB[vK(x,z)])continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
   let dn=9;for(const t of tr){const dx=t.x-x,dz=t.z-z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const d=Math.hypot(dx,dz);if(d<dn)dn=d}const prox=dn<0.7?0:Math.exp(-(dn-0.7)/1.9);
   let kind=null,acc=0;for(const e of DECB[b]){acc+=e[1];if(rb<acc){if(rc<e[2]+e[3]*prox)kind=e[0];break}}if(!kind)continue;
   if(S===3&&(kind==='tuft'||kind==='tall'||kind==='fern'||kind==='flower'))continue;
@@ -406,11 +408,12 @@ function buildCliffs(){for(const m of cliffMeshes){world.remove(m);m.geometry.di
   // pillars: runs of 1-4 columns that share an offset, with one or two steps where the upper part sits back
   for(let i=0;i<N;){const w=rnd()<0.22?1:2+Math.floor(rnd()*5.5),pil={w,off:rnd()*2.8,tilt:(rnd()-0.5)*1.6,bul:rnd()<0.5?rnd()*1.1:0,b0:0.1+rnd()*0.22,s0:(rnd()-0.55)*1.6,b1:0.36+rnd()*0.26,s1:rnd()<0.65?0.35+rnd()*1.2:-rnd()*0.9,b2:0.7+rnd()*0.22,s2:rnd()<0.5?0.3+rnd()*0.9:-rnd()*0.4,tone:0.86+rnd()*0.3,drop:rnd()<0.3?rnd()*0.16:0};for(let j=0;j<w&&i<N;j++,i++){cols[i].p=pil;cols[i].u=w>1?j/(w-1)-0.5:0}}
   const pos=[],col=[];const vert=(c,j,edge)=>{const p=c.p;
-   if(j>NR){const x=c.x-c.nx*3.6,z=c.z-c.nz*3.6;return[x,getH(x,z)+0.1,z,grass.r,grass.g,grass.b]}
+   if(j>NR){let x=c.x-c.nx*4.4,z=c.z-c.nz*4.4,y=getH(x,z)-0.12;// where the outline bends sharply that point can fall off the plateau: fold the lip away there
+    if(y<c.yT-1.3){x=c.x-c.nx*1.5;z=c.z-c.nz*1.5;y=Math.max(getH(x,z),c.yT-0.4)}const g=groundCol(x,z,getH(x,z),0,vK(x,z),1,0);return[x,y,z,g.r,g.g,g.b]}
    const f=j/NR,top=c.yT+0.12-(c.yT-c.yF)*p.drop,y=lerp(c.yF,top,f);
    const off=(0.35+p.off+(c.u||0)*p.tilt-(f>p.b0?p.s0:0)-(f>p.b1?p.s1:0)-(f>p.b2?p.s2:0)+Math.sin(f*Math.PI)*p.bul+(1-f)*(1-f)*1.1+(noise(c.s/20,P.s)-0.35)*4.2+(hash3(Math.floor(c.s/1.1),Math.floor(y/1.7),P.s)-0.5)*0.6)*c.k+2.6-(edge?1.15*c.k:0);
    const v=noise(c.s/0.9,y/9),warm=smooth(0.55,0.8,noise(c.s/7+P.s,y/5));cc.setHex(0x9c9fa1).lerp(stain,warm*0.5).multiplyScalar(p.tone*(0.86+0.24*v)*(0.88+0.12*f)*(edge?0.45:1));if(j===NR)cc.lerp(slab,0.7);
-   return[c.x+c.nx*Math.max(2.3,off),y,c.z+c.nz*Math.max(2.3,off),cc.r,cc.g,cc.b]};
+   const mo=Math.max(j<3?3.1:j<5?2.7:2.3,off);return[c.x+c.nx*mo,y,c.z+c.nz*mo,cc.r,cc.g,cc.b]};
   let TX=1,TZ=0;const tri=(a,b,d)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;const side=Math.abs(nx*TX+nz*TZ),up=Math.abs(ny),sh=up>0.75?1:clamp(1.1-side*0.7+(nx*TX+nz*TZ)*0.16-(ny<-0.2?0.2:0),0.45,1.18);for(const v of[a,b,d]){pos.push(v[0],v[1],v[2]);col.push(v[3]*sh,v[4]*sh,v[5]*sh)}};
   const quad=(p,q,r,s)=>{tri(p,q,r);tri(p,r,s)};
   for(let i=0;i<N;i++){const c0=cols[i],c1=cols[(i+1)%N];if(c0.k<0.06&&c1.k<0.06)continue;const crev=c0.p!==c1.p;TX=c1.x-c0.x;TZ=c1.z-c0.z;{const l=Math.hypot(TX,TZ)||1;TX/=l;TZ/=l}// a dark recessed seam where two pillars meet

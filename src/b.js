@@ -179,10 +179,16 @@ function finishWorld(){
  for(let j=1;j<GN-1;j++){const z=-HALF+j*GS;for(let i=1;i<GN-1;i++){const k=j*GN+i;const sw=BW[1][k]/255;if(sw<0.03||WT[k])continue;const x=-HALF+i*GS,q=dwAt(x,z),lv=DWL[q],rel=H[k]-lv;if(rel>5||rel<0)continue;const fl=sw*(1-smooth(3.5,5,rel));
    H[k]=lerp(H[k],lv+0.45+(rel-0.45)*0.35+(noise(x/6,z/6)-0.5)*0.5,fl);const pn=noise(x/11+3,z/11-8);if(pn<0.36&&sw>0.8&&rel<3.4&&OCC[k]===0){H[k]=lv-0.3-(0.36-pn)*1.6;WT[k]=1;WS[k]=lv}}}
  containWater();computeShore();
+ // which grid points are on top of a highland (1) or on one of its ramps (2): the ground mesh leaves out the stretched triangles that
+ // span a cliff edge, because the modelled rock wall stands there instead
+ for(const P of plateaus){const R=P.r*1.95;for(let j=Math.max(0,Math.floor((P.z-R+HALF)/GS));j<=Math.min(GN-1,Math.ceil((P.z+R+HALF)/GS));j++)for(let i=Math.max(0,Math.floor((P.x-R+HALF)/GS));i<=Math.min(GN-1,Math.ceil((P.x+R+HALF)/GS));i++){const x=-HALF+i*GS,z=-HALF+j*GS,k=j*GN+i;
+   const pe=platEdge(P,x,z);if(pe>-8&&pe<1.6&&platRamp(P,x,z)<=0.05)PLB[k]=1;if(platRamp(P,x,z)>0.05)PLIN[k]=2;else if(pe>0){if(PLIN[k]!==2)PLIN[k]=1}
+   // just outside the edge the height map is still climbing toward the top; the ground mesh shows those points at foot level instead
+   else if(pe>-3.4&&!PLIN[k]){const d=Math.hypot(x-P.x,z-P.z)||1,f=getH(x+(x-P.x)/d*3.8,z+(z-P.z)/d*3.8);if(f<H[k]-0.3)PLF.set(k,f)}}}
  for(const ch of chunks)chunkBounds(ch)}
 // how much each grid point counts as shore (0-255): full at and under the water, fading out over the next ten metres or so and with height
 // above the waterline. SHR marks shore that belongs to a river rather than a lake. Recomputed when digging floods new ground.
-const SH=new Uint8Array(GN*GN),SHR=new Uint8Array(GN*GN);
+const SH=new Uint8Array(GN*GN),SHR=new Uint8Array(GN*GN);const PLIN=new Uint8Array(GN*GN),PLF=new Map(),PLB=new Uint8Array(GN*GN);// PLB: the strip a cliff wall stands on, kept clear of trees, rocks and plants
 function computeShore(){SH.fill(0);SHR.fill(0);const dist=new Uint8Array(GN*GN).fill(255),lv=new Float32Array(GN*GN);let q=[];
  for(let k=0;k<GN*GN;k++)if(WT[k]&&H[k]<WS[k]-0.05){dist[k]=0;lv[k]=WS[k];SHR[k]=WT[k]===2&&stillLv(k)<-1e8?1:0;q.push(k)}
  for(let d=1;d<=6;d++){const nq=[];for(const k of q){const i=k%GN,j=(k/GN)|0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const a=i+di,c=j+dj;if(a<0||c<0||a>=GN||c>=GN)continue;const n=c*GN+a;if(dist[n]===255){dist[n]=d;lv[n]=lv[k];SHR[n]=SHR[k];nq.push(n)}}}q=nq}
@@ -203,7 +209,7 @@ function newTree(x,z,t,s,g){return{x,z,t,s,g,hp:5,alive:true,stump:0,res:0,ry:R(
 function newRock(x,z,kind,s){return{x,z,kind,s,hp:kind==='stone'?4:6,alive:true,res:0,ry:R()*TAU,dead:0}}
 function rockKind(x,z){const r=Math.hypot(x,z),bi=biomeAt(x,z);if(bi===3){const q=R();return q<0.4?'stone':q<0.6?'iron':q<0.78?'coal':q<0.92?'tin':'copper'}if(bi===4){const q=R();return q<0.5?'stone':q<0.85?'copper':q<0.95?'tin':'gold'}if(bi===1)return R()<0.85?'stone':'coal';if(r<460)return R()<0.07?'copper':'stone';const q=R();return q<0.4?'stone':q<0.58?'copper':q<0.72?'tin':q<0.86?'iron':q<0.96?'coal':'gold'}
 function treeBlocked(x,z){const k=cellK(x,z);return OCC[k]||FARM.has(k)}
-function canTree(x,z,strict){const h=getH(x,z);if(h<wsAt(x,z)+0.75||h>72)return false;if(slopeAt(x,z)>(strict?2.6:3.4))return false;if(treeBlocked(x,z))return false;
+function canTree(x,z,strict){if(PLB[vK(x,z)])return false;const h=getH(x,z);if(h<wsAt(x,z)+0.75||h>72)return false;if(slopeAt(x,z)>(strict?2.6:3.4))return false;if(treeBlocked(x,z))return false;
  if(strict){for(const ch of chunksNear(x,z,3))for(const t of ch.trees)if((t.alive||t.stump>0)&&Math.abs(t.x-x)<2.6&&Math.abs(t.z-z)<2.6)return false}return true}
 function chunkBounds(ch){let mn=1e9,mx=-1e9;for(let j=0;j<=CC;j+=5)for(let i=0;i<=CC;i+=5){const h=H[(ch.cz*CC+j)*GN+ch.cx*CC+i];if(h<mn)mn=h;if(h>mx)mx=h}ch.minY=Math.min(mn,-4)-3;ch.maxY=mx+24}
 function initChunks(){
@@ -220,5 +226,5 @@ function populate(ch){const sp=3.7;
   const bi=bioPick(k,R()),h=getH(x,z),t=treeFor(bi,h,r);const tr=newTree(x,z,t,rr(0.9,1.12),1);ch.trees.push(tr);tOcc(tr,1)}
  ch.cap=Math.ceil(ch.trees.length*1.1)+2;
  const cb=biomeAt(ch.x0+25,ch.z0+25),far=Math.hypot(ch.x0+25,ch.z0+25)>470,nr=ri(0,2)+(far?4:0)+(cb===3?4:cb===4?2:0);
- for(let i=0;i<nr;i++){const x=ch.x0+R()*CS,z=ch.z0+R()*CS,h=getH(x,z);if(h<wsAt(x,z)+0.8)continue;ch.rocks.push(newRock(x,z,rockKind(x,z),rr(0.7,1.3)*(far?1.3:1)))}
+ for(let i=0;i<nr;i++){const x=ch.x0+R()*CS,z=ch.z0+R()*CS,h=getH(x,z);if(h<wsAt(x,z)+0.8||PLB[vK(x,z)])continue;ch.rocks.push(newRock(x,z,rockKind(x,z),rr(0.7,1.3)*(far?1.3:1)))}
 }

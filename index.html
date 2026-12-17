@@ -390,10 +390,16 @@ function finishWorld(){
  for(let j=1;j<GN-1;j++){const z=-HALF+j*GS;for(let i=1;i<GN-1;i++){const k=j*GN+i;const sw=BW[1][k]/255;if(sw<0.03||WT[k])continue;const x=-HALF+i*GS,q=dwAt(x,z),lv=DWL[q],rel=H[k]-lv;if(rel>5||rel<0)continue;const fl=sw*(1-smooth(3.5,5,rel));
    H[k]=lerp(H[k],lv+0.45+(rel-0.45)*0.35+(noise(x/6,z/6)-0.5)*0.5,fl);const pn=noise(x/11+3,z/11-8);if(pn<0.36&&sw>0.8&&rel<3.4&&OCC[k]===0){H[k]=lv-0.3-(0.36-pn)*1.6;WT[k]=1;WS[k]=lv}}}
  containWater();computeShore();
+ // which grid points are on top of a highland (1) or on one of its ramps (2): the ground mesh leaves out the stretched triangles that
+ // span a cliff edge, because the modelled rock wall stands there instead
+ for(const P of plateaus){const R=P.r*1.95;for(let j=Math.max(0,Math.floor((P.z-R+HALF)/GS));j<=Math.min(GN-1,Math.ceil((P.z+R+HALF)/GS));j++)for(let i=Math.max(0,Math.floor((P.x-R+HALF)/GS));i<=Math.min(GN-1,Math.ceil((P.x+R+HALF)/GS));i++){const x=-HALF+i*GS,z=-HALF+j*GS,k=j*GN+i;
+   const pe=platEdge(P,x,z);if(pe>-8&&pe<1.6&&platRamp(P,x,z)<=0.05)PLB[k]=1;if(platRamp(P,x,z)>0.05)PLIN[k]=2;else if(pe>0){if(PLIN[k]!==2)PLIN[k]=1}
+   // just outside the edge the height map is still climbing toward the top; the ground mesh shows those points at foot level instead
+   else if(pe>-3.4&&!PLIN[k]){const d=Math.hypot(x-P.x,z-P.z)||1,f=getH(x+(x-P.x)/d*3.8,z+(z-P.z)/d*3.8);if(f<H[k]-0.3)PLF.set(k,f)}}}
  for(const ch of chunks)chunkBounds(ch)}
 // how much each grid point counts as shore (0-255): full at and under the water, fading out over the next ten metres or so and with height
 // above the waterline. SHR marks shore that belongs to a river rather than a lake. Recomputed when digging floods new ground.
-const SH=new Uint8Array(GN*GN),SHR=new Uint8Array(GN*GN);
+const SH=new Uint8Array(GN*GN),SHR=new Uint8Array(GN*GN);const PLIN=new Uint8Array(GN*GN),PLF=new Map(),PLB=new Uint8Array(GN*GN);// PLB: the strip a cliff wall stands on, kept clear of trees, rocks and plants
 function computeShore(){SH.fill(0);SHR.fill(0);const dist=new Uint8Array(GN*GN).fill(255),lv=new Float32Array(GN*GN);let q=[];
  for(let k=0;k<GN*GN;k++)if(WT[k]&&H[k]<WS[k]-0.05){dist[k]=0;lv[k]=WS[k];SHR[k]=WT[k]===2&&stillLv(k)<-1e8?1:0;q.push(k)}
  for(let d=1;d<=6;d++){const nq=[];for(const k of q){const i=k%GN,j=(k/GN)|0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const a=i+di,c=j+dj;if(a<0||c<0||a>=GN||c>=GN)continue;const n=c*GN+a;if(dist[n]===255){dist[n]=d;lv[n]=lv[k];SHR[n]=SHR[k];nq.push(n)}}}q=nq}
@@ -414,7 +420,7 @@ function newTree(x,z,t,s,g){return{x,z,t,s,g,hp:5,alive:true,stump:0,res:0,ry:R(
 function newRock(x,z,kind,s){return{x,z,kind,s,hp:kind==='stone'?4:6,alive:true,res:0,ry:R()*TAU,dead:0}}
 function rockKind(x,z){const r=Math.hypot(x,z),bi=biomeAt(x,z);if(bi===3){const q=R();return q<0.4?'stone':q<0.6?'iron':q<0.78?'coal':q<0.92?'tin':'copper'}if(bi===4){const q=R();return q<0.5?'stone':q<0.85?'copper':q<0.95?'tin':'gold'}if(bi===1)return R()<0.85?'stone':'coal';if(r<460)return R()<0.07?'copper':'stone';const q=R();return q<0.4?'stone':q<0.58?'copper':q<0.72?'tin':q<0.86?'iron':q<0.96?'coal':'gold'}
 function treeBlocked(x,z){const k=cellK(x,z);return OCC[k]||FARM.has(k)}
-function canTree(x,z,strict){const h=getH(x,z);if(h<wsAt(x,z)+0.75||h>72)return false;if(slopeAt(x,z)>(strict?2.6:3.4))return false;if(treeBlocked(x,z))return false;
+function canTree(x,z,strict){if(PLB[vK(x,z)])return false;const h=getH(x,z);if(h<wsAt(x,z)+0.75||h>72)return false;if(slopeAt(x,z)>(strict?2.6:3.4))return false;if(treeBlocked(x,z))return false;
  if(strict){for(const ch of chunksNear(x,z,3))for(const t of ch.trees)if((t.alive||t.stump>0)&&Math.abs(t.x-x)<2.6&&Math.abs(t.z-z)<2.6)return false}return true}
 function chunkBounds(ch){let mn=1e9,mx=-1e9;for(let j=0;j<=CC;j+=5)for(let i=0;i<=CC;i+=5){const h=H[(ch.cz*CC+j)*GN+ch.cx*CC+i];if(h<mn)mn=h;if(h>mx)mx=h}ch.minY=Math.min(mn,-4)-3;ch.maxY=mx+24}
 function initChunks(){
@@ -431,7 +437,7 @@ function populate(ch){const sp=3.7;
   const bi=bioPick(k,R()),h=getH(x,z),t=treeFor(bi,h,r);const tr=newTree(x,z,t,rr(0.9,1.12),1);ch.trees.push(tr);tOcc(tr,1)}
  ch.cap=Math.ceil(ch.trees.length*1.1)+2;
  const cb=biomeAt(ch.x0+25,ch.z0+25),far=Math.hypot(ch.x0+25,ch.z0+25)>470,nr=ri(0,2)+(far?4:0)+(cb===3?4:cb===4?2:0);
- for(let i=0;i<nr;i++){const x=ch.x0+R()*CS,z=ch.z0+R()*CS,h=getH(x,z);if(h<wsAt(x,z)+0.8)continue;ch.rocks.push(newRock(x,z,rockKind(x,z),rr(0.7,1.3)*(far?1.3:1)))}
+ for(let i=0;i<nr;i++){const x=ch.x0+R()*CS,z=ch.z0+R()*CS,h=getH(x,z);if(h<wsAt(x,z)+0.8||PLB[vK(x,z)])continue;ch.rocks.push(newRock(x,z,rockKind(x,z),rr(0.7,1.3)*(far?1.3:1)))}
 }
 // ================= RENDERER =================
 const cv=$('c');
@@ -661,12 +667,14 @@ function terrainGeo(ch,st){const i0=ch.cx*CC,j0=ch.cz*CC,n=CC/st,pos=new Float32
  const put=(x,y,z,c)=>{pos[o]=x;pos[o+1]=y;pos[o+2]=z;col[o]=c.r;col[o+1]=c.g;col[o+2]=c.b;o+=3};
  const far=st>1;_wc.setHex(SEASON===3?0x86b8d6:0x3f8fc6);
  // far chunks draw lakes and rivers as a flat water surface baked into the terrain (no separate water plane = no flicker)
- const hv=k=>{const h=H[k];return far&&WT[k]&&h<WS[k]-0.05?WS[k]-0.02:h},wet=k=>far&&WT[k]&&H[k]<WS[k]-0.05;
+ const hv=k=>{const h=H[k];if(!far&&PLF.size){const f=PLF.get(k);if(f!==undefined)return f}return far&&WT[k]&&h<WS[k]-0.05?WS[k]-0.02:h},wet=k=>far&&WT[k]&&H[k]<WS[k]-0.05;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const ia=i0+i*st,ja=j0+j*st,ib=ia+st,jb=ja+st,xa=-HALF+ia*GS,xb=-HALF+ib*GS,za=-HALF+ja*GS,zb=-HALF+jb*GS;
   const ka=ja*GN+ia,kb=ja*GN+ib,kc=jb*GN+ia,kd=jb*GN+ib,ha=hv(ka),hb=hv(kb),hc=hv(kc),hd=hv(kd),k=ka;
   const ao=st===1?terrAO(k,(ha+hb+hc+hd)*0.25):1;
-  let c=(far&&wet(ka)+wet(kb)+wet(kc)>=2)?_wc:groundCol(xa+GS*st/3,za+GS*st/3,(ha+hb+hc)/3,Math.max(ha,hb,hc)-Math.min(ha,hb,hc),k,st,0).multiplyScalar(ao);put(xa,ha,za,c);put(xa,hc,zb,c);put(xb,hb,za,c);
-  c=(far&&wet(kb)+wet(kc)+wet(kd)>=2)?_wc:groundCol(xb-GS*st/3,zb-GS*st/3,(hb+hc+hd)/3,Math.max(hb,hc,hd)-Math.min(hb,hc,hd),k,st,1).multiplyScalar(ao);put(xb,hb,za,c);put(xa,hc,zb,c);put(xb,hd,zb,c)}
+  // a triangle that runs from the top of a highland cliff to its foot is not drawn: the rock wall covers that gap
+  const cut=(p,q,r,h1,h2,h3)=>!far&&PLIN[p]!==2&&PLIN[q]!==2&&PLIN[r]!==2&&(PLIN[p]+PLIN[q]+PLIN[r])%3!==0&&Math.max(h1,h2,h3)-Math.min(h1,h2,h3)>3.4;
+  let c;if(!cut(ka,kb,kc,ha,hb,hc)){c=(far&&wet(ka)+wet(kb)+wet(kc)>=2)?_wc:groundCol(xa+GS*st/3,za+GS*st/3,(ha+hb+hc)/3,Math.max(ha,hb,hc)-Math.min(ha,hb,hc),k,st,0).multiplyScalar(ao);put(xa,ha,za,c);put(xa,hc,zb,c);put(xb,hb,za,c)}
+  if(!cut(kb,kc,kd,hb,hc,hd)){c=(far&&wet(kb)+wet(kc)+wet(kd)>=2)?_wc:groundCol(xb-GS*st/3,zb-GS*st/3,(hb+hc+hd)/3,Math.max(hb,hc,hd)-Math.min(hb,hc,hd),k,st,1).multiplyScalar(ao);put(xb,hb,za,c);put(xa,hc,zb,c);put(xb,hd,zb,c)}}
  // skirts hang below every chunk edge so the seam between detail levels never shows a crack
  const sk=far?14:6;_gc2.setHex(0x5e5446);
  const quad=(x1,y1,z1,x2,y2,z2)=>{put(x1,y1,z1,_gc2);put(x1,y1-sk,z1,_gc2);put(x2,y2,z2,_gc2);put(x2,y2,z2,_gc2);put(x1,y1-sk,z1,_gc2);put(x2,y2-sk,z2,_gc2);
@@ -749,7 +757,7 @@ function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bu
  const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};const tr=ch.trees.filter(t=>t.alive||t.stump>0);
  for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=bioPick(vK(x,z),(ra*7919+rb*104729)%1);
   if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
-  if((h>34&&b!==3)||!free(x,z))continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
+  if((h>34&&b!==3)||!free(x,z)||PLB[vK(x,z)])continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
   let dn=9;for(const t of tr){const dx=t.x-x,dz=t.z-z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const d=Math.hypot(dx,dz);if(d<dn)dn=d}const prox=dn<0.7?0:Math.exp(-(dn-0.7)/1.9);
   let kind=null,acc=0;for(const e of DECB[b]){acc+=e[1];if(rb<acc){if(rc<e[2]+e[3]*prox)kind=e[0];break}}if(!kind)continue;
   if(S===3&&(kind==='tuft'||kind==='tall'||kind==='fern'||kind==='flower'))continue;
@@ -841,11 +849,12 @@ function buildCliffs(){for(const m of cliffMeshes){world.remove(m);m.geometry.di
   // pillars: runs of 1-4 columns that share an offset, with one or two steps where the upper part sits back
   for(let i=0;i<N;){const w=rnd()<0.22?1:2+Math.floor(rnd()*5.5),pil={w,off:rnd()*2.8,tilt:(rnd()-0.5)*1.6,bul:rnd()<0.5?rnd()*1.1:0,b0:0.1+rnd()*0.22,s0:(rnd()-0.55)*1.6,b1:0.36+rnd()*0.26,s1:rnd()<0.65?0.35+rnd()*1.2:-rnd()*0.9,b2:0.7+rnd()*0.22,s2:rnd()<0.5?0.3+rnd()*0.9:-rnd()*0.4,tone:0.86+rnd()*0.3,drop:rnd()<0.3?rnd()*0.16:0};for(let j=0;j<w&&i<N;j++,i++){cols[i].p=pil;cols[i].u=w>1?j/(w-1)-0.5:0}}
   const pos=[],col=[];const vert=(c,j,edge)=>{const p=c.p;
-   if(j>NR){const x=c.x-c.nx*3.6,z=c.z-c.nz*3.6;return[x,getH(x,z)+0.1,z,grass.r,grass.g,grass.b]}
+   if(j>NR){let x=c.x-c.nx*4.4,z=c.z-c.nz*4.4,y=getH(x,z)-0.12;// where the outline bends sharply that point can fall off the plateau: fold the lip away there
+    if(y<c.yT-1.3){x=c.x-c.nx*1.5;z=c.z-c.nz*1.5;y=Math.max(getH(x,z),c.yT-0.4)}const g=groundCol(x,z,getH(x,z),0,vK(x,z),1,0);return[x,y,z,g.r,g.g,g.b]}
    const f=j/NR,top=c.yT+0.12-(c.yT-c.yF)*p.drop,y=lerp(c.yF,top,f);
    const off=(0.35+p.off+(c.u||0)*p.tilt-(f>p.b0?p.s0:0)-(f>p.b1?p.s1:0)-(f>p.b2?p.s2:0)+Math.sin(f*Math.PI)*p.bul+(1-f)*(1-f)*1.1+(noise(c.s/20,P.s)-0.35)*4.2+(hash3(Math.floor(c.s/1.1),Math.floor(y/1.7),P.s)-0.5)*0.6)*c.k+2.6-(edge?1.15*c.k:0);
    const v=noise(c.s/0.9,y/9),warm=smooth(0.55,0.8,noise(c.s/7+P.s,y/5));cc.setHex(0x9c9fa1).lerp(stain,warm*0.5).multiplyScalar(p.tone*(0.86+0.24*v)*(0.88+0.12*f)*(edge?0.45:1));if(j===NR)cc.lerp(slab,0.7);
-   return[c.x+c.nx*Math.max(2.3,off),y,c.z+c.nz*Math.max(2.3,off),cc.r,cc.g,cc.b]};
+   const mo=Math.max(j<3?3.1:j<5?2.7:2.3,off);return[c.x+c.nx*mo,y,c.z+c.nz*mo,cc.r,cc.g,cc.b]};
   let TX=1,TZ=0;const tri=(a,b,d)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;const side=Math.abs(nx*TX+nz*TZ),up=Math.abs(ny),sh=up>0.75?1:clamp(1.1-side*0.7+(nx*TX+nz*TZ)*0.16-(ny<-0.2?0.2:0),0.45,1.18);for(const v of[a,b,d]){pos.push(v[0],v[1],v[2]);col.push(v[3]*sh,v[4]*sh,v[5]*sh)}};
   const quad=(p,q,r,s)=>{tri(p,q,r);tri(p,r,s)};
   for(let i=0;i<N;i++){const c0=cols[i],c1=cols[(i+1)%N];if(c0.k<0.06&&c1.k<0.06)continue;const crev=c0.p!==c1.p;TX=c1.x-c0.x;TZ=c1.z-c0.z;{const l=Math.hypot(TX,TZ)||1;TX/=l;TZ/=l}// a dark recessed seam where two pillars meet
