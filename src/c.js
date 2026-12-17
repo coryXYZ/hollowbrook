@@ -96,7 +96,7 @@ function growTree(seed,P){const r=RNG(seed),rf=(a,b)=>a+r()*(b-a),sk=[],cr=[];co
   tips.push([e,1])}
  // the crown is built twice from the same main shapes: a detailed one for up close and a plain one for further away
  const cl=[];P.crown(cl,tips,pts[n],at,RNG2(seed+4001),P,false,null);P.crown(cr,tips,pts[n],at,RNG2(seed+4001),P,true,RNG2(seed+9007));
- const mkc=(cr,k)=>{const g=merge(cr.map(q=>part(q[0],q[1],q[2],q[3],q[4]*k,q[5]*k,q[6]*k,q[9]==null?null:q[9],q[7]||0,q[8]||0)));g.computeBoundingBox();const bb=g.boundingBox;return aoY(g,bb.min.y,lerp(bb.min.y,bb.max.y,0.8),0.52)};
+ const mkc=(cr,k)=>{const g=merge(cr.map(q=>{const p=q[10];return p?part(q[0],p[0]+(q[1]-p[0])*k,p[1]+(q[2]-p[1])*k,p[2]+(q[3]-p[2])*k,q[4]*k,q[5]*k,q[6]*k,q[9]==null?null:q[9],q[7]||0,q[8]||0):part(q[0],q[1],q[2],q[3],q[4]*k,q[5]*k,q[6]*k,q[9]==null?null:q[9],q[7]||0,q[8]||0)}));g.computeBoundingBox();const bb=g.boundingBox;return aoY(g,bb.min.y,lerp(bb.min.y,bb.max.y,0.8),0.52)};
  const skg=merge(sk);return[aoY(skg,0,1.4,0.72),mkc(cr,1),mkc(cr,0.62),mkc(cl,1),mkc(cl,0.62)]}
 // foliage styles: each adds [geometry, x,y,z, sx,sy,sz, ry, rx, shade] entries centred on branch tips.
 // Up close (hi) every bough is a cluster of uneven leaf clumps in slightly different shades, so crowns read as layered leaves instead of smooth balls.
@@ -105,7 +105,7 @@ const lumpG=sd=>{const g=new THREE.IcosahedronGeometry(1,0),p=g.attributes.posit
 G.lump=[lumpG(1),lumpG(7),lumpG(13),lumpG(22)];
 const lshade=(v,warm)=>new THREE.Color(v,v,v*(warm?0.8:1)),lg=rf=>G.lump[Math.floor(rf(0,3.99))];
 // satellite clumps around a main one
-function clumps(cr,rx,x,y,z,s,cy,n){for(let j=0;j<n;j++){const a=rx(0,TAU),up=rx(-0.3,0.55),d=s*rx(0.55,0.9),q=s*rx(0.4,0.62);cr.push([lg(rx),x+Math.cos(a)*d,y+up*s*cy,z+Math.sin(a)*d,q,q*cy*rx(0.8,1.05),q,rx(0,6),0,lshade(0.8+0.2*smooth(-0.3,0.55,up)+rx(-0.05,0.04),rx(0,1)<0.3)])}}
+function clumps(cr,rx,x,y,z,s,cy,n){for(let j=0;j<n;j++){const a=rx(0,TAU),up=rx(-0.3,0.55),d=s*rx(0.5,0.78),q=s*rx(0.42,0.62);cr.push([lg(rx),x+Math.cos(a)*d,y+up*s*cy*0.8,z+Math.sin(a)*d,q,q*cy*rx(0.8,1.05),q,rx(0,6),0,lshade(0.8+0.2*smooth(-0.3,0.55,up)+rx(-0.05,0.04),rx(0,1)<0.3),[x,y,z]])}}
 const CR={blob:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs,cy=P.cy||0.8;
   for(const[t,w]of tips){const sx=S*w*rf(0.85,1.15),sy=S*w*cy*rf(0.85,1.1),sz=S*w*rf(0.85,1.15);cr.push([lg(rf),t[0],t[1]+S*0.15,t[2],sx,sy,sz,rf(0,6),0,lshade(0.92)]);if(hi)clumps(cr,rx,t[0],t[1]+S*0.15,t[2],S*w,cy,3)}
   cr.push([lg(rf),top[0],top[1]+S*0.25,top[2],S*1.1,S*cy*1.05,S*1.1,rf(0,6),0,lshade(1)]);if(hi)clumps(cr,rx,top[0],top[1]+S*0.25,top[2],S*1.05,cy,4);
@@ -114,14 +114,14 @@ const CR={blob:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs,cy=P.cy||0.8;
   for(let i=0;i<k;i++){const f=P.c0+(1-P.c0)*i/k,o=at(f),y=top[1]*P.c0+span*(i+0.5)/k,R=P.cs*(1-i/k*0.68)*rf(0.9,1.1),x=o[0]+(i===k-1?top[0]-o[0]:0),z=o[2]+(i===k-1?top[2]-o[2]:0);
    cr.push([G.cone6,x,y,z,R,hh,R,rf(0,6),0,lshade(i%2?0.9:1)]);
    // drooping bough tips around the rim of each tier break up the straight cone edge
-   if(hi){const nb=i===k-1?0:Math.max(4,Math.round(R*3.2)),a0=rx(0,TAU);for(let j=0;j<nb;j++){const a=a0+j/nb*TAU+rx(-0.25,0.25),d=R*rx(0.5,0.68),q=R*rx(0.3,0.42);cr.push([G.cone5,x+Math.cos(a)*d,y-hh*rx(0.3,0.42),z+Math.sin(a)*d,q,hh*rx(0.42,0.6),q,rx(0,6),0,lshade(rx(0.78,0.98),rx(0,1)<0.2)])}}}
+   if(hi){const nb=i===k-1?0:Math.max(4,Math.round(R*3.2)),a0=rx(0,TAU);for(let j=0;j<nb;j++){const a=a0+j/nb*TAU+rx(-0.25,0.25),d=R*rx(0.5,0.68),q=R*rx(0.3,0.42);cr.push([G.cone5,x+Math.cos(a)*d,y-hh*rx(0.3,0.42),z+Math.sin(a)*d,q,hh*rx(0.42,0.6),q,rx(0,6),0,lshade(rx(0.78,0.98),rx(0,1)<0.2),[x,y,z]])}}}
   for(const[t]of tips)cr.push([G.cone5,t[0],t[1],t[2],P.cs*0.42,P.cs*0.5,P.cs*0.42,rf(0,6),0,lshade(0.88)])},
  willow:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs;cr.push([lg(rf),top[0],top[1]+0.2,top[2],S*1.5,S*0.55,S*1.5,rf(0,6),0,lshade(1)]);if(hi)clumps(cr,rx,top[0],top[1]+0.2,top[2],S*1.3,0.5,4);
   for(const[t,w]of tips){cr.push([lg(rf),t[0],t[1]+0.15,t[2],S*w*1.05,S*w*0.5,S*w*1.05,rf(0,6),0,lshade(0.92)]);
-   for(let j=0;j<3;j++){const a=rf(0,TAU),d=S*w*rf(0.4,0.85),l=rf(0.9,2.1);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.1,t[2]+Math.sin(a)*d,0.09,l,0.09,a,0,lshade(0.86)])}
-   if(hi){clumps(cr,rx,t[0],t[1]+0.15,t[2],S*w*0.9,0.5,2);for(let j=0;j<4;j++){const a=rx(0,TAU),d=S*w*rx(0.5,1.05),l=rx(0.7,2.4);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.1,t[2]+Math.sin(a)*d,0.07,l,0.11,a,0,lshade(rx(0.74,0.96),rx(0,1)<0.3)])}}}},
+   for(let j=0;j<3;j++){const a=rf(0,TAU),d=S*w*rf(0.4,0.85),l=rf(0.9,2.1);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.1,t[2]+Math.sin(a)*d,0.09,l,0.09,a,0,lshade(0.86),[t[0],t[1]-l/2+0.1,t[2]]])}
+   if(hi){clumps(cr,rx,t[0],t[1]+0.15,t[2],S*w*0.9,0.5,2);for(let j=0;j<4;j++){const a=rx(0,TAU),d=S*w*rx(0.45,0.92),l=rx(0.7,2.4);cr.push([G.box,t[0]+Math.cos(a)*d,t[1]-l/2+0.1,t[2]+Math.sin(a)*d,0.07,l,0.11,a,0,lshade(rx(0.74,0.96),rx(0,1)<0.3),[t[0],t[1]-l/2+0.1,t[2]]])}}}},
  flat:(cr,tips,top,at,rf,P,hi,rx)=>{const S=P.cs;for(const[t,w]of tips){cr.push([G.cyl8,t[0],t[1]+0.12,t[2],S*w*rf(0.9,1.2),S*0.2,S*w*rf(0.9,1.2),rf(0,6),0,lshade(0.92)]);
-   if(hi)for(let j=0;j<3;j++){const a=rx(0,TAU),d=S*w*rx(0.6,1),q=S*w*rx(0.4,0.6);cr.push([lg(rx),t[0]+Math.cos(a)*d,t[1]+0.12+rx(-0.1,0.22),t[2]+Math.sin(a)*d,q,S*0.2,q,rx(0,6),0,lshade(rx(0.8,1),rx(0,1)<0.3)])}}
+   if(hi)for(let j=0;j<3;j++){const a=rx(0,TAU),d=S*w*rx(0.6,1),q=S*w*rx(0.4,0.6);cr.push([lg(rx),t[0]+Math.cos(a)*d,t[1]+0.12+rx(-0.1,0.22),t[2]+Math.sin(a)*d,q,S*0.2,q,rx(0,6),0,lshade(rx(0.8,1),rx(0,1)<0.3),[t[0],t[1]+0.12,t[2]]])}}
   cr.push([G.cyl8,top[0],top[1]+0.3,top[2],S*1.1,S*0.22,S*1.1,0,0,lshade(1)]);if(hi)clumps(cr,rx,top[0],top[1]+0.34,top[2],S*0.9,0.25,4)}};
 const TREEDEF=[{h:3.5,r:0.3,nb:5,b0:0.45,b1:0.95,up:0.5,bl:1.8,curl:0.35,twig:1,crown:CR.blob,cs:1.2},
  {h:5.8,r:0.27,bend:0.05,nb:2,b0:0.22,b1:0.36,up:0.1,bl:0.8,roots:3,crown:CR.cone,cs:2.1,c0:0.3,tiers:4,over:1.5},

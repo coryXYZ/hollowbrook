@@ -157,18 +157,20 @@ function pickTarget(){camera.getWorldPosition(eye);camera.getWorldDirection(dir)
  tgt={obj:best,ter,wat,crop,piece}}
 
 // ================= ACTIONS =================
-function swing(t){player.swing=t;player.swingT=t;player.cd=t;sfx('swing')}
+function swing(t,atk){player.swing=t;player.swingT=t;player.cd=t;player.swingAtk=!!atk;sfx('swing');if(atk){whoosh.t=0;whoosh.dur=t}}
 function hurtPlayer(d,silent){const p=player;if(p.dead)return;const av=armorValue();p.hp-=silent?d:d*25/(25+av);if(!silent){$('vig').style.opacity=1;setTimeout(()=>$('vig').style.opacity=0,180);sfx('hurt')}if(p.hp<=0)die()}
 function die(){const p=player;p.dead=true;p.deadT=4;p.hp=0;const lost=Math.floor(p.gold*0.3);p.gold-=lost;const b=bucketOf();let lf=0;if(b&&b.d&&b.d.f){for(const s of b.d.f)if(s)lf+=s.n;b.d.f=b.d.f.map(()=>null)}endFish();toast('You collapsed. You lost '+lost+' gold'+(lf?' and the '+lf+' fish in your bucket':'')+'.');$('vig').style.opacity=1}
 function respawn(){const p=player;let best=p.spawn,bd=1e9;for(const v of villages){const d=Math.hypot(v.x-p.x,v.z-p.z);if(d<bd&&v.people.length){bd=d;best={x:v.x+4,z:v.z+4}}}if(p.bed){best={x:p.bed.x+1.2,z:p.bed.z}}if(inCave)exitCave();p.x=best.x;p.z=best.z;p.y=getH(p.x,p.z);p.hp=60;p.food=Math.max(p.food,50);p.water=Math.max(p.water,50);p.dead=false;$('vig').style.opacity=0;firstFrames=6}
 const RKI={stone:'stone',copper:'copper_ore',tin:'tin_ore',iron:'iron_ore',coal:'coal',gold:'gold_ore',gems:'gems'};
-function weaponDmg(d){if(!d)return 3;const t=d.tier||0;return d.tool==='sword'?8+5*t:d.tool==='spear'?10+5*t:d.tool==='axe'?6+2*t:d.tool==='pick'?5+2*t:d.tool==='hammer'?4:3}
+function weaponDmg(d){if(!d)return 3;const t=d.tier||0;return d.tool==='sword'?8+5*t:d.tool==='spear'?10+5*t:d.tool==='axe'?7+3*t:4}
 function useTool(alt){const p=player;if(p.cd>0||p.dead)return;const s=held(),d=s?IT[s.id]:null,kind=d&&d.tool,tier=d&&d.tier!=null?d.tier:0,o=tgt.obj;
+ // anything in hand can be swung at an enemy or animal in reach: a quick right-to-left slash. Swords and axes hit hardest.
+ const fishingNow=kind==='rod'&&fishing.st!=='none';
+ if(!alt&&!fishingNow&&o&&o.kind==='enemy'&&o.t<(kind==='spear'?4.2:3.4)){hurtEnemy(o.obj,weaponDmg(d),p.x,p.z,true);chips(o.obj.x,o.obj.y+1,o.obj.z,0x3a2a55,5);swing(0.34,true);sfx('hit');return}
+ if(!alt&&!fishingNow&&o&&o.kind==='animal'&&o.t<3.4){hurtAnimal(o.obj,weaponDmg(d));swing(0.34,true);sfx('hit');return}
  if(kind==='rod'&&!alt)return fishClick();
  // placing building pieces (left click places, right click rotates)
  if(d&&d.place){if(alt){ghostRot+=Math.PI/2;if(ghostRot>Math.PI*1.99)ghostRot=0;p.cd=0.15;return}placeHeld();p.cd=0.2;return}
- if(!alt&&o&&o.kind==='enemy'&&o.t<(kind==='spear'?4.2:3.4)){hurtEnemy(o.obj,weaponDmg(d),p.x,p.z,true);chips(o.obj.x,o.obj.y+1,o.obj.z,0x3a2a55,5);swing(kind==='spear'?0.55:0.42);sfx('hit');return}
- if(!alt&&o&&o.kind==='animal'&&o.t<3.4){hurtAnimal(o.obj,weaponDmg(d));swing(0.42);sfx('hit');return}
  if(!alt&&o&&o.kind==='decor'&&!(d&&(d.place||d.cat==='seed'))&&kind!=='hoe'&&kind!=='shovel'&&kind!=='hammer')return hitDecor(o.obj,d);
  if(kind==='hammer'){if(o&&o.kind==='piece'&&o.t<6){hammerPiece(o.obj);swing(0.4)}else{toast('Aim at something you built to take it down.');p.cd=0.4}return}
  // food and seeds in hand
@@ -482,6 +484,18 @@ function toolGeo(kind,tier,fp){const c=TIERC[clamp(tier,0,5)],cd=shade(c,0.62),c
 // The arm and the tool sit in a swing group that pivots at the fist. Each tool has its own rest pose, the way its head faces,
 // and its own keyframed swing: wind-up, a fast strike, a short hold on impact, then recovery.
 const vm=new THREE.Group();camera.add(vm);const vmSw=new THREE.Group();vm.add(vmSw);
+// white speed lines for an attack: three thin arcs in front of the camera that are drawn from right to left with the blade and fade out
+const whoosh={t:9,dur:0.34,arcs:[]};
+{const N=28;for(const[y,r,a0,a1,w,tilt,lag]of[[0.1,1.0,0.95,-1.05,0.02,-0.14,0],[-0.08,1.1,0.85,-1.15,0.015,-0.22,0.05],[-0.26,0.95,0.7,-0.95,0.011,-0.28,0.1]]){const pos=[],idx=[];
+  for(let i=0;i<=N;i++){const u=i/N,a=lerp(a0,a1,u),hw=w*Math.sin(Math.PI*u)**0.7,x=Math.sin(a)*r,z=-Math.cos(a)*r,yy=y+tilt*(u-0.5);pos.push(x,yy+hw,z,x,yy-hw,z)}
+  for(let i=0;i<N;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthTest:false,depthWrite:false,side:THREE.DoubleSide,fog:false}));m.frustumCulled=false;m.renderOrder=50;m.visible=false;m.userData={N,lag};camera.add(m);whoosh.arcs.push(m)}}
+function updWhoosh(dt){whoosh.t+=dt;const p=whoosh.t/whoosh.dur;
+ for(const m of whoosh.arcs){const{N,lag}=m.userData;const q=(p-0.18-lag)/0.34;if(q<=0||q>=1.9||!player.swingAtk){m.visible=false;continue}
+  // the head of the line runs across during the cut; the tail follows and the whole thing fades
+  const head=clamp(q,0,1),e=head*head*(3-2*head),tail=clamp((q-0.45)/1.1,0,1);const i0=Math.floor(tail*N),i1=Math.ceil(e*N);if(i1<=i0){m.visible=false;continue}
+  m.visible=true;m.geometry.setDrawRange(i0*6,(i1-i0)*6);m.material.opacity=0.85*(1-smooth(0.9,1.9,q))}}
 const SK=0xf0c49c,SK2=0xd9a880,SL=0x46587a,SL2=0x394a68;
 const vmArm=new THREE.Mesh(merge([part(G.box,0.005,0.13,0,0.12,0.135,0.125,SK),part(G.box,0.005,0.095,-0.062,0.122,0.008,0.01,SK2),part(G.box,0.005,0.13,-0.062,0.122,0.008,0.01,SK2),part(G.box,0.005,0.165,-0.062,0.122,0.008,0.01,SK2),
  part(G.box,-0.068,0.165,-0.015,0.04,0.055,0.1,SK),part(G.box,-0.07,0.165,-0.07,0.036,0.045,0.03,SK2),part(G.box,0.012,0.12,0.1,0.1,0.105,0.09,SK),
@@ -501,6 +515,8 @@ const VANIM={axe:[[0],[0.3,0.8,0.4,-0.4,0.06,0.1,0.05],[0.5,-1.2,-0.5,0.5,-0.2,-
  spear:[[0],[0.26,0,0,0,0.03,0.02,0.24],[0.44,0,-0.06,0,-0.06,0.04,-0.62],[0.58,0,-0.06,0,-0.06,0.04,-0.55],[1]],
  hand:[[0],[0.22,0.1,0,0,0.04,0,0.12],[0.44,-0.35,0.25,0,-0.22,0.1,-0.46],[0.56,-0.32,0.22,0,-0.2,0.09,-0.4],[1]],
  cast:[[0],[0.4,1.0,0,0,0,0.12,0.1],[0.62,-0.75,0,0,0,-0.06,-0.12],[0.75,-0.6,0,0,0,-0.05,-0.1],[1]]};VANIM.item=VANIM.hand;
+// attack: wind up to the right, cut across to the left, settle
+VANIM.slash=[[0],[0.2,0.1,-1.05,-0.3,0.32,0.05,0.03],[0.5,-0.28,1.2,0.85,-0.62,-0.05,-0.2],[0.64,-0.26,1.24,0.9,-0.64,-0.07,-0.16],[1]];
 const _va=[0,0,0,0,0,0];
 function vAnim(K,p){let i=0;while(i<K.length-2&&p>K[i+1][0])i++;const a=K[i],b=K[i+1],t0=a[0],t1=b[0];let u=clamp((p-t0)/(t1-t0||1),0,1);u=i===1?u*u*u:u*u*(3-2*u);for(let k=0;k<6;k++)_va[k]=lerp(a[k+1]||0,b[k+1]||0,u);return _va}
 const vmS={eq:0,cast:0,fst:'none',imp:0};
@@ -509,7 +525,7 @@ function updViewmodel(dt){const s=held(),d=s&&IT[s.id];const P=player;vm.visible
  const key=kind+tier;if(key!==vmKey){vmKey=key;vmS.eq=0.28;vmTool.visible=kind!=='none'&&kind!=='hand';if(vmTool.visible)vmTool.geometry=vmGeoCache[key]||(vmGeoCache[key]=toolGeo(kind,tier))}
  vmArm.visible=kind==='hand';const B=VPOSE[kind]||VPOSE.hand;vmTool.rotation.set(0,B[6],0);
  if(P.swing>0)P.swing=Math.max(0,P.swing-dt);let A=null;
- if(P.swing>0&&P.swingT)A=vAnim(VANIM[kind]||VANIM.hand,1-P.swing/P.swingT);
+ if(P.swing>0&&P.swingT)A=vAnim(P.swingAtk?VANIM.slash:VANIM[kind]||VANIM.hand,1-P.swing/P.swingT);updWhoosh(dt);
  // casting the rod, the pull of a bite, and reeling
  if(kind==='rod'){if(fishing.st!==vmS.fst){if(vmS.fst==='none'&&fishing.st!=='none')vmS.cast=0.55;vmS.fst=fishing.st}if(vmS.cast>0){vmS.cast=Math.max(0,vmS.cast-dt);A=vAnim(VANIM.cast,1-vmS.cast/0.55)}}else vmS.fst='none';
  let rx=B[0],ry=B[1],rz=B[2],x=B[3],y=B[4],z=B[5];if(A){rx+=A[0];ry+=A[1];rz+=A[2];x+=A[3];y+=A[4];z+=A[5]}
@@ -572,8 +588,8 @@ function drawLabels(){lblUsed=0;camera.getWorldPosition(eye);camera.getWorldDire
   for(const n of npcs)if(n.sayT>0&&!n.hidden&&Math.hypot(n.x-player.x,n.z-player.z)<30)lbl(n.x,n.y+2.4,n.z,n.say,'')}
  for(const f of floats)lbl(f.x,f.y,f.z,f.text,f.cls);
  for(let i=lblUsed;i<lblPool.length;i++)if(lblPool[i].style.display!=='none')lblPool[i].style.display='none'}
-function buildHotbar(){$('hotbar').innerHTML=Array.from({length:8},()=>'<div><span class="ic"></span><b></b></div>').join('')}
 const hbKey=[];
+function buildHotbar(){hbKey.length=0;$('hotbar').innerHTML=Array.from({length:8},()=>'<div><span class="ic"></span><b></b></div>').join('')}
 function updHotbar(){const P=player;if(!$('hotbar').children.length)buildHotbar();[...$('hotbar').children].forEach((el,i)=>{const s=P.inv[i];el.className=i===P.sel?'sel':'';const k=s?s.id+'|'+s.n:'';if(hbKey[i]===k)return;hbKey[i]=k;
   el.querySelector('.ic').innerHTML=s?iconSVG(s.id):'';el.querySelector('b').textContent=s&&s.n>1?s.n:'';el.title=s?itemName(s):''});
  if(uiOpen&&panelKind==='inv'&&!heldStack)renderInvPanel()}
