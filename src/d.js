@@ -341,7 +341,7 @@ function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100
  const pl={x:ret?ret.x:P.x,z:ret?ret.z:P.z,yaw:P.yaw,pitch:P.pitch,hp:Math.max(P.hp,20),food:P.food,water:P.water,gold:P.gold,inv:P.inv,armor:P.armor,rep:P.rep||{},qDone:P.qDone||0,qid,sel:P.sel,seedSel:P.seedSel,spawn:P.spawn};
  return{v:SAVE_V,at:Date.now(),totalT,nid,settleT,usedV:[...usedV],weather:{id:weather.id,t:weather.t},Hd,Wd,Wl,Od,farm,fence,ch,builds,vs,ns,pl,pcs,ans,cuts,stand:{stock:stand.stock,price:stand.price,recent:stand.recent},caves:caves.map(c=>({rocks:c.rocks,t:c.t}))}}
 function applySave(S){totalT=S.totalT;nid=S.nid;settleT=S.settleT;for(const n of S.usedV)usedV.add(n);weather.id=S.weather.id;weather.t=S.weather.t;Object.assign(weather.cur,WXT[weather.id]);SEASON=seasonOf(totalT);
- for(let i=0;i<S.Hd.length;i+=2)H[S.Hd[i]]=S.Hd[i+1];for(let i=0;i<S.Wd.length;i+=2)WT[S.Wd[i]]=S.Wd[i+1];if(S.Wl)for(let i=0;i<S.Wl.length;i++)WS[S.Wd[i*2]]=S.Wl[i];waterDirty=true;OCC.fill(0);for(let i=0;i<S.Od.length;i+=2)OCC[S.Od[i]]=S.Od[i+1];
+ for(let i=0;i<S.Hd.length;i+=2)H[S.Hd[i]]=S.Hd[i+1];for(let i=0;i<S.Wd.length;i+=2)WT[S.Wd[i]]=S.Wd[i+1];if(S.Wl)for(let i=0;i<S.Wl.length;i++)WS[S.Wd[i*2]]=S.Wl[i];waterDirty=true;if(S.Wd.length)computeShore();OCC.fill(0);for(let i=0;i<S.Od.length;i+=2)OCC[S.Od[i]]=S.Od[i+1];
  FARM.clear();FENCE.clear();for(const c of chunks){c.farms.clear();c.fences.clear();c.builds=[]}
  for(const[k,crop,g,owner]of S.farm){FARM.set(k,{crop,g,owner,res:0});chunkAt(cellX(k),cellZ(k)).farms.add(k)}
  for(const[k,v,f,gate,built]of S.fence){FENCE.set(k,{v,f,gate:!!gate,built:!!built,res:0});chunkAt(cellX(k),cellZ(k)).fences.add(k)}

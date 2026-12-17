@@ -175,8 +175,16 @@ function finishWorld(){
  // swamps sit low and flat, with shallow pools between the hummocks
  for(let j=1;j<GN-1;j++){const z=-HALF+j*GS;for(let i=1;i<GN-1;i++){const k=j*GN+i;const sw=BW[1][k]/255;if(sw<0.03||WT[k])continue;const x=-HALF+i*GS,q=dwAt(x,z),lv=DWL[q],rel=H[k]-lv;if(rel>5||rel<0)continue;const fl=sw*(1-smooth(3.5,5,rel));
    H[k]=lerp(H[k],lv+0.45+(rel-0.45)*0.35+(noise(x/6,z/6)-0.5)*0.5,fl);const pn=noise(x/11+3,z/11-8);if(pn<0.36&&sw>0.8&&rel<3.4&&OCC[k]===0){H[k]=lv-0.3-(0.36-pn)*1.6;WT[k]=1;WS[k]=lv}}}
- containWater();
+ containWater();computeShore();
  for(const ch of chunks)chunkBounds(ch)}
+// how much each grid point counts as shore (0-255): full at and under the water, fading out over the next ten metres or so and with height
+// above the waterline. SHR marks shore that belongs to a river rather than a lake. Recomputed when digging floods new ground.
+const SH=new Uint8Array(GN*GN),SHR=new Uint8Array(GN*GN);
+function computeShore(){SH.fill(0);SHR.fill(0);const dist=new Uint8Array(GN*GN).fill(255),lv=new Float32Array(GN*GN);let q=[];
+ for(let k=0;k<GN*GN;k++)if(WT[k]&&H[k]<WS[k]-0.05){dist[k]=0;lv[k]=WS[k];SHR[k]=WT[k]===2&&stillLv(k)<-1e8?1:0;q.push(k)}
+ for(let d=1;d<=6;d++){const nq=[];for(const k of q){const i=k%GN,j=(k/GN)|0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const a=i+di,c=j+dj;if(a<0||c<0||a>=GN||c>=GN)continue;const n=c*GN+a;if(dist[n]===255){dist[n]=d;lv[n]=lv[k];SHR[n]=SHR[k];nq.push(n)}}}q=nq}
+ for(let k=0;k<GN*GN;k++){const d=dist[k];if(d===255)continue;if(d===0){SH[k]=255;continue}const x=-HALF+(k%GN)*GS,z=-HALF+((k/GN)|0)*GS;
+  const f=(1-smooth(1.6,5.6,d+(noise(x/9+7,z/9+3)-0.5)*2.6))*(1-smooth(1.4,3.2,H[k]-lv[k]));SH[k]=Math.round(clamp(f,0,1)*255)}}
 // water must always sit in a basin: any dry ground touching water is lifted to just above that water's level, so a lake, pool or
 // river can never have lower dry land right beside it (which showed as sheets of water hanging in the air or lying on slopes)
 function containWater(){const up=new Float32Array(GN*GN).fill(-1e9),OFF=[0,0.4,0.32,-0.45,-1.4];

@@ -200,10 +200,7 @@ function crownCol(t){const h=hash3(t.x*10,t.z*10,7),S=SEASON;let c;
 // ---- terrain ----
 const _gc=new THREE.Color(),_gc2=new THREE.Color(),_gc3=new THREE.Color();
 function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
- if(h<ws-0.05)c=_gc.setHex(0xb09f74).multiplyScalar(clamp(1+(h-ws)*0.14,0.45,1));
- else if(h<ws+0.4)c=_gc.setHex(S===3?0xd9e2e8:0xb29c6a);
- else if(h<ws+0.85)c=_gc.setHex(S===3?0xe9eef2:0xc8b47c);
- else if(st===1&&FARM.has(k)){const p=FARM.get(k);c=_gc.setHex(p.crop?0x553420:0x6e4529);if(S===3)c.lerp(_gc2.setHex(0xe6ecf0),0.55)}
+ if(st===1&&FARM.has(k)){const p=FARM.get(k);c=_gc.setHex(p.crop?0x553420:0x6e4529);if(S===3)c.lerp(_gc2.setHex(0xe6ecf0),0.55)}
  else if(st===1&&OCC[k]===2)c=_gc.setHex(0x8d8a84);
  else if(st===1&&OCC[k]===3)c=_gc.setHex(S===3?0xd8d2c8:0xb39066);
  else if(st===1&&OCC[k]===6)c=_gc.setHex(S===3?0xe0e6ea:0x7a9a48);
@@ -215,6 +212,11 @@ function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
   if(S!==3&&BW[0][k]<250){let wr=c.r*BW[0][k],wg=c.g*BW[0][k],wb=c.b*BW[0][k],wt=BW[0][k];for(let b=1;b<5;b++){const w=BW[b][k];if(!w)continue;const P=BGRASS[b][S===2?1:0],q=_gc2.setHex(n1>0.55?P[0]:n1<0.4?P[2]:P[1]);
     if(b===1)q.lerp(_gc3.setHex(0x4a3c28),smooth(0.5,0.75,n2)*0.7);else if(b===3)q.lerp(_gc3.setHex(0x8c8a82),smooth(0.6,0.72,noise(x/7,z/7))*0.8);else if(b===4)q.lerp(_gc3.setHex(0xa08456),smooth(0.55,0.75,n2)*0.6);const m=0.9+0.14*n2;wr+=q.r*m*w;wg+=q.g*m*w;wb+=q.b*m*w;wt+=w}
    if(wt>0)c.setRGB(wr/wt,wg/wt,wb/wt)}}
+ // shore: ground at, under or near water is sand, gravel, or the two blended in patches (rivers lean to gravel, lakes to sand)
+ const sh=SH[k];if(sh>0&&!(st===1&&(FARM.has(k)||OCC[k]===2||OCC[k]===3))){const g=noise(x/6+40,z/6-17),mg=clamp((g-0.4)*3.4+(SHR[k]?0.38:-0.12),0,1);
+  const q=_gc2.setHex(S===3?0xd9dee2:0xc8b47c).multiplyScalar(0.9+0.2*noise(x/3+9,z/3+2));q.lerp(_gc3.setHex(S===3?0xb4bcc2:0x8f8a80).multiplyScalar(0.8+0.4*hash3(k,7,2)),mg);
+  if(BW[1][k]>120)q.lerp(_gc3.setHex(0x6a5c44),0.35);
+  if(WT[k]&&h<ws-0.05)q.multiplyScalar(clamp(1+(h-ws)*0.14,0.5,1));c.lerp(q,sh/255)}
  return c.multiplyScalar(0.94+0.12*hash3(k,s,3))}
 function terrAO(k,h){let n=0;const i=k%GN,j=(k/GN)|0;for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=GN||jj>=GN)continue;n+=TOCC[jj*GN+ii]?(Math.abs(di)+Math.abs(dj)<=1?1.5:0.6):0}
  let a=1-0.3*Math.min(1,n*0.35);const i3=clamp(i,3,GN-4),j3=clamp(j,3,GN-4),avg=(H[j3*GN+i3-3]+H[j3*GN+i3+3]+H[(j3-3)*GN+i3]+H[(j3+3)*GN+i3])*0.25;a*=1-clamp((avg-h)*0.06,-0.06,0.16);

@@ -386,8 +386,16 @@ function finishWorld(){
  // swamps sit low and flat, with shallow pools between the hummocks
  for(let j=1;j<GN-1;j++){const z=-HALF+j*GS;for(let i=1;i<GN-1;i++){const k=j*GN+i;const sw=BW[1][k]/255;if(sw<0.03||WT[k])continue;const x=-HALF+i*GS,q=dwAt(x,z),lv=DWL[q],rel=H[k]-lv;if(rel>5||rel<0)continue;const fl=sw*(1-smooth(3.5,5,rel));
    H[k]=lerp(H[k],lv+0.45+(rel-0.45)*0.35+(noise(x/6,z/6)-0.5)*0.5,fl);const pn=noise(x/11+3,z/11-8);if(pn<0.36&&sw>0.8&&rel<3.4&&OCC[k]===0){H[k]=lv-0.3-(0.36-pn)*1.6;WT[k]=1;WS[k]=lv}}}
- containWater();
+ containWater();computeShore();
  for(const ch of chunks)chunkBounds(ch)}
+// how much each grid point counts as shore (0-255): full at and under the water, fading out over the next ten metres or so and with height
+// above the waterline. SHR marks shore that belongs to a river rather than a lake. Recomputed when digging floods new ground.
+const SH=new Uint8Array(GN*GN),SHR=new Uint8Array(GN*GN);
+function computeShore(){SH.fill(0);SHR.fill(0);const dist=new Uint8Array(GN*GN).fill(255),lv=new Float32Array(GN*GN);let q=[];
+ for(let k=0;k<GN*GN;k++)if(WT[k]&&H[k]<WS[k]-0.05){dist[k]=0;lv[k]=WS[k];SHR[k]=WT[k]===2&&stillLv(k)<-1e8?1:0;q.push(k)}
+ for(let d=1;d<=6;d++){const nq=[];for(const k of q){const i=k%GN,j=(k/GN)|0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const a=i+di,c=j+dj;if(a<0||c<0||a>=GN||c>=GN)continue;const n=c*GN+a;if(dist[n]===255){dist[n]=d;lv[n]=lv[k];SHR[n]=SHR[k];nq.push(n)}}}q=nq}
+ for(let k=0;k<GN*GN;k++){const d=dist[k];if(d===255)continue;if(d===0){SH[k]=255;continue}const x=-HALF+(k%GN)*GS,z=-HALF+((k/GN)|0)*GS;
+  const f=(1-smooth(1.6,5.6,d+(noise(x/9+7,z/9+3)-0.5)*2.6))*(1-smooth(1.4,3.2,H[k]-lv[k]));SH[k]=Math.round(clamp(f,0,1)*255)}}
 // water must always sit in a basin: any dry ground touching water is lifted to just above that water's level, so a lake, pool or
 // river can never have lower dry land right beside it (which showed as sheets of water hanging in the air or lying on slopes)
 function containWater(){const up=new Float32Array(GN*GN).fill(-1e9),OFF=[0,0.4,0.32,-0.45,-1.4];
@@ -624,10 +632,7 @@ function crownCol(t){const h=hash3(t.x*10,t.z*10,7),S=SEASON;let c;
 // ---- terrain ----
 const _gc=new THREE.Color(),_gc2=new THREE.Color(),_gc3=new THREE.Color();
 function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
- if(h<ws-0.05)c=_gc.setHex(0xb09f74).multiplyScalar(clamp(1+(h-ws)*0.14,0.45,1));
- else if(h<ws+0.4)c=_gc.setHex(S===3?0xd9e2e8:0xb29c6a);
- else if(h<ws+0.85)c=_gc.setHex(S===3?0xe9eef2:0xc8b47c);
- else if(st===1&&FARM.has(k)){const p=FARM.get(k);c=_gc.setHex(p.crop?0x553420:0x6e4529);if(S===3)c.lerp(_gc2.setHex(0xe6ecf0),0.55)}
+ if(st===1&&FARM.has(k)){const p=FARM.get(k);c=_gc.setHex(p.crop?0x553420:0x6e4529);if(S===3)c.lerp(_gc2.setHex(0xe6ecf0),0.55)}
  else if(st===1&&OCC[k]===2)c=_gc.setHex(0x8d8a84);
  else if(st===1&&OCC[k]===3)c=_gc.setHex(S===3?0xd8d2c8:0xb39066);
  else if(st===1&&OCC[k]===6)c=_gc.setHex(S===3?0xe0e6ea:0x7a9a48);
@@ -639,6 +644,11 @@ function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
   if(S!==3&&BW[0][k]<250){let wr=c.r*BW[0][k],wg=c.g*BW[0][k],wb=c.b*BW[0][k],wt=BW[0][k];for(let b=1;b<5;b++){const w=BW[b][k];if(!w)continue;const P=BGRASS[b][S===2?1:0],q=_gc2.setHex(n1>0.55?P[0]:n1<0.4?P[2]:P[1]);
     if(b===1)q.lerp(_gc3.setHex(0x4a3c28),smooth(0.5,0.75,n2)*0.7);else if(b===3)q.lerp(_gc3.setHex(0x8c8a82),smooth(0.6,0.72,noise(x/7,z/7))*0.8);else if(b===4)q.lerp(_gc3.setHex(0xa08456),smooth(0.55,0.75,n2)*0.6);const m=0.9+0.14*n2;wr+=q.r*m*w;wg+=q.g*m*w;wb+=q.b*m*w;wt+=w}
    if(wt>0)c.setRGB(wr/wt,wg/wt,wb/wt)}}
+ // shore: ground at, under or near water is sand, gravel, or the two blended in patches (rivers lean to gravel, lakes to sand)
+ const sh=SH[k];if(sh>0&&!(st===1&&(FARM.has(k)||OCC[k]===2||OCC[k]===3))){const g=noise(x/6+40,z/6-17),mg=clamp((g-0.4)*3.4+(SHR[k]?0.38:-0.12),0,1);
+  const q=_gc2.setHex(S===3?0xd9dee2:0xc8b47c).multiplyScalar(0.9+0.2*noise(x/3+9,z/3+2));q.lerp(_gc3.setHex(S===3?0xb4bcc2:0x8f8a80).multiplyScalar(0.8+0.4*hash3(k,7,2)),mg);
+  if(BW[1][k]>120)q.lerp(_gc3.setHex(0x6a5c44),0.35);
+  if(WT[k]&&h<ws-0.05)q.multiplyScalar(clamp(1+(h-ws)*0.14,0.5,1));c.lerp(q,sh/255)}
  return c.multiplyScalar(0.94+0.12*hash3(k,s,3))}
 function terrAO(k,h){let n=0;const i=k%GN,j=(k/GN)|0;for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=GN||jj>=GN)continue;n+=TOCC[jj*GN+ii]?(Math.abs(di)+Math.abs(dj)<=1?1.5:0.6):0}
  let a=1-0.3*Math.min(1,n*0.35);const i3=clamp(i,3,GN-4),j3=clamp(j,3,GN-4),avg=(H[j3*GN+i3-3]+H[j3*GN+i3+3]+H[(j3-3)*GN+i3]+H[(j3+3)*GN+i3])*0.25;a*=1-clamp((avg-h)*0.06,-0.06,0.16);
@@ -1567,7 +1577,7 @@ function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100
  const pl={x:ret?ret.x:P.x,z:ret?ret.z:P.z,yaw:P.yaw,pitch:P.pitch,hp:Math.max(P.hp,20),food:P.food,water:P.water,gold:P.gold,inv:P.inv,armor:P.armor,rep:P.rep||{},qDone:P.qDone||0,qid,sel:P.sel,seedSel:P.seedSel,spawn:P.spawn};
  return{v:SAVE_V,at:Date.now(),totalT,nid,settleT,usedV:[...usedV],weather:{id:weather.id,t:weather.t},Hd,Wd,Wl,Od,farm,fence,ch,builds,vs,ns,pl,pcs,ans,cuts,stand:{stock:stand.stock,price:stand.price,recent:stand.recent},caves:caves.map(c=>({rocks:c.rocks,t:c.t}))}}
 function applySave(S){totalT=S.totalT;nid=S.nid;settleT=S.settleT;for(const n of S.usedV)usedV.add(n);weather.id=S.weather.id;weather.t=S.weather.t;Object.assign(weather.cur,WXT[weather.id]);SEASON=seasonOf(totalT);
- for(let i=0;i<S.Hd.length;i+=2)H[S.Hd[i]]=S.Hd[i+1];for(let i=0;i<S.Wd.length;i+=2)WT[S.Wd[i]]=S.Wd[i+1];if(S.Wl)for(let i=0;i<S.Wl.length;i++)WS[S.Wd[i*2]]=S.Wl[i];waterDirty=true;OCC.fill(0);for(let i=0;i<S.Od.length;i+=2)OCC[S.Od[i]]=S.Od[i+1];
+ for(let i=0;i<S.Hd.length;i+=2)H[S.Hd[i]]=S.Hd[i+1];for(let i=0;i<S.Wd.length;i+=2)WT[S.Wd[i]]=S.Wd[i+1];if(S.Wl)for(let i=0;i<S.Wl.length;i++)WS[S.Wd[i*2]]=S.Wl[i];waterDirty=true;if(S.Wd.length)computeShore();OCC.fill(0);for(let i=0;i<S.Od.length;i+=2)OCC[S.Od[i]]=S.Od[i+1];
  FARM.clear();FENCE.clear();for(const c of chunks){c.farms.clear();c.fences.clear();c.builds=[]}
  for(const[k,crop,g,owner]of S.farm){FARM.set(k,{crop,g,owner,res:0});chunkAt(cellX(k),cellZ(k)).farms.add(k)}
  for(const[k,v,f,gate,built]of S.fence){FENCE.set(k,{v,f,gate:!!gate,built:!!built,res:0});chunkAt(cellX(k),cellZ(k)).fences.add(k)}
@@ -2658,7 +2668,7 @@ function decorNear(x,z){const f=forestD(x,z);if(SEASON===3)return null;if(f>0.6&
 const _tf=[];
 function terraform(x,z,amt,flatTo){let blocked=false;forCells(x,z,2.6,k=>{if(OCC[k]===1||OCC[k]===3||OCC[k]===7)blocked=true});if(blocked){toast('Too close to a building to reshape the ground.');return}
  forVerts(x,z,2.6,(k,vx,vz)=>{const d=Math.hypot(vx-x,vz-z);if(d>2.6)return;const f=1-d/2.6;if(flatTo!=null)H[k]=lerp(H[k],flatTo,f*0.6);else H[k]+=amt*f;H[k]=clamp(H[k],-6,130);_tf.push(k)});
- if(floodFrom(_tf)){sfx('splash',x,getH(x,z),z);dirtyAt(x,z,60)}_tf.length=0;waterDirty=true;
+ if(floodFrom(_tf)){computeShore();sfx('splash',x,getH(x,z),z);dirtyAt(x,z,60)}_tf.length=0;waterDirty=true;
  for(const ch of chunksNear(x,z,4)){ch.minY=Math.min(ch.minY,getH(x,z)-4);ch.maxY=Math.max(ch.maxY,getH(x,z)+24)}dirtyAt(x,z,5)}
 function tillAt(ter){if(!ter||inCave)return;const k=cellK(ter.x,ter.z),cx=cellX(k),cz=cellZ(k);if(FARM.has(k)){toast('Already tilled. Plant some seeds here.');return}
  if(OCC[k]||getH(cx,cz)<wsAt(cx,cz)+0.6||slopeAt(cx,cz)>2.5||treeNear(cx,cz,1.2)){toast("You can't till here.");return}till(k,'p');sfx('dig')}

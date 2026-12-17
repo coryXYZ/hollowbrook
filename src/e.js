@@ -201,7 +201,7 @@ function decorNear(x,z){const f=forestD(x,z);if(SEASON===3)return null;if(f>0.6&
 const _tf=[];
 function terraform(x,z,amt,flatTo){let blocked=false;forCells(x,z,2.6,k=>{if(OCC[k]===1||OCC[k]===3||OCC[k]===7)blocked=true});if(blocked){toast('Too close to a building to reshape the ground.');return}
  forVerts(x,z,2.6,(k,vx,vz)=>{const d=Math.hypot(vx-x,vz-z);if(d>2.6)return;const f=1-d/2.6;if(flatTo!=null)H[k]=lerp(H[k],flatTo,f*0.6);else H[k]+=amt*f;H[k]=clamp(H[k],-6,130);_tf.push(k)});
- if(floodFrom(_tf)){sfx('splash',x,getH(x,z),z);dirtyAt(x,z,60)}_tf.length=0;waterDirty=true;
+ if(floodFrom(_tf)){computeShore();sfx('splash',x,getH(x,z),z);dirtyAt(x,z,60)}_tf.length=0;waterDirty=true;
  for(const ch of chunksNear(x,z,4)){ch.minY=Math.min(ch.minY,getH(x,z)-4);ch.maxY=Math.max(ch.maxY,getH(x,z)+24)}dirtyAt(x,z,5)}
 function tillAt(ter){if(!ter||inCave)return;const k=cellK(ter.x,ter.z),cx=cellX(k),cz=cellZ(k);if(FARM.has(k)){toast('Already tilled. Plant some seeds here.');return}
  if(OCC[k]||getH(cx,cz)<wsAt(cx,cz)+0.6||slopeAt(cx,cz)>2.5||treeNear(cx,cz,1.2)){toast("You can't till here.");return}till(k,'p');sfx('dig')}
