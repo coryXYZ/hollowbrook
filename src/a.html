@@ -98,6 +98,18 @@ input[type=number]{width:72px;font:700 16px Silkscreen;background:#0e0e12;color:
 .qrow{display:flex;gap:10px;align-items:center;padding:9px 10px;margin:6px 0;border:1px solid #2f2f3a;border-radius:8px;background:#17171d}.qrow.on{border-color:var(--pur);background:#1d1a2a}
 .qt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:13px}.qt b{font-size:15px}.qt .bar{margin-top:4px}.qp{min-width:60px;text-align:center}
 #pcard.wide{width:min(1180px,96vw)}
+#pcard.bare{background:none;border:0;padding:0;position:fixed;inset:0;width:auto;max-height:none;overflow:visible;user-select:none}
+#fishcv{position:absolute;left:0;top:0;width:58vw;height:100vh;display:block;pointer-events:none}
+.fcard{position:absolute;left:54vw;top:50%;transform:translateY(-50%);background:var(--panel);border:2px solid var(--line);border-top:3px solid var(--pur);border-radius:10px;width:min(400px,42vw);padding:14px 18px 16px;box-shadow:0 10px 30px #0009}
+@media(max-width:720px){#fishcv{width:100vw;height:50vh}.fcard{left:50%;top:auto;bottom:3vh;transform:translateX(-50%);width:min(400px,92vw)}}
+body.finfo>*:not(#panel):not(canvas):not(script):not(style){filter:blur(4px) grayscale(.6);opacity:.35}
+#panel:has(#pcard.bare){background:#0005}
+.fcard h2{margin:0 0 10px;font:700 24px Silkscreen,monospace;line-height:1.1;text-align:center}
+.fcard dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0 0 12px;font-size:17px;line-height:1.35}
+.fcard dt{font:700 14px Silkscreen,monospace;opacity:.7;padding-top:3px;text-transform:uppercase}
+.fcard dd{margin:0}.fcard dd i{font-style:normal;opacity:.65;font-size:15px;margin-left:6px}.fcard dd b{color:#ffd34a}
+.fcard .fan{color:#9ef0c8;font-size:16px}.fcard .frel{color:#ff9a8a;margin:0 0 10px;font-size:16px}.fcard .fkeep{opacity:.7;margin:0 0 10px;font-size:16px}
+.fcard button{display:block;margin:0 auto;font-size:17px}
 .invwrap{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(280px,380px);gap:18px;align-items:start}
 @media (max-width:900px){.invwrap{grid-template-columns:1fr}}
 .g8{display:grid;grid-template-columns:repeat(8,48px);gap:5px}
