@@ -240,6 +240,8 @@ function groundCol(x,z,h,dh,k,st,s){const sl=dh/(GS*st),S=SEASON,ws=WS[k];let c;
   const q=_gc2.setHex(S===3?0xd9dee2:0xc8b47c).multiplyScalar(0.9+0.2*noise(x/3+9,z/3+2));q.lerp(_gc3.setHex(S===3?0xb4bcc2:0x8f8a80).multiplyScalar(0.8+0.4*hash3(k,7,2)),mg);
   if(BW[1][k]>120)q.lerp(_gc3.setHex(0x6a5c44),0.35);
   if(WT[k]&&h<ws-0.05)q.multiplyScalar(clamp(1+(h-ws)*0.14,0.5,1));c.lerp(q,sh/255)}
+ // worn paths: packed sand and gravel, strongest down the middle
+ {const pg=PATHG[k];if(pg>0&&!(WT[k]&&h<ws-0.05)){const g=noise(x/4+13,z/4-8),q=_gc2.setHex(S===3?0xd4d8dc:0xc2ac78).multiplyScalar(0.88+0.2*noise(x/2.5+3,z/2.5+5));q.lerp(_gc3.setHex(S===3?0xb0b8be:0x938c80),clamp((g-0.45)*3,0,1));c.lerp(q,Math.min(1,pg/150)*(S===3?0.55:0.95))}}
  return c.multiplyScalar(0.94+0.12*hash3(k,s,3))}
 function terrAO(k,h){let n=0;const i=k%GN,j=(k/GN)|0;for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=GN||jj>=GN)continue;n+=TOCC[jj*GN+ii]?(Math.abs(di)+Math.abs(dj)<=1?1.5:0.6):0}
  let a=1-0.3*Math.min(1,n*0.35);const i3=clamp(i,3,GN-4),j3=clamp(j,3,GN-4),avg=(H[j3*GN+i3-3]+H[j3*GN+i3+3]+H[(j3-3)*GN+i3]+H[(j3+3)*GN+i3])*0.25;a*=1-clamp((avg-h)*0.06,-0.06,0.16);
@@ -309,7 +311,19 @@ function winGeo(type,tier){const key=type+tier;let g=wgeoCache.get(key);if(g)ret
  if(type==='house'){const W=t>=4?5:4.4;for(const s of[-1,1])p.push(part(G.box,s*(W/2+0.04),1.5,0,0.04,0.75,0.85));if(t>=4)p.push(part(G.box,W*0.25,3.4,W/2+0.06,0.8,0.7,0.04),part(G.box,-W*0.25,3.4,W/2+0.06,0.8,0.7,0.04))}
  else if(type==='hall')for(const s of[-2.4,2.4])p.push(part(G.box,s,2.2,3.14,1,1,0.04));
  g=p.length?merge(p,false):null;wgeoCache.set(key,g);return g}
-const flameMat=new THREE.MeshBasicMaterial({color:0xffa53a});const flameG=merge([part(G.cone4,0,0.6,0,0.45,1.1,0.45),part(G.cone4,0.15,0.45,0.1,0.25,0.7,0.25),part(G.cone4,-0.12,0.5,-0.1,0.22,0.8,0.22)],false);
+// fire: several tongues of flame that lick, sway and flicker on their own rhythm, white-yellow at the base through orange to red tips
+const flameU={uT:{value:0}};
+const flameMat=new THREE.ShaderMaterial({uniforms:flameU,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ vertexShader:`uniform float uT;attribute float aS;varying float vH;varying float vF;
+void main(){vec3 p=position;float h=clamp(p.y/1.2,0.0,1.0);float ph=modelMatrix[3].x*1.7+modelMatrix[3].z*2.3+aS*2.4;float t=uT;
+ float fl=0.82+0.18*sin(t*11.0+ph)+0.1*sin(t*23.0+ph*1.7);p.y*=fl*(1.0+0.14*sin(t*6.3+aS*5.0+ph));
+ float sw=h*h;p.x+=(sin(t*7.0+h*6.0+ph)*0.16+sin(t*13.0+h*11.0+ph*2.0)*0.07)*sw;p.z+=(cos(t*8.3+h*5.0+ph*1.3)*0.16+sin(t*17.0+h*9.0+ph)*0.06)*sw;
+ p.xz*=1.0-0.25*h*(0.5+0.5*sin(t*9.0+ph));vH=h;vF=fl;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}`,
+ fragmentShader:`varying float vH;varying float vF;
+void main(){vec3 c=mix(vec3(1.0,0.96,0.7),vec3(1.0,0.66,0.16),smoothstep(0.0,0.4,vH));c=mix(c,vec3(0.95,0.28,0.06),smoothstep(0.45,0.95,vH));float a=(1.0-smoothstep(0.62,1.0,vH))*0.95;gl_FragColor=vec4(c*(0.9+0.2*vF),a);}`});
+const flameG=(()=>{const gs=[],S=[];for(const[x,z,r,h,s]of[[0,0,0.42,1.2,0],[0.16,0.1,0.26,0.85,1],[-0.14,-0.08,0.24,0.95,2],[0.02,-0.17,0.2,0.7,3],[-0.06,0.15,0.18,0.62,4],[0,0,0.2,0.75,5]]){const g=new THREE.ConeGeometry(r,h,7,6,true).toNonIndexed();g.translate(x,h/2,z);gs.push(g);S.push(s)}
+ let n=0;for(const g of gs)n+=g.attributes.position.count;const pos=new Float32Array(n*3),as=new Float32Array(n);let o=0;gs.forEach((g,i)=>{pos.set(g.attributes.position.array,o*3);as.fill(S[i],o,o+g.attributes.position.count);o+=g.attributes.position.count});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aS',new THREE.BufferAttribute(as,1));return g})();
 const xGeoCache=new Map();function xGeo(b,stage){const key=b.type+'|'+(b.kind||'')+'|'+(b.len||0)+'|'+stage;let g=xGeoCache.get(key);if(!g){g=b.type==='shop'?shopGeo(b.kind,stage):b.type==='bridge'?bridgeGeo(b.len,stage,b.kind==='rav'):dockGeo(b.len,stage);xGeoCache.set(key,g)}return g}
 function buildingObj(b){const stage=b.prog>=1?4:Math.min(3,Math.floor(b.prog*4));const X=b.type==='shop'||b.type==='bridge'||b.type==='dock';const m=new THREE.Mesh(X?xGeo(b,stage):bGeo(b.type,b.tier,stage),MV);if(X){m.position.set(b.x,b.type==='shop'?b.y-0.05:b.y,b.z);m.rotation.y=b.ry;m.castShadow=true;m.receiveShadow=true;return m}m.position.set(b.x,b.y-0.05,b.z);m.rotation.y=b.ry;m.castShadow=true;m.receiveShadow=true;
  if(b.type==='fire'){const f=new THREE.Mesh(flameG,flameMat);f.name='flame';m.add(f)}
@@ -339,7 +353,7 @@ function decorFor(ch){const rnd=RNG(ch.id*31+7),S=SEASON,D={tuft:[],flower:[],bu
  const free=(x,z)=>{const k=cellK(x,z);return!(OCC[k]||FARM.has(k)||TOCC[k]>1)};const tr=ch.trees.filter(t=>t.alive||t.stump>0);
  for(let i=0;i<560;i++){const x=ch.x0+rnd()*CS,z=ch.z0+rnd()*CS,ra=rnd(),rb=rnd(),rc=rnd();if(cut&&cut.has(i))continue;const h=getH(x,z),ws=wsAt(x,z),rel=h-ws,b=bioPick(vK(x,z),(ra*7919+rb*104729)%1);
   if(rel<0.9&&(rel<0.4||waterType(x,z)||b!==1)){if(SEA[vK(x,z)]||(ws<0.01&&Math.hypot(x,z)>coastR(x,z)-16))continue;if(rel>-0.35&&rel<0.7&&ra<(b===1?0.7:0.35)&&free(x,z))D.reed.push([x,Math.max(h,ws-0.3),z,ra,i,DECC.reed[b]]);else if(rel<-0.3&&rel>-2.4&&ra<(b===1?0.4:0.2)&&waterType(x,z)===1)D.lily.push([x,ws+0.07,z,ra,i]);continue}
-  if((h>34&&b!==3)||!free(x,z)||PLB[vK(x,z)])continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
+  if((h>34&&b!==3)||!free(x,z)||PLB[vK(x,z)]||PATHG[vK(x,z)]>70)continue;const sl=slopeAt(x,z);if(sl>2.2){if(ra<0.2)D.pebble.push([x,h,z,ra,i]);continue}
   let dn=9;for(const t of tr){const dx=t.x-x,dz=t.z-z;if(dx>4||dx<-4||dz>4||dz<-4)continue;const d=Math.hypot(dx,dz);if(d<dn)dn=d}const prox=dn<0.7?0:Math.exp(-(dn-0.7)/1.9);
   let kind=null,acc=0;for(const e of DECB[b]){acc+=e[1];if(rb<acc){if(rc<e[2]+e[3]*prox)kind=e[0];break}}if(!kind)continue;
   if(S===3&&(kind==='tuft'||kind==='tall'||kind==='fern'||kind==='flower'))continue;
@@ -623,8 +637,13 @@ const haloTex=(()=>{const c2=document.createElement('canvas');c2.width=c2.height
 const halos=[];for(let i=0;i<NLAMP+8;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:true}));s.visible=false;s.renderOrder=8;scene.add(s);halos.push(s)}
 const mistTex=(()=>{const c2=document.createElement('canvas');c2.width=128;c2.height=32;const x=c2.getContext('2d');for(let i=0;i<26;i++){const px=12+((i*37)%104),py=10+((i*13)%12),r=8+((i*7)%9),g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(255,255,255,0.16)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,32)}return new THREE.CanvasTexture(c2)})();
 const mists=[];for(let i=0;i<22;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:mistTex,transparent:true,opacity:0,depthWrite:false,fog:true}));const a=i*2.4,r=8+((i*17)%46);s.userData={a,r,y:0.7+((i*5)%7)*0.22,sp:0.012+((i*3)%5)*0.004,w:16+((i*7)%14)};s.scale.set(s.userData.w,s.userData.w*0.2,1);s.visible=false;s.renderOrder=7;scene.add(s);mists.push(s)}
-function updLights(dt){const sunY=wShare.uSunDir.value.y,W=weather.cur,target=inCave?0:clamp(Math.max(isNight()?1:0,1-smooth(-0.02,0.2,sunY),W.dark*0.7),0,1);nightK+=(target-nightK)*Math.min(1,dt*0.8);lampU.uNight.value=nightK;
- if(lampDirty){lampDirty=false;lampList.length=0;for(const ch of chunks)for(const p of ch.pieces||[]){const P=PIECES[p.t];if(!P.flame||!(p.t==='torch'||p.t==='lamp'||p.t==='brazier'||(p.d&&p.d.fuel>0)))continue;const cs=Math.cos(p.ry),sn=Math.sin(p.ry);lampList.push({x:p.x+P.flame[0]*cs+P.flame[2]*sn,y:p.y+P.flame[1]+0.15,z:p.z-P.flame[0]*sn+P.flame[2]*cs,r:p.t==='brazier'?4.2:p.t==='lamp'?3:p.t==='torch'?2.6:3.2,d:0})}}
+// chimney smoke: soft puffs that rise, spread and drift with the wind
+const smokeSrc=[],smokeTex=(()=>{const c2=document.createElement('canvas');c2.width=c2.height=32;const x=c2.getContext('2d'),g=x.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,'rgba(235,235,240,0.7)');g.addColorStop(0.6,'rgba(220,220,228,0.25)');g.addColorStop(1,'rgba(220,220,228,0)');x.fillStyle=g;x.fillRect(0,0,32,32);return new THREE.CanvasTexture(c2)})();
+const smokes=[];for(let i=0;i<40;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,opacity:0,depthWrite:false,fog:true}));s.visible=false;s.userData={ph:i/40,j:(i*7)%13};scene.add(s);smokes.push(s)}
+function updSmoke(dt){const n=smokeSrc.length,W=weather.cur,wx=Math.cos(1.1)*(0.4+W.wind*1.6),wz=Math.sin(1.1)*(0.4+W.wind*1.6);for(let i=0;i<smokes.length;i++){const s=smokes[i],u=s.userData;if(!n||inCave){s.visible=false;continue}const src=smokeSrc[i%n];if((src.x-player.x)*(src.x-player.x)+(src.z-player.z)*(src.z-player.z)>160*160){s.visible=false;continue}
+  const life=(totalT*0.16+u.ph*Math.ceil(smokes.length/n))%1,h=life*5.5;s.visible=true;s.position.set(src.x+wx*h*life*1.6+Math.sin(u.j+totalT*0.7)*0.15*h,src.y+h,src.z+wz*h*life*1.6+Math.cos(u.j*2+totalT*0.6)*0.15*h);const sc=0.5+life*2.2;s.scale.set(sc,sc,1);s.material.opacity=Math.min(1,life*6)*(1-life)*0.55*(0.6+0.4*(1-nightK))}}
+function updLights(dt){flameU.uT.value=totalT;updSmoke(dt);const sunY=wShare.uSunDir.value.y,W=weather.cur,target=inCave?0:clamp(Math.max(isNight()?1:0,1-smooth(-0.02,0.2,sunY),W.dark*0.7),0,1);nightK+=(target-nightK)*Math.min(1,dt*0.8);lampU.uNight.value=nightK;
+ if(lampDirty){lampDirty=false;lampList.length=0;smokeSrc.length=0;for(const ch of chunks)for(const p of ch.pieces||[]){const P=PIECES[p.t];if(p.t==='chimney')smokeSrc.push({x:p.x,y:p.y+2.1,z:p.z});if(!P.flame||!(p.t==='torch'||p.t==='lamp'||p.t==='brazier'||(p.d&&p.d.fuel>0)))continue;const cs=Math.cos(p.ry),sn=Math.sin(p.ry);lampList.push({x:p.x+P.flame[0]*cs+P.flame[2]*sn,y:p.y+P.flame[1]+0.15,z:p.z-P.flame[0]*sn+P.flame[2]*cs,r:p.t==='brazier'?4.2:p.t==='lamp'?3:p.t==='torch'?2.6:3.2,d:0})}}
  const px=player.x,pz=player.z;for(const l of lampList)l.d=(l.x-px)*(l.x-px)+(l.z-pz)*(l.z-pz);lampList.sort((a,b)=>a.d-b.d);
  for(let i=0;i<NLAMP;i++){const l=lampList[i],u=lampU.uL.value[i];if(l&&l.d<70*70)u.set(l.x,l.y,l.z,l.r*(0.95+0.05*Math.sin(totalT*9+i*2.1)));else u.set(0,-999,0,0)}
  for(let i=0;i<halos.length;i++){const l=lampList[i],s=halos[i];if(!l||nightK<0.03||l.d>120*120){s.visible=false;continue}s.visible=true;s.position.set(l.x,l.y,l.z);const sc=l.r*(1.5+0.08*Math.sin(totalT*7+i));s.scale.set(sc,sc,1);s.material.opacity=nightK*0.9}

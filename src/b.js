@@ -201,7 +201,7 @@ function finishWorld(){
  for(const ch of chunks)chunkBounds(ch)}
 // how much each grid point counts as shore (0-255): full at and under the water, fading out over the next ten metres or so and with height
 // above the waterline. SHR marks shore that belongs to a river rather than a lake. Recomputed when digging floods new ground.
-const SH=new Uint8Array(GN*GN),SHR=new Uint8Array(GN*GN);const PLIN=new Uint8Array(GN*GN),PLF=new Map(),PLB=new Uint8Array(GN*GN);// PLB: the strip a cliff wall stands on, kept clear of trees, rocks and plants
+const SH=new Uint8Array(GN*GN),SHR=new Uint8Array(GN*GN);const PATHG=new Uint8Array(GN*GN);const PLIN=new Uint8Array(GN*GN),PLF=new Map(),PLB=new Uint8Array(GN*GN);// PLB: the strip a cliff wall stands on, kept clear of trees, rocks and plants
 function computeShore(){SH.fill(0);SHR.fill(0);const dist=new Uint8Array(GN*GN).fill(255),lv=new Float32Array(GN*GN);let q=[];
  for(let k=0;k<GN*GN;k++)if(WT[k]&&H[k]<WS[k]-0.05){dist[k]=0;lv[k]=WS[k];SHR[k]=WT[k]===2&&stillLv(k)<-1e8?1:0;q.push(k)}
  for(let d=1;d<=6;d++){const nq=[];for(const k of q){const i=k%GN,j=(k/GN)|0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const a=i+di,c=j+dj;if(a<0||c<0||a>=GN||c>=GN)continue;const n=c*GN+a;if(dist[n]===255){dist[n]=d;lv[n]=lv[k];SHR[n]=SHR[k];nq.push(n)}}}q=nq}

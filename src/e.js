@@ -263,7 +263,12 @@ const bobber=new THREE.Mesh(merge([part(G.ico,0,0.1,0,0.12,0.12,0.12,0xe53935),p
 const lineGeo=new THREE.BufferGeometry();lineGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));const fishLine=new THREE.Line(lineGeo,new THREE.LineBasicMaterial({color:0xf0f0f0}));fishLine.frustumCulled=false;fishLine.visible=false;scene.add(fishLine);
 function endFish(){fishing.st='none';bobber.visible=false;fishLine.visible=false;$('fishui').hidden=true}
 function fishClick(){const f=fishing,p=player;
- if(f.st==='none'){const w=tgt.wat;if(!w||w.t>17){toast('Aim at the water to cast your line.');p.cd=0.4;return}if(w.t<2.2){toast('Aim a little further out.');return}
+ if(f.st==='none'){let w=tgt.wat;
+  // from a pier or boardwalk you rarely see the water straight down your line of sight, so cast the way you are facing: further out the higher you look
+  if((!w||w.t>17||w.t<2.2)&&!inCave){const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw),eye=p.y+1.65,want=clamp(p.pitch<-0.05?(eye-wsAt(p.x,p.z))/Math.tan(-p.pitch):11,4,14);let best=null;
+   for(let d=3;d<=15;d+=0.5){const x=p.x+fx*d,z=p.z+fz*d,wt=isWaterAt(x,z);if(!wt)continue;const wl=wsAt(x,z);if(wl-getH(x,z)<0.3||eye-wl>6||eye<wl||playerSurface(x,z,wl+3)>wl+0.3)continue;if(!best||Math.abs(d-want)<Math.abs(best.t-want))best={t:d,x,z,wt,y:wl}}
+   if(best)w=best}
+  if(!w||w.t>17){toast('Face the water to cast your line.');p.cd=0.4;return}if(w.t<2.2){toast('Aim a little further out.');return}
   const h=hourNow(),dd=(h>5&&h<8)||(h>17&&h<20);f.st='wait';f.x=w.x;f.z=w.z;f.y=w.y!=null?w.y:waterLevel(w.x,w.z);f.wt=w.wt;f.t=rr(4,12)/(1+rodTier()*0.2)*(dd?0.7:1)*(weather.cur.rain>0.2?0.75:1);swing(0.5);sfx('cast');
   // the float is flicked out on the forward stroke, flies in an arc with line whirring off the reel, and lands with a plop
   f.st='cast';f.ct=-0.2;f.cd=0.42+Math.min(w.t,17)*0.032;f.whir=false;return}
