@@ -243,7 +243,7 @@ function eat(){const p=player;if(eatItem(p.sel))return;let bi=-1,bs=-1;p.inv.for
 function talk(n){const v=n.v>=0?villages[n.v]:null;let s;
  // people who know you greet you by how well they like you, and friends will tell you their favourite fish
  if(v&&!n.elder&&npcRep(n)>=10&&R()<0.6){const r=npcRep(n),f=favFish(n);s=r>=55?pick(['Good to see you, friend!','There you are! I was hoping you\'d come by.'])+(f?' If you ever land a '+f+', think of me.':''):pick(['Hello again!','Nice to see you.'])+(f?' I do love a good '+f+', you know.':'');n.say=n.name+': '+s;n.sayT=5;return}
- if(v){s=pick(['Fine day on the water.','The big ones bite at dawn and dusk.','Take a boat out if you like. They\'re for everyone.','Mind the boards when it rains.','I hear there are caves in the highland cliffs.','The inlet runs all the way to the sea.','Have you tried the fish at the stand?','Rain brings the fish up.','Check the notice board on the plaza if you want work.']);n.say=n.name+': '+s;n.sayT=5;return}
+ if(v){s=villagerLine(n);n.say=n.name+': '+s;n.sayT=6;return}
  if(!v)s=n.settle?"We're looking for good land by the water.":n.traveler?'Just passing through. Heard there was fish for sale.':'Hello there.';
  else if(n.soldier){const w=v.war,b=w&&villages[w.target];s=b?'We march on '+b.name+'. We voted to '+GOALN[w.goal]+'.':'Back from the war.'}
  else if(n.elder)s='I am '+rulerTitle(v,n.fem)+' of '+v.name+'. '+v.elder.goal.say;
@@ -504,7 +504,7 @@ function openHelp(){openPanel('help');$('pcard').innerHTML='<button class="close
  +'<h3>Building</h3><p>Hold a building piece and an aqua outline shows where it will go. Walls snap to the edges of floors and foundations, and pieces can sit on top of each other. Left click places it, R or right click turns it. A builder\'s hammer takes a piece down and gives it back.</p>'
  +'<h3>Fishing, cooking and your stand</h3><p>Cast into lakes, rivers or cave pools. Rivers flow downhill and carry your bobber with the current. Fish go into your bucket. Grill fish and meat on a campfire, hang a pot over it for stews and soups, or smoke fish and meat on a smoker. At your stand, each kind of fish has one price; small ones sell for a little less and large ones for a little more.</p>'
  +'<h3>Survival</h3><p>Health, food and water drain over time. Drink at any water and eat what you catch, grow or cook; raw meat and fish can upset your stomach. The island is peaceful: nothing hunts you at night. Sleep in a bed to skip the night and set where you wake up.</p>'
- +'<h3>The village</h3><p>The fishing village stands on stilts over the big lake in the middle of the island, at the end of the pier where you start. Its houses are open: walk in, sit on the chairs, sleep in a bed at night. The notice board on the plaza lists requests and shows what everyone thinks of you. Rowing boats are tied up around the boardwalks for anyone to use: press E on one to climb in, look where you want to go and hold W to row, and press E by a shore or pier to step out. An inlet joins the lake to the sea, so you can row all the way out.</p>'
+ +'<h3>The village</h3><p>The fishing village stands on stilts over the big lake in the middle of the island, at the end of the pier where you start. Its houses are open: walk in, sit on the chairs, sleep in a bed at night. The notice board on the plaza lists requests and shows what everyone thinks of you. Rowing boats are tied up around the boardwalks for anyone to use: press E on one to climb in, look where you want to go and hold W to row, and press E by a shore or pier to step out. An inlet joins the lake to the sea, so you can row all the way out. Everyone in the village has a trade and a routine: they fish from the jetties, mind the stalls, sweep, sit, stop to talk, and gather round the fire at dusk before going home. After dark the lanterns light the boardwalks, and mist lies on the lake around dawn.</p>'
  +'<h3>World</h3><p>Hollowbrook is a small island ringed by open sea, with the village in the middle. Days and nights last 10 minutes each and seasons 1.5 hours. Weather follows the season. Every cave in the highland cliffs is different inside. Your game saves automatically every few minutes and from the pause menu.</p>'}
 $('pcard').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur()});
 
@@ -670,10 +670,19 @@ function renderChars(){let used=0;if(!inCave){const c=[];for(const n of npcs){if
   u.armL.userData.cuff.material=u.armR.userData.cuff.material=matC(n.pants||0x3a3a48);const hs=n.fem?2:1;if(u.hs!==hs){u.hs=hs;u.hair.geometry=n.fem?hairLong:hairShort}u.armor.visible=gear>=0;if(gear>=0)u.armor.material=matC(ARMC[gear]);u.straw.visible=!n.elder&&gear<0&&(n.job==='farm'||n.job==='fish');u.skirt.scale.y=n.fem?0.3:0.14;u.skirt.position.y=n.fem?0.66:0.74;
   u.head.rotation.y=u.hair.rotation.y=0;
   u.pack.visible=!!n.carry;if(n.carry)u.pack.material=matC(GOODC[n.carry]||0x8b5a2b);
-  const tk=n.soldier?'sword':n.job==='smith'?'hammer':n.job==='wood'?'axe':n.job==='stone'?'pick':n.job==='farm'?'hoe':n.job==='fish'?'rod':n.job==='guard'?'spear':n.job==='build'?'shovel':'';const v=villages[n.v],tier=v?v.tier:0;
+  const acting=n.st==='act'&&n.spot&&n.near,A=acting?n.act:'';const tk=n.role?(A==='fish'?'rod':A==='forge'?'hammer':A==='sweep'?'hoe':''):n.soldier?'sword':n.job==='smith'?'hammer':n.job==='wood'?'axe':n.job==='stone'?'pick':n.job==='farm'?'hoe':n.job==='fish'?'rod':n.job==='guard'?'spear':n.job==='build'?'shovel':'';const v=villages[n.v],tier=v?v.tier:0;
   if(u.tk!==tk+tier){u.tk=tk+tier;u.tool.visible=!!tk;if(tk)u.tool.geometry=vmGeoCache['n'+tk+tier]||(vmGeoCache['n'+tk+tier]=toolGeo(tk,tier))}
   const walking=n.st==='go'||(n.soldier&&n.st!=='act'),work=n.st==='act'&&WORKA.has(n.act),sw=walking?Math.sin(n.walk)*0.7:0;
-  u.legL.rotation.x=sw;u.legR.rotation.x=-sw;u.armL.rotation.x=-sw*0.7;u.armR.rotation.x=work?-1.3+Math.sin(totalT*9+n.id)*0.9:n.st==='act'&&n.act==='fish'?-1.1:sw*0.7}}
+  u.legL.rotation.x=sw;u.legR.rotation.x=-sw;u.armL.rotation.x=-sw*0.7;u.armR.rotation.x=work?-1.3+Math.sin(totalT*9+n.id)*0.9:n.st==='act'&&n.act==='fish'?-1.1:sw*0.7;
+  // what they are doing shows in how they hold themselves
+  const tt=totalT+n.id*1.7;
+  if(A==='sit'){g.position.y=n.y-0.3;u.legL.rotation.x=u.legR.rotation.x=-1.45;u.armL.rotation.x=u.armR.rotation.x=-0.35;u.head.rotation.y=u.hair.rotation.y=Math.sin(tt*0.4)*0.5}
+  else if(A==='fish'){u.armR.rotation.x=-1.05+Math.sin(tt*0.9)*0.06;u.armL.rotation.x=-0.5}
+  else if(A==='warm'){u.armL.rotation.x=u.armR.rotation.x=-1.1+Math.sin(tt*1.3)*0.08}
+  else if(A==='look'){u.armL.rotation.x=u.armR.rotation.x=-0.7;u.head.rotation.y=u.hair.rotation.y=Math.sin(tt*0.3)*0.6}
+  else if(A==='chat'||A==='tend'){u.armR.rotation.x=-0.5-Math.max(0,Math.sin(tt*2.2))*0.7*(Math.sin(tt*0.5)>0?1:0);u.head.rotation.y=u.hair.rotation.y=Math.sin(tt*0.7)*0.25}
+  else if(A==='sweep'){u.armL.rotation.x=u.armR.rotation.x=-0.8+Math.sin(tt*3.2)*0.35}
+  else if(n.role&&n.st!=='go'){u.head.rotation.y=u.hair.rotation.y=Math.sin(tt*0.35)*0.4}}}
  for(let i=used;i<charPool.length;i++)charPool[i].visible=false;
  let su=0;if(!inCave)for(const e of enemies){if(su>=shadePool.length)break;_sph.center.set(e.x,e.y+1,e.z);_sph.radius=1.6;if(!frustum.intersectsSphere(_sph))continue;const g=shadePool[su++],u=g.userData;g.visible=true;
   g.position.set(e.x,e.y-(e.burn?e.burn*0.8:0),e.z);g.rotation.y=e.ry;const E=ETIER[e.tier||0],sc=(e.dying?Math.max(0.01,1-e.dying*1.25):1)*E.sc;g.scale.set(sc,sc,sc);u.mat.emissive.setHex(e.hit>0?0x884444:0x000000);const tk2=e.tier*10+(e.bi||0);if(u.tier!==tk2){u.tier=tk2;u.eyes.material.color.setHex(e.bi?BVAR[e.bi].eye:E.eye);u.mat.color.setHex(e.tier>=2?0xc8a8a8:0xffffff)}
@@ -762,7 +771,7 @@ function collide(x,z){const push=(ox,oz,r)=>{const dx=x-ox,dz=z-oz,d=Math.hypot(
 function animGates(dt){for(const ch of chunks){if(!ch.near)continue;for(const g of ch.near.userData.gates){let near=Math.hypot(player.x-g.x,player.z-g.z)<3;if(!near)for(const n of npcs)if(!n.hidden&&Math.abs(n.x-g.x)<2.6&&Math.abs(n.z-g.z)<2.6){near=true;break}
   g.o=clamp(g.o+(near?dt*3:-dt*1.5),0,1);g.piv.rotation.y=-g.o*1.6}}}
 function updFireLight(){if(inCave){fireLight.intensity=0;return}let best=null,bd=70;for(const v of villages){const d=Math.hypot(v.x-player.x,v.z-player.z);if(d<bd){bd=d;best=v}}
- const dark=isNight()||weather.cur.dark>0.4;if(best&&dark){fireLight.position.set(best.x,getH(best.x,best.z)+1.6,best.z);fireLight.intensity=1.6+Math.sin(totalT*13)*0.25+Math.sin(totalT*7.3)*0.2}else fireLight.intensity=0}
+ const dark=nightK>0.3;if(best&&dark){fireLight.position.set(-1,VF+1.5,-1);fireLight.intensity=1.6+Math.sin(totalT*13)*0.25+Math.sin(totalT*7.3)*0.2}else fireLight.intensity=0}
 function frame(now){requestAnimationFrame(frame);const rdt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
  if(running&&!paused){const dt=rdt*timeScale;totalT+=dt;const s=seasonOf(totalT);if(s!==SEASON)onSeason(s);{const ls=Math.floor(seasonFrac()*14);if(ls!==leafStep){leafStep=ls;if(SEASON!==1)for(const ch of chunks)if(ch.lod)ch.dirty=true}}
   const n=isNight();if(n!==wasNight){wasNight=n;log(n?'Night falls. Shades stir in the deep forest.':'Dawn breaks over the forest.')}
@@ -776,7 +785,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=Math.min(0.05,Math.ma
   if(!inCave)updateWater(totalT,player.x,player.z,1+weather.cur.wind*1.6);
   detU.uP.value.set(player.x,player.y,player.z);
   for(const ch of chunks)if(ch.near){const fl=ch.near.getObjectByName('flame');if(fl){fl.scale.y=0.85+Math.sin(totalT*17+ch.id)*0.2}}
-  animGates(rdt);updFireLight();
+  animGates(rdt);updFireLight();updLights(rdt);
   if(inCave){caveLight.position.set(player.x,player.y+2.2,player.z);caveLight.intensity=1.5;caveLight.color.setHex(0xffc888);hemi.intensity=0.3;hemi.color.setHex(cd?cd.th.light:0xffffff);amb.intensity=0.35;scene.fog.color.setHex(cd?cd.th.bg:0);scene.fog.near=4;scene.fog.far=70}else caveLight.intensity=0;
   autoT+=rdt;if(autoT>150){autoT=0;saveGame()}}
  updateSky(rdt);

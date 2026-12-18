@@ -30,6 +30,28 @@ function merge(parts,withColor=true){let n=0;for(const p of parts)n+=p.g.attribu
 function aoY(g,y0,y1,min){const p=g.attributes.position,c=g.attributes.color;for(let i=0;i<p.count;i++){const f=min+(1-min)*smooth(y0,y1,p.getY(i));c.setXYZ(i,c.getX(i)*f,c.getY(i)*f,c.getZ(i)*f)}c.needsUpdate=true;return g}
 const MV=new THREE.MeshLambertMaterial({vertexColors:true});
 const MI=new THREE.MeshLambertMaterial({vertexColors:true});
+// ---- built things: flat colours get a pixel-art surface (grain, board seams, speckle) worked out from where each pixel is in the
+// world, and at night they are lit by the nearest lanterns, torches and fires ----
+const NLAMP=12,lampU={uL:{value:Array.from({length:NLAMP},()=>new THREE.Vector4(0,-999,0,0))},uNight:{value:0},uP:null};
+const MP=new THREE.MeshLambertMaterial({vertexColors:true});
+MP.onBeforeCompile=sh=>{sh.uniforms.uL=lampU.uL;sh.uniforms.uNight=lampU.uNight;
+ sh.vertexShader='varying vec3 vWP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWP=(modelMatrix*vec4(position,1.0)).xyz;');
+ sh.fragmentShader='varying vec3 vWP;\nuniform vec4 uL['+NLAMP+'];\nuniform float uNight;\nfloat ph(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n'+sh.fragmentShader
+ .replace('#include <color_fragment>',`#include <color_fragment>
+ float glowK=0.0;
+ {vec3 b0=diffuseColor.rgb;glowK=step(0.55,b0.r)*step(abs(b0.g/b0.r-0.824),0.03)*step(abs(b0.b/b0.r-0.478),0.03);
+  vec3 fn=normalize(cross(dFdx(vWP),dFdy(vWP)));vec3 an=abs(fn);vec3 q=floor(vWP*14.0+0.01);vec2 uv=an.y>0.6?q.xz:(an.x>an.z?q.zy:q.xy);
+  float fade=1.0-smoothstep(16.0,42.0,distance(cameraPosition,vWP));
+  float n=ph(uv)*0.12+ph(floor(uv/3.0))*0.08+ph(floor(uv/vec2(9.0,2.0)))*0.06;
+  // board seams: long lines every few pixels with staggered end joints; on flat tops they run along one axis
+  float row=floor(uv.y/4.0);float seam=an.y>0.6?step(mod(uv.x,5.0),0.5):step(mod(uv.y,4.0),0.5);float joint=an.y>0.6?step(mod(uv.y+floor(uv.x/5.0)*5.0,17.0),0.5):step(mod(uv.x+row*7.0,19.0),0.5);
+  float knot=step(0.985,ph(floor(uv/2.0)+3.7));
+  float m=(0.87+n)*(1.0-seam*0.2)*(1.0-joint*0.14)*(1.0-knot*0.16);
+  diffuseColor.rgb*=mix(1.0,mix(m,1.0,glowK),fade);}`)
+ .replace('#include <dithering_fragment>',`{vec3 La=vec3(0.0);if(uNight>0.01){for(int i=0;i<${NLAMP};i++){vec3 dv=uL[i].xyz-vWP;float d2=dot(dv,dv);float r=uL[i].w;La+=vec3(1.0,0.62,0.3)*(r*r/(d2+r*r*0.12))*0.13*(1.0-smoothstep(r*1.2,r*3.4,sqrt(d2)));}}
+  gl_FragColor.rgb+=diffuseColor.rgb*La*uNight+glowK*uNight*vec3(1.0,0.72,0.36)*0.85;}
+ #include <dithering_fragment>`)};
+MP.customProgramCacheKey=()=>'pieces-pixel';
 const windU={uTime:{value:0},uWind:{value:0.4}};
 function windMat(base,amp,key){const m=new THREE.MeshLambertMaterial({vertexColors:true});
  m.onBeforeCompile=sh=>{sh.uniforms.uTime=windU.uTime;sh.uniforms.uWind=windU.uWind;
@@ -368,8 +390,17 @@ function buildNear(ch){const grp=new THREE.Group();grp.userData.gates=[];const t
  add(postG,posts,(o,i,m)=>{setM(o[0],o[1]-0.05,o[2],1,1,1,0);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(SEASON===3?0xd8d8d8:0xffffff))});
  add(railG,rails,(o,i,m)=>{setM(o[0],o[1]-0.05,o[2],1,1,1,o[3]);m.setMatrixAt(i,_m);m.setColorAt(i,_c.setHex(0xffffff))});
  for(const b of ch.builds)grp.add(buildingObj(b));
- for(const p of ch.pieces||[])grp.add(pieceObj(p));
+ // the village's fixed pieces are welded into one mesh per chunk (hundreds of separate objects would be slow); doors and anything the player built stay separate
+ {const st=[];for(const p of ch.pieces||[]){if(p.d&&p.d.vil&&!PIECES[p.t].door)st.push(p);else grp.add(pieceObj(p))}if(st.length)villageBatch(ch,st,grp)}
  ch._sh=null;world.add(grp);ch.near=grp}
+const _niGeo={};
+function villageBatch(ch,st,grp){if(!ch._vb||ch._vbn!==st.length){let n=0;const gs=st.map(p=>{let g=_niGeo[p.t];if(!g){g=pieceGeo(p.t);if(g.index)g=g.toNonIndexed();if(!g.attributes.normal)g.computeVertexNormals();_niGeo[p.t]=g}n+=g.attributes.position.count;return g});
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3);let o=0;
+  st.forEach((p,i)=>{const g=gs[i],P=g.attributes.position.array,N=g.attributes.normal.array,C=g.attributes.color.array,cs=Math.cos(p.ry),sn=Math.sin(p.ry),m=P.length;
+   for(let k=0;k<m;k+=3){const x=P[k],y=P[k+1],z=P[k+2];pos[o+k]=p.x+x*cs+z*sn;pos[o+k+1]=p.y+y;pos[o+k+2]=p.z-x*sn+z*cs;const a=N[k],b=N[k+2];nor[o+k]=a*cs+b*sn;nor[o+k+1]=N[k+1];nor[o+k+2]=-a*sn+b*cs;col[o+k]=C[k];col[o+k+1]=C[k+1];col[o+k+2]=C[k+2]}o+=m});
+  const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(pos,3));bg.setAttribute('normal',new THREE.BufferAttribute(nor,3));bg.setAttribute('color',new THREE.BufferAttribute(col,3));bg.computeBoundingSphere();if(ch._vb)ch._vb.dispose();ch._vb=bg;ch._vbn=st.length}
+ const m=new THREE.Mesh(ch._vb,MP);m.castShadow=true;m.receiveShadow=true;m.userData.keepGeo=true;grp.add(m);
+ for(const p of st){const P=PIECES[p.t];if(P.flame){const f=new THREE.Mesh(flameG,flameMat);const cs=Math.cos(p.ry),sn=Math.sin(p.ry);f.position.set(p.x+P.flame[0]*cs+P.flame[2]*sn,p.y+P.flame[1],p.z-P.flame[0]*sn+P.flame[2]*cs);f.scale.setScalar(P.flame[3]);grp.add(f)}}}
 // ---- distant trees: flat cut-outs that always turn to face you, so far forests cost almost nothing to draw ----
 const BSZ=[[5.4,6.2],[4.6,8.6],[3.2,7.2],[6.6,6.2],[6.4,6],[4,11.4],[3.6,4.4],[5.8,3.9],[5.6,7],[4,9.6],[3.6,6.4],[7.6,8],[3,13.4],[3.6,3.8],[4.2,8.6],[4.6,4.2]];
 const billTex=(()=>{const CW=64,CH=128,cv2=document.createElement('canvas');cv2.width=CW*8;cv2.height=CH*2;const x=cv2.getContext('2d');
@@ -584,6 +615,22 @@ function updateWater(t,px,pz,amp){const ox=Math.round(px/6)*6,oz=Math.round(pz/6
  wetT=clamp(wetT+((W.rain>0.15?1:0)-wetT)*0.004,0,1);wet.rain.value=wetT;
  wet.caus.value=clamp(_sv.y*2.5,0,1)*clamp(sun.intensity*1.2,0,1)*(1-W.cloud*0.8)}
 
+// ---- night lights and lake mist ----
+// every lantern, torch and fire is a light source after dark: the nearest dozen light the boards and walls around them (in the piece
+// shader above) and each wears a soft halo, which the water then reflects
+const lampList=[];let lampDirty=true,nightK=0;
+const haloTex=(()=>{const c2=document.createElement('canvas');c2.width=c2.height=64;const x=c2.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,236,190,1)');g.addColorStop(0.18,'rgba(255,196,110,0.6)');g.addColorStop(0.5,'rgba(255,150,60,0.16)');g.addColorStop(1,'rgba(255,140,50,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c2)})();
+const halos=[];for(let i=0;i<NLAMP+8;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:true}));s.visible=false;s.renderOrder=8;scene.add(s);halos.push(s)}
+const mistTex=(()=>{const c2=document.createElement('canvas');c2.width=128;c2.height=32;const x=c2.getContext('2d');for(let i=0;i<26;i++){const px=12+((i*37)%104),py=10+((i*13)%12),r=8+((i*7)%9),g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(255,255,255,0.16)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,32)}return new THREE.CanvasTexture(c2)})();
+const mists=[];for(let i=0;i<22;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:mistTex,transparent:true,opacity:0,depthWrite:false,fog:true}));const a=i*2.4,r=8+((i*17)%46);s.userData={a,r,y:0.7+((i*5)%7)*0.22,sp:0.012+((i*3)%5)*0.004,w:16+((i*7)%14)};s.scale.set(s.userData.w,s.userData.w*0.2,1);s.visible=false;s.renderOrder=7;scene.add(s);mists.push(s)}
+function updLights(dt){const sunY=wShare.uSunDir.value.y,W=weather.cur,target=inCave?0:clamp(Math.max(isNight()?1:0,1-smooth(-0.02,0.2,sunY),W.dark*0.7),0,1);nightK+=(target-nightK)*Math.min(1,dt*0.8);lampU.uNight.value=nightK;
+ if(lampDirty){lampDirty=false;lampList.length=0;for(const ch of chunks)for(const p of ch.pieces||[]){const P=PIECES[p.t];if(!P.flame||!(p.t==='torch'||p.t==='lamp'||p.t==='brazier'||(p.d&&p.d.fuel>0)))continue;const cs=Math.cos(p.ry),sn=Math.sin(p.ry);lampList.push({x:p.x+P.flame[0]*cs+P.flame[2]*sn,y:p.y+P.flame[1]+0.15,z:p.z-P.flame[0]*sn+P.flame[2]*cs,r:p.t==='brazier'?4.2:p.t==='lamp'?3:p.t==='torch'?2.6:3.2,d:0})}}
+ const px=player.x,pz=player.z;for(const l of lampList)l.d=(l.x-px)*(l.x-px)+(l.z-pz)*(l.z-pz);lampList.sort((a,b)=>a.d-b.d);
+ for(let i=0;i<NLAMP;i++){const l=lampList[i],u=lampU.uL.value[i];if(l&&l.d<70*70)u.set(l.x,l.y,l.z,l.r*(0.95+0.05*Math.sin(totalT*9+i*2.1)));else u.set(0,-999,0,0)}
+ for(let i=0;i<halos.length;i++){const l=lampList[i],s=halos[i];if(!l||nightK<0.03||l.d>120*120){s.visible=false;continue}s.visible=true;s.position.set(l.x,l.y,l.z);const sc=l.r*(1.5+0.08*Math.sin(totalT*7+i));s.scale.set(sc,sc,1);s.material.opacity=nightK*0.9}
+ // mist lies on the lake at night and thickest around dawn, and thins in rain and wind
+ const c=cyc(),dawn=Math.max(0,1-Math.abs(c-10)/150,1-Math.abs(c-DAYLEN+10)/150),mk=inCave?0:clamp(nightK*0.45+dawn*0.9,0,1)*(1-W.rain*0.7)*(1-clamp(W.wind||0,0,1)*0.4)*(SEASON===3?1.15:1);
+ for(const s of mists){const u=s.userData;if(mk<0.02){s.visible=false;continue}u.a+=u.sp*dt;s.visible=true;s.position.set(Math.cos(u.a)*u.r,u.y+Math.sin(totalT*0.2+u.r)*0.15,Math.sin(u.a)*u.r*0.9);s.material.opacity=mk*0.5}}
 // ---- sky ----
 // per biome: [fog colour, how strongly it tints the air, view distance multiplier, where the fog starts (m)]
 // woodland clear · swamp thick murky green · meadow soft teal haze · highland thin cold air · heath warm dust

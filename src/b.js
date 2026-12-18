@@ -117,7 +117,7 @@ function genLayout(){
   for(let i=0;i<P.length-3;i++){if(S[i]-S[i+3]>2.2){falls.push({x:P[i+2][0],z:P[i+2][1],top:S[i],bot:S[i+3],rv:k,i:i+2,a:Math.atan2(P[i+3][1]-P[i][1],P[i+3][0]-P[i][0])});i+=6}}
  }
  let pt=0;while(plateaus.length<2&&pt<4000){pt++;const a=R()*TAU,d=rr(85,170),x=Math.cos(a)*d,z=Math.sin(a)*d,rad=pt>2500?rr(34,44):rr(42,58);
-  if(Math.hypot(x,z)<rad+50)continue;if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+(pt>1200?14:34)))continue;if(plateaus.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+rad+40))continue;if(pt<1800&&massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r*0.6+rad))continue;
+  if(Math.hypot(x,z)<rad+50)continue;if(z>0&&Math.abs(x)<rad+34)continue;/* keep the pier's landing on the south shore open */if(lakes.some(l=>Math.hypot(l.x-x,l.z-z)<l.r+rad+(pt>1200?14:34)))continue;if(plateaus.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+rad+40))continue;if(pt<1800&&massifs.some(m=>Math.hypot(m.x-x,m.z-z)<m.r*0.6+rad))continue;
   let ok=true;for(const rv of rivers){if(riverNear(rv,x,z).d<rad+(pt>1200?9:24)){ok=false;break}}if(!ok)continue;
   const bh=Math.min(baseH(x,z),9);const P=mkLake({x,z,r:rad,lv:0});P.top=bh+rr(11,15);P.ramps=[R()*TAU];P.ramps.push(P.ramps[0]+rr(2,4.2));plateaus.push(P)}
  for(let k=0;k<6;k++){const a=(k+0.5)/6*TAU+a0+rr(-0.15,0.15);caves.push({a,id:k,x:0,z:0,rocks:null,t:-1e9})}

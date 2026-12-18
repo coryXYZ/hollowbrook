@@ -136,7 +136,7 @@ function assignJobs(v){const all=v.people.filter(p=>!p.gone),P=all.length;if(!P)
  ppl.sort((a,b)=>a.id-b.id).forEach((p,i)=>{p.job=slots[i]||'wood'})}
 function has(v,type,done){return v.builds.some(b=>b.type===type&&(!done||b.prog>=1))}
 function villageTick(v,dt){// the village is a fixed place now: no economy, building or elections, only fresh requests each morning
- {const dn=dayNum();if(v._day!==dn){v._day=dn;requestsDaily(v)}return}
+ {const dn=dayNum();if(v._day!==dn){v._day=dn;requestsDaily(v)}villagersTick(v,dt);return}
  const P=v.people.length;if(!P)return;const m=T(v);
  let eat=P*dt/240;const c=Math.min(eat,v.stock.crops);v.stock.crops-=c;eat-=c;const f=Math.min(eat,v.stock.fish);v.stock.fish-=f;eat-=f;v.starving=eat>1e-4;
  v.homeless=Math.max(0,P-housing(v));const food=v.stock.crops+v.stock.fish;
@@ -187,10 +187,10 @@ function npcUpdate(n,dt){if(n.sayT>0)n.sayT-=dt;const v=n.v>=0?villages[n.v]:nul
  if(v&&(n.job==='guard'||n.hp<30)){const e=nearestEnemy(n.x,n.z,n.job==='guard'?24:6);if(e){if(n.job!=='guard'){n.tx=n.x*2-e.x;n.tz=n.z*2-e.z;stepToward(n,dt,n.speed*1.3);n.y=Math.max(getH(n.x,n.z),wsAt(n.x,n.z)-0.7);return}
    n.tx=e.x;n.tz=e.z;const d=Math.hypot(e.x-n.x,e.z-n.z);if(d>1.6)stepToward(n,dt,n.speed*1.25);else{n.atk-=dt;if(n.atk<=0){n.atk=0.9;hurtEnemy(e,5+v.tier*2,n.x,n.z,false)}}n.y=Math.max(getH(n.x,n.z),wsAt(n.x,n.z)-0.7);return}}
  if(n.st==='go'){const d=moveAlong(n,dt,n.speed*(waterType(n.x,n.z)?0.5:1));if(d<1.4){n.st='act';n.t=n.at}else if(d<n.best-0.5){n.best=d;n.stuck=0}else if(!n.pq){n.stuck+=dt;if(n.stuck>10){if(n.retry<1&&n.path){n.retry++;n.stuck=0;n.path=false}else{n.st='idle';n.t=1;release(n);if(n.act==='vanish'||n.act==='settle'){n.st='act';n.t=0}}}}}
- else if(n.st==='act'){n.t-=dt;if(n.t<=0)finish(n,v)}
+ else if(n.st==='act'){n.t-=dt;if(n.spot)spotTick(n,dt);if(n.t<=0)finish(n,v)}
  else if(n.st==='idle'){n.t-=dt;if(n.t<=0)think(n,v)}
  n.y=npcGround(n)}
-function npcGround(n){const k=cellK(n.x,n.z);if(BRIDGE.has(k))return BRIDGE.get(k);return Math.max(getH(n.x,n.z),wsAt(n.x,n.z)-0.7)}
+function npcGround(n){const k=cellK(n.x,n.z);if(BRIDGE.has(k))return BRIDGE.get(k);if(n.role)for(const[ox,oz]of[[1.05,0],[-1.05,0],[0,1.05],[0,-1.05]])if(BRIDGE.has(cellK(n.x+ox,n.z+oz)))return VF;return Math.max(getH(n.x,n.z),wsAt(n.x,n.z)-0.7)}
 function think(n,v){if(v)return villagerThink(n,v);if(!v){if(n.settle&&!n.settle.done){go(n,n.settle.x,n.settle.z,'settle',0.5);return}go(n,n.x+rr(-60,60),n.z+rr(-60,60),'vanish',0);return}
  if(n.soldier){const w=v.war;if(!w){n.soldier=false;n.job='idle'}else{const b=villages[w.target];if(w.state==='muster')return wander(n,v,8);if(b)return go(n,b.x+rr(-10,10),b.z+rr(-10,10),'rest',0.5)}}
  if(n.carry){go(n,v.x+rr(-3,3),v.z+rr(-3,3),'deposit',0.6);return}
@@ -199,7 +199,7 @@ function think(n,v){if(v)return villagerThink(n,v);if(!v){if(n.settle&&!n.settle
  switch(n.job){case'wood':return jWood(n,v);case'stone':return jStone(n,v);case'farm':return jFarm(n,v);case'build':return jBuild(n,v);case'fish':return jFish(n,v);case'guard':return jGuard(n,v);case'trade':return jTrade(n,v);case'shop':return jShop(n,v);case'smith':return jSmith(n,v);default:return wander(n,v,10)}}
 function jShop(n,v){const b=v.builds.find(b=>b.type==='shop'&&b.owner===n.id&&b.prog>=1);if(!b)return wander(n,v,10);go(n,b.x+Math.sin(b.ry)*(b.rad+0.4),b.z+Math.cos(b.ry)*(b.rad+0.4),'tend',rr(15,30))}
 function jSmith(n,v){const b=v.builds.find(b=>b.type==='shop'&&b.kind==='smith'&&b.prog>=1)||v.builds.find(b=>b.type==='fire');go(n,b.x+rr(-2,2),b.z+rr(-2,2)+2,'forge',rr(10,20))}
-function finish(n,v){const a=n.act;n.st='idle';n.t=rr(0.3,1.5);
+function finish(n,v){const a=n.act;n.st='idle';n.t=rr(0.3,1.5);if(n.spot){n.spot.busy=0;n.spot=null;n.near=false}
  switch(a){
  case'home':n.st='home';return;
  case'vanish':n.gone=true;return;
@@ -305,7 +305,11 @@ function findPath(sx,sz,tx,tz){const s=cellK(sx,sz),g=cellK(tx,tz);if(s===g)retu
  const pts=[];let a=0;while(a<cells.length-1){let b=Math.min(cells.length-1,a+30);while(b>a+1&&!navLine(cells[a],cells[b]))b--;pts.push([cellX(cells[b]),cellZ(cells[b])]);a=b}
  pts.push([tx,tz]);return pts}
 function navLine(a,b){const ax=cellX(a),az=cellZ(a),bx=cellX(b),bz=cellZ(b),d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/0.9);for(let i=1;i<n;i++){const c=navCost(cellK(ax+(bx-ax)*i/n,az+(bz-az)*i/n));if(c<0||c>2.6)return false}return true}
-function pathTick(){let b=8;while(b>0&&pathQ.length){const n=pathQ.shift();if(!n.pq)continue;n.pq=false;if(n.gone||n.st!=='go')continue;b--;const d=Math.hypot(n.tx-n.x,n.tz-n.z);n.path=d<4?false:(findPath(n.x,n.z,n.tx,n.tz)||false);n.pi=0}}
+function pathTick(){let b=8;while(b>0&&pathQ.length){const n=pathQ.shift();if(!n.pq)continue;n.pq=false;if(n.gone||n.st!=='go')continue;b--;const d=Math.hypot(n.tx-n.x,n.tz-n.z);if(n.role){// villagers never leave the boards: path from the nearest boarded cell, and give up rather than wade
+   const s=deckSnap(n.x,n.z),t=deckSnap(n.tx,n.tz);if(!s||!t){vGiveUp(n);continue}const p=d<2.2?[[n.tx,n.tz]]:findPath(s[0],s[1],t[0],t[1]);if(!p){vGiveUp(n);continue}if(d>=2.2)p.push([n.tx,n.tz]);n.path=p;n.pi=0;continue}
+  n.path=d<4?false:(findPath(n.x,n.z,n.tx,n.tz)||false);n.pi=0}}
+function deckSnap(x,z){if(BRIDGE.has(cellK(x,z)))return[x,z];for(const r of[1.1,2.1])for(const[ox,oz]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const k=cellK(x+ox*r,z+oz*r);if(BRIDGE.has(k))return[cellX(k),cellZ(k)]}return null}
+function vGiveUp(n){if(n.spot){n.spot.busy=0;n.spot=null}n.mate=null;n.st='idle';n.t=rr(1,3);if(!deckSnap(n.x,n.z)&&n.hx!=null){n.x=n.hx;n.z=n.hz}}
 function moveAlong(n,dt,sp){if(n.pq)return Math.hypot(n.tx-n.x,n.tz-n.z);if(!n.path)return stepToward(n,dt,sp);
  let wp=n.path[n.pi],dx=wp[0]-n.x,dz=wp[1]-n.z,d=Math.hypot(dx,dz);while(d<0.6&&n.pi<n.path.length-1){n.pi++;wp=n.path[n.pi];dx=wp[0]-n.x;dz=wp[1]-n.z;d=Math.hypot(dx,dz)}
  if(d>0.01){const s=Math.min(sp*dt,d);n.x+=dx/d*s;n.z+=dz/d*s;n.ry=Math.atan2(dx,dz);n.walk+=s*2.4}return Math.hypot(n.tx-n.x,n.tz-n.z)}
@@ -338,7 +342,7 @@ function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100
  const builds=[];for(const c of chunks)for(const b of c.builds)builds.push([b.type,r2(b.x),r2(b.z),r2(b.y),r2(b.ry),r3(b.prog),b.tier,b.v,b.cap,b.cost,b.funded?1:0,b.work,0,b.kind||null,b.owner||null,b.len||null]);
  const vs=villages.map(v=>({id:v.id,name:v.name,x:v.x,z:v.z,stock:v.stock,gold:v.gold,tier:v.tier,mastery:v.mastery,tp:v.tp,people:v.people.map(p=>p.id),plots:v.plots,happy:v.happy,pending:v.pending,log:v.log,tMig:v.tMig,tLeave:v.tLeave,tSlow:v.tSlow,tDis:v.tDis,fishSpot:v.fishSpot,lastElect:v.lastElect,title:v.title,quarry:v.quarry,fields:v.fields,rel:v.rel,al:v.al,lord:v.lord,mil:v.mil,milPts:v.milPts,war:v.war,battle:v.battle,peaceT:v.peaceT,lastDay:v.lastDay,lastVote:v.lastVote,reqs:v.reqs||[],lastPlan:v.lastPlan,colonyT:v.colonyT,joinT:v.joinT,
   elder:v.elder?{id:v.elder.id,name:v.elder.name,fem:v.elder.fem,tr:TRAITS.indexOf(v.elder.trait),g:GOALS.indexOf(v.elder.goal),since:v.elder.since}:null}));
- const ns=npcs.filter(n=>!n.gone&&n.v>=0).map(n=>({id:n.id,v:n.v,name:n.name,rep:Math.round((n.rep||0)*10)/10,hx:n.hx,hz:n.hz,fem:n.fem,x:r2(n.x),z:r2(n.z),job:n.job,shirt:n.shirt,hair:n.hair,skin:n.skin,speed:n.speed,hp:n.hp,elder:n.elder,side:n.side,carry:n.carry==='coin'?null:n.carry,cn:n.cn,loot:n.loot,wallet:Math.round(n.wallet||0),pers:n.pers,tw:n.tw,soldier:n.soldier,shopOwn:n.shopOwn,maxhp:n.maxhp}));
+ const ns=npcs.filter(n=>!n.gone&&n.v>=0).map(n=>({id:n.id,v:n.v,name:n.name,rep:Math.round((n.rep||0)*10)/10,hx:n.hx,hz:n.hz,role:n.role,fem:n.fem,x:r2(n.x),z:r2(n.z),job:n.job,shirt:n.shirt,hair:n.hair,skin:n.skin,speed:n.speed,hp:n.hp,elder:n.elder,side:n.side,carry:n.carry==='coin'?null:n.carry,cn:n.cn,loot:n.loot,wallet:Math.round(n.wallet||0),pers:n.pers,tw:n.tw,soldier:n.soldier,shopOwn:n.shopOwn,maxhp:n.maxhp}));
  const cuts=[];for(const c of chunks)if(c.cut&&c.cut.size)cuts.push([c.id,[...c.cut]]);
  const pcs=[];for(const c of chunks)for(const p of c.pieces||[])pcs.push([p.t,r2(p.x),r2(p.y),r2(p.z),r2(p.ry),p.d?JSON.parse(JSON.stringify(p.d)):null,p===stand.b?1:0]);if(player.boat)pcs.push(['boat',r2(player.boat.x),r2(wsAt(player.boat.x,player.boat.z)-0.14),r2(player.boat.z),r2(player.boat.ry),null,0]);
  const ans=animals.filter(a=>a.v>=0).map(a=>[a.sp,r1(a.x),r1(a.z),a.v,a.pen?villages[a.v].fields.indexOf(a.pen):-1]);
@@ -360,7 +364,7 @@ function applySave(S){totalT=S.totalT;nid=S.nid;settleT=S.settleT;for(const n of
  for(const c of chunks)c.pieces=[];activeFires.clear();stand.b=null;for(const[t,x,y,z,ry,dd,isSt]of S.pcs||[]){if(!PIECES[t])continue;const p=addPiece(t,x,y,z,ry);if(dd)p.d=dd;if(isSt)stand.b=p}
  for(const c of chunks){c.cut=null;c.dhp=null}for(const[id,list]of S.cuts||[])if(chunks[id])chunks[id].cut=new Set(list);
  animals.length=0;for(const[sp,x,z,vid,pi]of S.ans||[]){if(!SPECIES[sp])continue;const v=villages[vid];animals.push(makeAnimal(sp,x,z,vid,v&&pi>=0?v.fields[pi]:null))}
- npcs.length=0;enemies.length=0;for(const d of S.ns){const n=Object.assign(makePerson(d.v,d.x,d.z),d);n.st='idle';n.t=rr(0.2,2);n.y=getH(n.x,n.z);npcs.push(n);const v=villages[n.v];if(v)v.people.push(n)}
+ npcs.length=0;enemies.length=0;for(const d of S.ns){const n=Object.assign(makePerson(d.v,d.x,d.z),d);n.spot=null;n.near=false;n.st='idle';n.t=rr(0.2,2);n.y=getH(n.x,n.z);npcs.push(n);const v=villages[n.v];if(v)v.people.push(n)}
  for(const v of villages)recalcMods(v);
  Object.assign(player,S.pl);if(!player.armor)player.armor={helm:null,chest:null,legs:null,boots:null};if(S.pl.qid)qid=S.pl.qid;delete player.qid;if(!player.rep)player.rep={};player.y=getH(player.x,player.z);player.ret=null;player.dead=false;
  stand.stock=S.stand.stock||{};stand.price=S.stand.price||{};stand.recent=S.stand.recent||{};stand.customers=0;
