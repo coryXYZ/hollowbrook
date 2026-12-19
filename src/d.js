@@ -331,7 +331,7 @@ function weatherTick(dt){weather.t-=dt;if(weather.t<=0||!(weather.id in WXW[SEAS
  const ready=smooth(Math.max(0.3,tg.cloud-0.35),Math.max(0.35,tg.cloud-0.05),c.cloud);for(const k of['rain','snow','thunder','dark'])if(tg[k]>0)c[k]=Math.min(c[k],tg[k]*(k==='dark'?Math.max(ready,c.cloud*0.6):ready))}
 
 // ================= SAVE / LOAD =================
-const SAVE_V=18;// requests and standing were added without changing the save format: older saves just start with none
+const SAVE_V=19;// requests and standing were added without changing the save format: older saves just start with none
 function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100,r3=x=>Math.round(x*1000)/1000;
  const Hd=[];for(let k=0;k<H.length;k++)if(H[k]!==H0[k])Hd.push(k,r3(H[k]));
  const Wd=[];for(let k=0;k<WT.length;k++)if(WT[k]!==WT0[k])Wd.push(k,WT[k]);const Wl=[];for(let i=0;i<Wd.length;i+=2)Wl.push(r3(WS[Wd[i]]));
@@ -347,7 +347,7 @@ function serialize(){const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100
  const pcs=[];for(const c of chunks)for(const p of c.pieces||[])pcs.push([p.t,r2(p.x),r2(p.y),r2(p.z),r2(p.ry),p.d?JSON.parse(JSON.stringify(p.d)):null,p===stand.b?1:0]);if(player.boat)pcs.push(['boat',r2(player.boat.x),r2(wsAt(player.boat.x,player.boat.z)-0.14),r2(player.boat.z),r2(player.boat.ry),null,0]);
  const ans=animals.filter(a=>a.v>=0).map(a=>[a.sp,r1(a.x),r1(a.z),a.v,a.pen?villages[a.v].fields.indexOf(a.pen):-1]);
  const P=player,ret=inCave&&P.ret;
- const pl={x:ret?ret.x:P.x,z:ret?ret.z:P.z,yaw:P.yaw,pitch:P.pitch,hp:Math.max(P.hp,20),food:P.food,water:P.water,gold:P.gold,inv:P.inv,armor:P.armor,rep:P.rep||{},qDone:P.qDone||0,qid,sel:P.sel,seedSel:P.seedSel,spawn:P.spawn};
+ const pl={x:ret?ret.x:P.x,z:ret?ret.z:P.z,yaw:P.yaw,pitch:P.pitch,hp:Math.max(P.hp,20),food:P.food,water:P.water,gold:P.gold,inv:P.inv,armor:P.armor,rep:P.rep||{},qDone:P.qDone||0,flog:P.flog||{},perks:P.perks||{},gifts:P.gifts||{},boatLv:P.boatLv||0,qid,sel:P.sel,seedSel:P.seedSel,spawn:P.spawn};
  return{v:SAVE_V,at:Date.now(),totalT,nid,settleT,usedV:[...usedV],weather:{id:weather.id,t:weather.t},Hd,Wd,Wl,Od,farm,fence,ch,builds,vs,ns,pl,pcs,ans,cuts,stand:{stock:stand.stock,price:stand.price,recent:stand.recent},caves:caves.map(c=>({rocks:c.rocks,t:c.t}))}}
 function applySave(S){totalT=S.totalT;nid=S.nid;settleT=S.settleT;for(const n of S.usedV)usedV.add(n);weather.id=S.weather.id;weather.t=S.weather.t;Object.assign(weather.cur,WXT[weather.id]);SEASON=seasonOf(totalT);
  for(let i=0;i<S.Hd.length;i+=2)H[S.Hd[i]]=S.Hd[i+1];for(let i=0;i<S.Wd.length;i+=2)WT[S.Wd[i]]=S.Wd[i+1];if(S.Wl)for(let i=0;i<S.Wl.length;i++)WS[S.Wd[i*2]]=S.Wl[i];waterDirty=true;if(S.Wd.length)computeShore();OCC.fill(0);for(let i=0;i<S.Od.length;i+=2)OCC[S.Od[i]]=S.Od[i+1];

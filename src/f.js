@@ -11,9 +11,19 @@ const FISH=[
  {n:'Moonfin',w:'any',s:[0,1,2,3],t:'night',r:3,v:60,sz:[25,40],d:1.8},{n:'Golden Koi',w:'lake',s:[0,1],t:'day',r:2,v:90,sz:[30,55],d:1.9},
  {n:'Prism Tetra',w:'crystal',s:[0,1,2,3],t:'any',r:12,v:45,sz:[8,16],d:1.2},{n:'Frost Pike',w:'ice',s:[0,1,2,3],t:'any',r:12,v:50,sz:[40,80],d:1.6},{n:'Ember Koi',w:'ember',s:[0,1,2,3],t:'any',r:12,v:55,sz:[25,50],d:1.6},{n:'Moss Loach',w:'moss',s:[0,1,2,3],t:'any',r:14,v:40,sz:[15,30],d:1.2},{n:'Blind Cavefish',w:'drip',s:[0,1,2,3],t:'any',r:14,v:42,sz:[20,40],d:1.3},
  {n:'Mudfin',w:'any',b:1,s:[0,1,2,3],t:'any',r:34,v:11,sz:[12,24],d:0.9},{n:'Bog Gar',w:'any',b:1,s:[0,1,2],t:'any',r:18,v:26,sz:[50,110],d:1.5},{n:'Azure Darter',w:'any',b:2,s:[0,1,2,3],t:'any',r:32,v:17,sz:[10,20],d:1.0},{n:'Glass Trout',w:'any',b:2,s:[0,1,2],t:'day',r:14,v:34,sz:[25,50],d:1.5},{n:'Highland Char',w:'any',hi:1,s:[0,1,2,3],t:'any',r:30,v:28,sz:[30,60],d:1.4},
- {n:'Glowfish',w:'cave',s:[0,1,2,3],t:'any',r:30,v:35,sz:[15,30],d:1.3},{n:'Crystal Eel',w:'cave',s:[0,1,2,3],t:'any',r:6,v:80,sz:[50,90],d:1.9}];
+ {n:'Glowfish',w:'cave',s:[0,1,2,3],t:'any',r:30,v:35,sz:[15,30],d:1.3},{n:'Crystal Eel',w:'cave',s:[0,1,2,3],t:'any',r:6,v:80,sz:[50,90],d:1.9},
+ // the sea, the inlet, and fish that only come up in certain weather. deep: only far out, from a boat. dd: only around dawn and dusk.
+ {n:'Mackerel',w:'sea',s:[0,1,2,3],t:'day',r:30,v:14,sz:[25,45],d:1.0},{n:'Sea Bream',w:'sea',s:[0,1,2,3],t:'any',r:24,v:18,sz:[20,45],d:1.1},{n:'Flounder',w:'sea',s:[0,1,2],t:'any',r:14,v:26,sz:[25,55],d:1.2},
+ {n:'Squid',w:'sea',s:[0,1,2,3],t:'night',r:16,v:30,sz:[20,50],d:1.3},{n:'Sea Bass',w:'sea',s:[0,1,2,3],t:'any',dd:1,r:12,v:38,sz:[40,90],d:1.5},{n:'Storm Ray',w:'sea',s:[0,1,2,3],t:'any',wx:'rain',r:6,v:70,sz:[60,130],d:1.8},
+ {n:'Bluefin Tuna',w:'sea',deep:1,s:[1,2],t:'day',r:5,v:95,sz:[90,200],d:2.0},{n:'Swordfish',w:'sea',deep:1,s:[0,1,2],t:'day',wx:'clear',r:2,v:150,sz:[150,280],d:2.2},
+ {n:'Mullet',w:'inlet',s:[0,1,2,3],t:'any',r:26,v:13,sz:[20,45],d:1.0},{n:'Rain Loach',w:'any',s:[0,1,2],t:'any',wx:'rain',r:16,v:24,sz:[12,25],d:1.0},
+ {n:'Old Whiskers',w:'lake',s:[0,1,2,3],t:'night',wx:'rain',r:1.5,v:220,sz:[140,190],d:2.3}];
+// where and when a fish can be caught, in words
+function fishWhere(f){const w={any:'Lakes and rivers',lake:'Lakes',river:'Rivers',sea:f.deep?'Far out at sea, from a boat':'The sea',inlet:'The inlet between the lake and the sea',cave:'Cave pools',crystal:'Crystal cave pools',ice:'Ice cave pools',ember:'Ember cave pools',moss:'Moss cave pools',drip:'Dripping cave pools'}[f.w]||'Somewhere';
+ const o=[w+(f.b===1?' in the swamp':f.b===2?' in the meadows':f.hi?' on the highland':'')];if(f.dd)o.push('around dawn and dusk');else if(f.t==='day')o.push('by day');else if(f.t==='night')o.push('at night');if(f.wx==='rain')o.push('only in rain');if(f.wx==='clear')o.push('only in clear weather');
+ if(f.s.length<4)o.push('in '+f.s.map(i=>['spring','summer','fall','winter'][i]).join(', '));return o.join(' · ')}
 const FISHBY={};for(const f of FISH)FISHBY[f.n]=f;
-const FISHC=[0x5aa0d8,0x7aa04a,0x9a7a5a,0xc8a050,0x6a6a5a,0x5a8a5a,0xe07a5a,0xe8c040,0x4a5a4a,0xa8c8e0,0xb8c8ff,0xf0b030,0xc8a0ff,0xbfe6ff,0xff7a3a,0x7ab060,0xe0e0e8,0x7a6a4a,0x5a7a3a,0x4ab8ff,0xc8f0ff,0xe8a0a0,0x6fe0d0,0xb48cff];
+const FISHC=[0x5aa0d8,0x7aa04a,0x9a7a5a,0xc8a050,0x6a6a5a,0x5a8a5a,0xe07a5a,0xe8c040,0x4a5a4a,0xa8c8e0,0xb8c8ff,0xf0b030,0xc8a0ff,0xbfe6ff,0xff7a3a,0x7ab060,0xe0e0e8,0x7a6a4a,0x5a7a3a,0x4ab8ff,0xc8f0ff,0xe8a0a0,0x6fe0d0,0xb48cff,0x4a8ad8,0xe8a0a0,0xc8b080,0xe0c8e8,0x8aa0b8,0x6a5ac8,0x3a5aa8,0x5a7ac8,0xb8c0c8,0x9ab8a0,0x5a5a8a];
 const IT={};
 function defItem(id,o){return IT[id]=Object.assign({id,n:id,stack:16,price:2,col:0x9a9aa6,ic:'chunk'},o)}
 const SIZEN={S:'Small',M:'',L:'Large'},SIZEM={S:0.9,M:1,L:1.15};
@@ -40,6 +50,9 @@ defItem('hammer',{n:'Builder\'s hammer',ic:'hammer',col:0x8a8f96,stack:1,tool:'h
 const ARMS={helm:['Helmet',1,3,'helm'],chest:['Chestplate',3,6,'chest'],legs:['Leggings',2,5,'legs'],boots:['Boots',1,2,'boots']};
 for(const s in ARMS)for(let t=0;t<5;t++)defItem(s+'_'+t,{n:ARMN[t]+' '+ARMS[s][0].toLowerCase(),ic:ARMS[s][3],col:ARMC[t],stack:1,slot:s,tier:t,armor:Math.round(ARMS[s][1]*(1+t*0.75)*10)/10,price:Math.round((20+t*40)*ARMS[s][1]),cat:'armor'});
 defItem('bucket',{n:'Fish bucket',ic:'bucket',col:0x8a8f96,stack:1,price:8,cat:'tool'});
+// bait: the first bait in your pack goes on the hook each cast, and one is used up whenever something bites
+defItem('bait_worm',{n:'Worms',ic:'seed',col:0xd88a8a,price:1.2,cat:'bait',tip:'Fish bite sooner'});defItem('bait_shrimp',{n:'Shrimp',ic:'seed',col:0xffa07a,price:3,cat:'bait',tip:'Sea fish and uncommon fish bite more'});defItem('bait_glow',{n:'Glow lures',ic:'gem',col:0x7affd0,price:9,cat:'bait',tip:'Rare fish and night fish bite far more'});
+defItem('charm',{n:'Lucky charm',ic:'gem',col:0xffd84a,stack:1,price:0,cat:'trinket',tip:'A gift from a close friend. Rare fish find you more often.'});
 defItem('pot',{n:'Cooking pot',ic:'pot',col:0x5d5a55,stack:1,price:20,cat:'tool'});
 const itemName=s=>s?IT[s.id]?IT[s.id].n:s.id:'';
 const hexc=c=>'#'+c.toString(16).padStart(6,'0');
@@ -190,7 +203,7 @@ defP('rail',{n:'Railing',ic:'bench',icol:WD2,norec:true,parts:()=>{const o=[part
 defP('mooring',{n:'Mooring post',ic:'block',icol:WD2,norec:true,parts:()=>[part(G.cyl8,0,0.2,0,0.16,1.6,0.16,0x5a3e28),part(G.cyl8,0,1.02,0,0.2,0.08,0.2,0x3a2a1a),part(G.cyl8,0,0.62,0,0.2,0.16,0.2,0xd8c8a0),part(G.cyl8,0,0.46,0,0.21,0.1,0.21,0xc8b890)],col:[[0,0.5,0,0.16,0.5,0.16]]});
 defP('ladder',{n:'Ladder',ic:'bench',icol:WD2,norec:true,col:[],parts:()=>{const o=[part(G.box,-0.28,-0.6,0,0.07,1.7,0.07,WD2),part(G.box,0.28,-0.6,0,0.07,1.7,0.07,WD2)];for(let i=0;i<5;i++)o.push(part(G.box,0,0.05-i*0.32,0,0.56,0.05,0.06,0xa87242));return o}});
 defP('fishrack',{n:'Drying rack',ic:'bench',icol:WD2,norec:true,parts:()=>{const o=[part(G.box,-0.9,0.85,0,0.08,1.7,0.08,WD2),part(G.box,0.9,0.85,0,0.08,1.7,0.08,WD2),part(G.box,0,1.66,0,2,0.06,0.06,WD2),part(G.box,0,1.2,0,1.9,0.04,0.04,WD2)];const C=[0xff9a6a,0xd8d0c0,0xf0b84a,0xc8d8e0];for(let i=0;i<6;i++){o.push(part(G.ico,-0.7+i*0.28,1.42,0,0.07,0.2,0.03,C[i%4]));o.push(part(G.cone4,-0.7+i*0.28,1.2,0,0.06,0.1,0.02,C[i%4],0,0,Math.PI))}for(let i=0;i<4;i++)o.push(part(G.ico,-0.5+i*0.33,0.98,0,0.06,0.17,0.03,C[(i+1)%4]));return o},col:[[0,0.85,0,0.95,0.85,0.06]]});
-defP('stall',{n:'Market stall',ic:'stand',icol:0xe86a4a,norec:true,parts:()=>{const o=[part(G.box,0,0.8,0,2.4,0.1,1,WD),part(G.box,0,0.4,0.4,2.3,0.8,0.08,0xa87242)];for(const[x,z]of[[-1.15,-0.45],[1.15,-0.45],[-1.15,0.45],[1.15,0.45]])o.push(part(G.box,x,1.2,z,0.09,2.4,0.09,WD2));
+defP('stall',{n:'Market stall',ic:'stand',icol:0xe86a4a,inter:'store',norec:true,parts:()=>{const o=[part(G.box,0,0.8,0,2.4,0.1,1,WD),part(G.box,0,0.4,0.4,2.3,0.8,0.08,0xa87242)];for(const[x,z]of[[-1.15,-0.45],[1.15,-0.45],[-1.15,0.45],[1.15,0.45]])o.push(part(G.box,x,1.2,z,0.09,2.4,0.09,WD2));
   for(let i=0;i<6;i++)o.push(part(G.box,-1.05+i*0.42,2.5,0.05,0.42,0.07,1.5,i%2?0xf4f0e0:0xe86a4a,0,0.2,0));o.push(part(G.box,-0.7,0.95,0,0.7,0.2,0.6,0xb8905a),part(G.box,0.6,0.93,0.05,0.8,0.16,0.6,0xb8905a));
   const C=[0x5ac8ff,0xff8a6a,0xffd23a,0x8ad86a,0xc88aff];for(let i=0;i<5;i++){o.push(part(G.ico,-0.95+i*0.13,1.08,(i%2)*0.14-0.07,0.05,0.07,0.16,C[i]));o.push(part(G.ico,0.32+i*0.14,1.04,(i%2)*0.12-0.06,0.05,0.07,0.16,C[(i+2)%5]))}return o},col:[[0,0.45,0,1.2,0.45,0.5]]});
 defP('brazier',{n:'Brazier',ic:'fire',icol:0xffa53a,norec:true,parts:()=>{const o=[part(G.cyl8,0,0.2,0,1.0,0.4,1.0,ST2),part(G.cyl8,0,0.46,0,1.12,0.12,1.12,ST),part(G.cyl8,0,0.55,0,0.8,0.1,0.8,0x2a1a10)];for(let i=0;i<8;i++){const a=i/8*TAU;o.push(part(G.dode,Math.cos(a)*1.02,0.56,Math.sin(a)*1.02,0.2,0.16,0.2,i%2?ST:0x8d9096,a))}o.push(part(G.box,0,0.66,0,0.9,0.14,0.14,0x5e3f26,0.5),part(G.box,0,0.7,0,0.9,0.14,0.14,0x5e3f26,-0.7));return o},flame:[0,0.62,0,0.8],col:[[0,0.3,0,0.95,0.3,0.95]]});

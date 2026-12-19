@@ -44,6 +44,10 @@ const SND={
  hurt:(d,t)=>{tone(d,t,{type:'sawtooth',f0:150,f1:105,dur:0.22,vol:0.35,a:0.015,bp:[[650,5,1],[1150,6,0.6]]});tone(d,t,{f0:80,f1:45,dur:0.12,vol:0.4})},
  knock:(d,t)=>{for(let i=0;i<2;i++){tone(d,t+i*0.09,{f0:180,f1:120,dur:0.08,vol:0.4});nz(d,t+i*0.09,{f0:900,Q:3,dur:0.06,vol:0.25,c:'p'})}},
  place:(d,t)=>{tone(d,t,{f0:150,f1:95,dur:0.11,vol:0.45});nz(d,t,{f0:700,Q:2.5,dur:0.12,vol:0.3,c:'p'});nz(d,t+0.05,{f0:2400,Q:1.5,dur:0.03,vol:0.08})},
+ creak:(d,t)=>{const f=rr(260,420);nz(d,t,{f0:f,f1:f*rr(1.2,1.6),Q:16,dur:rr(0.3,0.55),vol:0.09,a:0.06,c:'p'});tone(d,t,{type:'sawtooth',f0:rr(70,95),f1:60,dur:0.3,vol:0.03,a:0.05,lp:300})},
+ lap:(d,t)=>{nz(d,t,{f0:rr(420,640),f1:rr(200,300),Q:1.2,dur:rr(0.5,0.9),vol:0.1,a:0.12,c:'b',ft:'lowpass'});if(R()<0.5)tone(d,t+rr(0.1,0.4),{f0:rr(280,420),f1:rr(140,200),dur:0.09,vol:0.06})},
+ gull:(d,t)=>{const n=ri(2,5);for(let i=0;i<n;i++){const f=rr(1300,1700)*(1-i*0.04);tone(d,t+i*rr(0.3,0.42),{type:'sawtooth',f0:f,f1:f*0.62,dur:rr(0.24,0.36),vol:0.13,a:0.03,vib:[9,40],bp:[[1900,5,1],[3100,5,0.5]]})}},
+ murmur:(d,t)=>{const n=ri(3,6),base=rr(105,200);let u=t;for(let i=0;i<n;i++){const dur=rr(0.09,0.2);tone(d,u,{type:'sawtooth',f0:base*rr(0.9,1.2),f1:base*rr(0.8,1.1),dur,vol:0.07,a:0.02,bp:[[rr(450,850),4,1],[rr(1100,1900),5,0.45]]});u+=dur+rr(0.02,0.1)}},
  door:(d,t)=>{nz(d,t,{f0:rr(700,900),f1:rr(1100,1500),Q:18,dur:0.35,vol:0.12,a:0.05});tone(d,t+0.3,{f0:120,f1:80,dur:0.09,vol:0.3})},
  craft:(d,t)=>{for(let i=0;i<3;i++){tone(d,t+i*0.13,{f0:170,f1:110,dur:0.07,vol:0.3});nz(d,t+i*0.13,{f0:1200,Q:2,dur:0.05,vol:0.15,c:'p'})}metal(d,t+0.4,1500,0.2,0.05)},
  anvil:(d,t)=>{for(let i=0;i<2;i++)metal(d,t+i*0.32,rr(1050,1150),0.6,0.12,[[1,1],[2.2,0.6],[3.9,0.4],[6.1,0.2]])},
@@ -118,7 +122,7 @@ function surfaceAt(){const p=player;if(inCave)return'stone';const k=cellK(p.x,p.
  const ws=wsAt(p.x,p.z);if(g<ws-0.1&&isWaterAt(p.x,p.z))return'water';if(SEASON===3||g>80)return'snow';if(OCC[k]===3||OCC[k]===2)return'dirt';if(FARM.has(k))return'dirt';if(g<ws+0.85)return'sand';if(slopeAt(p.x,p.z)>2.1||g>36)return'stone';return'grass'}
 function audioTick(dt){if(!AC||AC.state!=='running'||!running)return;const p=player,W=weather.cur,night=isNight(),h=hourNow();AMB.t+=dt;
  // footsteps follow the walking bob; swimming strokes; landing thuds
- const st=Math.floor(p.bob/Math.PI);if(st!==AMB.step){AMB.step=st;if(p.ground&&p.moving&&!p.swim&&!p.dead)sfx('step_'+surfaceAt(),null,null,null,{vol:keys.ShiftLeft||keys.ShiftRight?1.1:0.8})}
+ const st=Math.floor(p.bob/Math.PI);if(st!==AMB.step){AMB.step=st;if(p.ground&&p.moving&&!p.swim&&!p.dead){const sf=surfaceAt();sfx('step_'+sf,null,null,null,{vol:keys.ShiftLeft||keys.ShiftRight?1.1:0.8});if(sf==='wood'&&R()<0.14)sfx('creak',null,null,null,{vol:0.6})}}
  if(p.swim&&p.moving){AMB.swimT-=dt;if(AMB.swimT<=0){AMB.swimT=0.9;sfx('swim')}}
  if(p.ground&&!AMB.wasG&&AMB.vy<-6)sfx('land');AMB.wasG=p.ground;AMB.vy=p.vy;
  if(fishing.st==='reel'){AMB.reel=(AMB.reel||0)-dt;if(AMB.reel<=0){AMB.reel=0.07;sfx('reel')}}
@@ -149,6 +153,12 @@ function audioTick(dt){if(!AC||AC.state!=='running'||!running)return;const p=pla
   if(night&&SEASON!==3&&W.rain<0.4){if(chance(1.4)){const[x,z]=rnd();sfx('cricket',x,getH(x,z)+0.3,z,{ref:8})}if(SEASON<2&&(L.shore>0.02||L.river>0.02)&&chance(0.35)){const[x,z]=rnd();sfx('frog',x,getH(x,z),z,{ref:9})}if(fd>0.45&&chance(0.03)){const[x,z]=rnd();sfx('owl',x,getH(x,z)+8,z,{ref:14,max:70})}}
   // rooster at dawn in villages
   if(h>=5&&h<6.5&&chance(0.04))for(const v of villages)if(Math.hypot(v.x-p.x,v.z-p.z)<120&&v.herd&&v.herd.chicken){sfx('rooster',v.x+rr(-15,15),getH(v.x,v.z)+1,v.z+rr(-15,15),{ref:18,max:130});break}}
+ // the village and the coast: water lapping under the boards, timbers creaking, gulls over the sea, people talking
+ if(!inCave){const onBoards=BRIDGE.has(cellK(p.x,p.z))||playerSurface(p.x,p.z,p.y)>getH(p.x,p.z)+0.3;
+  if(onBoards&&isWaterAt(p.x,p.z)){if(chance(0.55)){const a=R()*TAU,d=rr(1,7);sfx('lap',p.x+Math.cos(a)*d,p.y-1,p.z+Math.sin(a)*d,{ref:5})}if(chance(0.07+W.wind*0.2)){const a=R()*TAU,d=rr(3,12);sfx('creak',p.x+Math.cos(a)*d,p.y,p.z+Math.sin(a)*d,{ref:6,vol:0.8})}}
+  const dc=coastR(p.x,p.z)-Math.hypot(p.x,p.z);if(dc<70&&!night&&W.rain<0.5&&chance(dc<25?0.16:0.07)){const a=Math.atan2(p.z,p.x)+rr(-0.5,0.5),r=coastR(p.x,p.z)+rr(-10,40);sfx('gull',Math.cos(a)*r,p.y+rr(10,22),Math.sin(a)*r,{ref:26,max:160})}
+  let talk=null,tn=0;for(const n of npcs){if(n.hidden||!n.role||Math.abs(n.x-p.x)>14||Math.abs(n.z-p.z)>14)continue;if(n.st==='act'&&(n.act==='chat'||n.act==='warm'||n.act==='tend'||n.act==='sit')){tn++;if(R()<1/tn)talk=n}}
+  if(talk&&!night&&chance(Math.min(0.9,tn*0.22))||talk&&night&&chance(tn*0.1))sfx('murmur',talk.x,talk.y+1.5,talk.z,{ref:5,max:22})}
  // animals, shades and working villagers near you
  for(const a of animals){if(Math.abs(a.x-p.x)>32||Math.abs(a.z-p.z)>32)continue;if(chance(a.sp==='chicken'?0.06:0.025))sfx(a.sp,a.x,a.y+0.8,a.z,{ref:8})}
  for(const e of enemies){if(e.dying||Math.abs(e.x-p.x)>35||Math.abs(e.z-p.z)>35)continue;if(chance(0.07))sfx('growl',e.x,e.y+1,e.z,{ref:9,lo:1+(e.tier||0)*0.25,vol:1+(e.tier||0)*0.2})}

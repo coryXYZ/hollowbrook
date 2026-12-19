@@ -119,7 +119,7 @@ addEventListener('keydown',e=>{if(!running)return;const tag=e.target&&e.target.t
  else if(e.code==='KeyQ')dropOne();
  else if(e.code==='Tab'||e.code==='KeyI')openInventory(null);
  else if(e.code==='KeyM'){mapOpen=true;drawMap();$('mapw').hidden=false;unlockSelf()}
- else if(e.code==='KeyH')openHelp();else if(e.code==='KeyJ')openJournal();else if(e.code==='Escape'&&noLock)showPause();
+ else if(e.code==='KeyH')openHelp();else if(e.code==='KeyJ')openJournal();else if(e.code==='KeyG')giveGift();else if(e.code==='Escape'&&noLock)showPause();
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouseL=false});
@@ -222,6 +222,7 @@ function usePiece(p){const P=PIECES[p.t];
  if(P.inter==='sit'){player.sit={x:p.x,z:p.z};toast('You sit down. Move to get up.');return}
  if(P.inter==='boat')return boardBoat(p);
  if(P.inter==='village')return openVillage(villages[0],'req');
+ if(P.inter==='store')return openStore();
  if(p===stand.b||p.t==='stand'){if(!stand.b)stand.b=p;return openStand()}
  if(P.door){p.d.open=!p.d.open;p.ch.dirty=true;sfx('door',p.x,p.y+1,p.z);return}
  if(P.inter==='chest')return openInventory({t:'chest',d:p.d,p});
@@ -269,14 +270,23 @@ function fishClick(){const f=fishing,p=player;
    for(let d=3;d<=15;d+=0.5){const x=p.x+fx*d,z=p.z+fz*d,wt=isWaterAt(x,z);if(!wt)continue;const wl=wsAt(x,z);if(wl-getH(x,z)<0.3||eye-wl>6||eye<wl||playerSurface(x,z,wl+3)>wl+0.3)continue;if(!best||Math.abs(d-want)<Math.abs(best.t-want))best={t:d,x,z,wt,y:wl}}
    if(best)w=best}
   if(!w||w.t>17){toast('Face the water to cast your line.');p.cd=0.4;return}if(w.t<2.2){toast('Aim a little further out.');return}
-  const h=hourNow(),dd=(h>5&&h<8)||(h>17&&h<20);f.st='wait';f.x=w.x;f.z=w.z;f.y=w.y!=null?w.y:waterLevel(w.x,w.z);f.wt=w.wt;f.t=rr(4,12)/(1+rodTier()*0.2)*(dd?0.7:1)*(weather.cur.rain>0.2?0.75:1);swing(0.5);sfx('cast');
+  const h=hourNow(),dd=(h>5&&h<8)||(h>17&&h<20);f.st='wait';f.x=w.x;f.z=w.z;f.y=w.y!=null?w.y:waterLevel(w.x,w.z);f.wt=w.wt;{const bt=curBait();f.bait=bt?bt.id:null;f.t=rr(4,12)/(1+rodTier()*0.2)*(dd?0.7:1)*(weather.cur.rain>0.2?0.75:1)*(f.bait==='bait_worm'?0.6:f.bait?0.8:1);baitHud()}swing(0.5);sfx('cast');
   // the float is flicked out on the forward stroke, flies in an arc with line whirring off the reel, and lands with a plop
   f.st='cast';f.ct=-0.2;f.cd=0.42+Math.min(w.t,17)*0.032;f.whir=false;return}
  if(f.st==='cast')return;
  if(f.st==='wait'){endFish();p.cd=0.3;return}
- if(f.st==='bite'){f.st='reel';f.sp=chooseFish(f.wt);f.ten=20;f.prog=0;f.pt=0;f.idle=0;$('fishui').hidden=false;return}}
-function chooseFish(wt){const night=isNight(),rod=rodTier();const cw=inCave&&cd?cd.th.deco:'';const ok=FISH.filter(f=>(f.w==='any'?wt!==3:f.w==='lake'?wt===1:f.w==='river'?wt===2:f.w==='cave'?wt===3:wt===3&&f.w===cw)&&f.s.includes(SEASON)&&(f.t==='any'||(f.t==='night')===night)&&(inCave||((f.b==null||f.b===biomeAt(fishing.x,fishing.z))&&(!f.hi||wsAt(fishing.x,fishing.z)>18||biomeAt(fishing.x,fishing.z)===3))));const L=ok.length?ok:[FISHBY.Perch];
- let tot=0;const w=L.map(f=>{const x=f.r*(f.r<10?1+rod*0.25:1);tot+=x;return x});let q=R()*tot;for(let i=0;i<L.length;i++){q-=w[i];if(q<=0)return L[i]}return L[0]}
+ if(f.st==='bite'){f.st='reel';f.sp=chooseFish(f.wt);if(f.bait&&countItem(f.bait)>0){removeItem(f.bait,1);updHotbar()}else f.bait=null;baitHud();f.ten=20;f.prog=0;f.pt=0;f.idle=0;$('fishui').hidden=false;return}}
+const curBait=()=>player.inv.find(s=>s&&IT[s.id]&&IT[s.id].cat==='bait')||null;
+function baitHud(){const b=curBait(),e=$('fbait');if(e)e.textContent=b?'Bait: '+IT[b.id].n+' × '+b.n:'No bait'}
+// what kind of water a spot is: the lake, a river, the inlet, the sea near shore, the deep sea, or a cave pool
+function fishSpot(x,z,wt){if(wt===3||inCave)return'cave';if(SEA[vK(x,z)])return Math.hypot(x,z)>coastR(x,z)+20?'deep':'sea';if(wt===2)return'river';for(const l of lakes)if(l.chan&&Math.hypot(x-l.x,z-l.z)<l.r+3)return'inlet';return'lake'}
+function fishOK(f,sp,x,z){const night=isNight(),h=hourNow(),W=weather.cur,cw=inCave&&cd?cd.th.deco:'';
+ const w=sp==='cave'?(f.w==='cave'||f.w===cw):sp==='sea'||sp==='deep'?(f.w==='sea'&&(!f.deep||sp==='deep')):sp==='inlet'?(f.w==='inlet'||f.w==='any'||(f.w==='sea'&&!f.deep&&f.r>=14)):sp==='river'?(f.w==='any'||f.w==='river'):(f.w==='any'||f.w==='lake');
+ if(!w||!f.s.includes(SEASON)||!(f.t==='any'||(f.t==='night')===night))return false;
+ if(f.dd&&!((h>4.5&&h<8)||(h>17&&h<20.5)))return false;if(f.wx==='rain'&&!(W.rain>0.25))return false;if(f.wx==='clear'&&(W.rain>0.1||W.cloud>0.6))return false;
+ if(sp==='lake'||sp==='river'||sp==='inlet'){const b=biomeAt(x,z);if(f.b!=null&&f.b!==b)return false;if(f.hi&&!(wsAt(x,z)>18||b===3))return false}return true}
+function chooseFish(wt){const rod=rodTier(),sp=fishSpot(fishing.x,fishing.z,wt),bait=fishing.bait,charm=player.perks&&player.perks.charm;const ok=FISH.filter(f=>fishOK(f,sp,fishing.x,fishing.z));const L=ok.length?ok:[sp==='sea'||sp==='deep'?FISHBY['Sea Bream']:FISHBY.Perch];
+ let tot=0;const w=L.map(f=>{let x=f.r*(f.r<10?(1+rod*0.25)*(charm?1.35:1):1);if(sp==='inlet'&&f.w==='sea')x*=0.45;if(bait==='bait_worm'&&f.r>=20)x*=1.2;if(bait==='bait_shrimp'){if(f.w==='sea'||f.w==='inlet')x*=1.4;if(f.r<20&&f.r>=5)x*=1.5}if(bait==='bait_glow'){if(f.r<10)x*=2.4;if(f.t==='night')x*=1.5}tot+=x;return x});let q=R()*tot;for(let i=0;i<L.length;i++){q-=w[i];if(q<=0)return L[i]}return L[0]}
 // rings spreading on the water where something lands
 const ripples=[];{const g=new THREE.RingGeometry(0.82,1,28);g.rotateX(-Math.PI/2);for(let i=0;i<4;i++){const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,fog:true}));m.visible=false;m.renderOrder=6;scene.add(m);ripples.push({m,t:9,d:0})}}
 function ripple(x,y,z){let k=0;for(const r of ripples){if(r.t>1.4){r.t=0;r.d=k*0.22;r.m.position.set(x,y+0.04,z);if(++k>=3)break}}}
@@ -301,7 +311,8 @@ const a=lineGeo.attributes.position.array;a[0]=tip.x;a[1]=tip.y;a[2]=tip.z;a[3]=
 function caught(sp){const q=Math.pow(R(),1.6),size=Math.round(lerp(sp.sz[0],sp.sz[1],q)),sz=q<0.33?'S':q<0.8?'M':'L',id='fish:'+sp.n+':'+sz;sfx('catch');
  const b=bucketOf();let where='inv',kept=true;if(b){const arr=contArr('bucket');if(addTo(arr,'bucket',id,1)===0)where='bucket'}
  if(where!=='bucket'&&addItem(id,1)>0)kept=false;
- floatText(fishing.x,fishing.y+1,fishing.z,sp.n+' '+size+' cm','g');openFishInfo(sp,size,sz,id,kept,where)}
+ const fl=player.flog=player.flog||{},e=fl[sp.n],isNew=!e,rec=!!e&&size>e[1];fl[sp.n]=[(e?e[0]:0)+1,Math.max(e?e[1]:0,size)];
+ floatText(fishing.x,fishing.y+1,fishing.z,sp.n+' '+size+' cm','g');openFishInfo(sp,size,sz,id,kept,where,isNew?'new':rec?'rec':'')}
 // ---- every villager has a favourite fish and pays well over the going rate for it at your stand ----
 const FAVPOOL=FISH.filter(f=>f.w==='any'||f.w==='lake'||f.w==='river');
 function favFish(n){if(!n||!n.name)return null;let h=7;for(let i=0;i<n.name.length;i++)h=(h*31+n.name.charCodeAt(i))>>>0;return FAVPOOL[h%FAVPOOL.length].n}
@@ -315,7 +326,10 @@ const FLOOK={Bluegill:[0x3f8fe8,0xffb84a,0x2a5fc0,0x1c3f8a,1.4,0.85,'bars'],Perc
  'Prism Tetra':[0xff5ad0,0xd8f8ff,0x5ae0ff,0x8a5aff,1.05,0.8,'stripe'],'Frost Pike':[0x9ae8ff,0xffffff,0x5a8aff,0xd8f4ff,0.75,1.45,'spots'],'Ember Koi':[0xff5a2a,0xffd23a,0xffb03a,0xb01c1c,1.1,1.1,'patch'],
  'Moss Loach':[0x8ad83a,0xe8f8a8,0x4a9a2a,0x2f6a1c,0.6,1.5,'bars'],'Blind Cavefish':[0xffc8e0,0xffffff,0xff8ab8,0xe86a9a,0.95,1,'plain'],Mudfin:[0xd89a4a,0xffe8b8,0x9a5a2a,0x6a3a1c,1.05,1,'spots'],
  'Bog Gar':[0x7ac83a,0xf0f8c0,0xd8a02a,0x3a6a1c,0.6,1.7,'bars'],'Azure Darter':[0x2aa8ff,0xd8f4ff,0xffd23a,0x1c5ad0,0.85,0.9,'stripe'],'Glass Trout':[0x8af0e0,0xf4fffc,0x5ad8ff,0xff8ad0,0.95,1.1,'stripe'],
- 'Highland Char':[0xff6a8a,0xfff0e8,0xffb03a,0x3a8ad8,1,1.15,'spots'],Glowfish:[0x5affb0,0xf0ffd8,0xfff05a,0x2ad88a,1.1,0.9,'spots'],'Crystal Eel':[0xc88aff,0xf0e0ff,0x5ae0ff,0x8a3ae0,0.5,1.9,'plain']};
+ 'Highland Char':[0xff6a8a,0xfff0e8,0xffb03a,0x3a8ad8,1,1.15,'spots'],Glowfish:[0x5affb0,0xf0ffd8,0xfff05a,0x2ad88a,1.1,0.9,'spots'],'Crystal Eel':[0xc88aff,0xf0e0ff,0x5ae0ff,0x8a3ae0,0.5,1.9,'plain'],
+ Mackerel:[0x3ab0e8,0xf4fbff,0x2a7ac8,0x1c4a9a,0.8,1.25,'bars'],'Sea Bream':[0xff9ab0,0xfff4f0,0xff6a8a,0xe84a7a,1.35,0.95,'scales'],Flounder:[0xd8b070,0xfff0d0,0xb88a4a,0x8a5a2a,1.5,1.0,'spots'],Squid:[0xff8ac8,0xffe8f4,0xff5aa8,0xc83a8a,0.8,1.3,'plain'],
+ 'Sea Bass':[0x8ab8d8,0xffffff,0x4a7aa8,0x2a4a7a,1.0,1.35,'stripe'],'Storm Ray':[0x6a5ae8,0xe0dcff,0xfff05a,0x3a2ab0,1.5,1.2,'spots'],'Bluefin Tuna':[0x2a5ad8,0xf0f4ff,0xffd23a,0x1c2a8a,1.15,1.5,'stripe'],Swordfish:[0x4a6ae0,0xe8f0ff,0x2a3aa8,0x9ab8ff,0.8,1.9,'plain'],
+ Mullet:[0xb8c8d8,0xffffff,0x8aa0b8,0x5a7a9a,0.9,1.2,'stripe'],'Rain Loach':[0x6ad8c8,0xf0fff8,0x3aa8d8,0x2a7a9a,0.6,1.4,'bars'],'Old Whiskers':[0x5a4ab8,0xe8dcff,0xffd23a,0x2a1c6a,1.2,1.5,'whisk']};
 const fishMat=new THREE.MeshLambertMaterial({vertexColors:true}),fishGlow=new THREE.MeshBasicMaterial({vertexColors:true});
 function fishModel(name){const L=FLOOK[name]||FLOOK.Perch,[body,belly,fin,mark,hF,lF,style]=L,H=0.2*hF,g=new THREE.Group(),HPI=Math.PI/2;
  const fr=[part(G.ico,0.12*lF,0,0,0.42*lF,H,0.105,body),part(G.ico,0.12*lF,-H*0.3,0,0.37*lF,H*0.75,0.098,belly),
@@ -361,8 +375,8 @@ function fishViewShow(name,size){const fv=fishView,cvs=$('fishcv');if(!cvs)retur
  fv.raf=requestAnimationFrame(tick)}
 function fishInfoClose(){cancelAnimationFrame(fishView.raf);cv.style.filter='';document.body.classList.remove('finfo');$('pcard').classList.remove('bare')}
 const FRARE=f=>f.r>=20?'Common':f.r>=12?'Uncommon':f.r>=5?'Rare':'Legendary';
-function openFishInfo(sp,size,sz,id,kept,where){const base=IT[id].price,rows=[];
- rows.push(['Kind',esc(sp.n)+' <i>'+FRARE(sp)+'</i>']);rows.push(['Size',size+' cm <i>'+(sz==='S'?'small':sz==='M'?'medium':'large')+' for its kind</i>']);
+function openFishInfo(sp,size,sz,id,kept,where,badge){const base=IT[id].price,rows=[];
+ rows.push(['Kind',esc(sp.n)+' <i>'+FRARE(sp)+'</i>'+(badge==='new'?' <b class="fnew">New in your journal!</b>':'')]);rows.push(['Size',size+' cm <i>'+(sz==='S'?'small':sz==='M'?'medium':'large')+' for its kind</i>'+(badge==='rec'?' <b class="fnew">Your biggest yet!</b>':'')]);rows.push(['Found',esc(fishWhere(sp))]);
  // what it sells for, and who would pay more
  let sell='about <b>'+base+'g</b>';if(stand.b){const f=Math.max(1,Math.round(fairPrice(sp.n)*sizeMul(id)));sell='about <b>'+f+'g</b> at your stand'}
  let fan=null,fd=1e9,rich=null,rf=0;const ox=stand.b?stand.b.x:player.x,oz=stand.b?stand.b.z:player.z;
@@ -484,10 +498,12 @@ function openShop(b){panelShop=b;openPanel('shop');renderShop()}
 function renderShop(){const b=panelShop,v=villages[b.v],o=npcById(b.owner),P=player;let h='<button class="close" data-a="close">Close</button><h2>'+SHOPK[b.kind].n+'</h2><p class="mute">'+(o?esc(o.name)+"'s shop in ":'A shop in ')+esc(v?v.name:'')+'. Your gold: '+P.gold+'</p>';
  for(const id of shopItems(b)){const pr=shopPrice(b,id);h+='<div class="crow"><div class="sl small">'+iconSVG(id)+'</div><div class="cinfo"><b>'+esc(IT[id].n)+'</b><span>'+(IT[id].food?'food '+IT[id].food:IT[id].armor?'armor '+IT[id].armor:'')+'</span></div><button data-a="sbuy" data-k="'+id+'" '+(P.gold>=pr?'':'disabled')+'>'+pr+'g</button></div>'}
  $('pcard').innerHTML=h}
-function renderPanel(){if(panelKind==='journal')return renderJournal();if(panelKind==='stand')renderStand();else if(panelKind==='village')renderVillage();else if(panelKind==='shop')renderShop();else if(panelKind==='inv')renderInvPanel();else if(panelKind==='cook')renderCook()}
+function renderPanel(){if(panelKind==='journal')return renderJournal();if(panelKind==='store')return renderStore();if(panelKind==='stand')renderStand();else if(panelKind==='village')renderVillage();else if(panelKind==='shop')renderShop();else if(panelKind==='inv')renderInvPanel();else if(panelKind==='cook')renderCook()}
 $('pcard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const a=b.dataset.a,P=player,v=panelV,k=b.dataset.k;
  if(a==='close')return closePanel();
  if(panelKind==='inv'||panelKind==='cook')return;
+ if(panelKind==='store'){if(a==='st')storeAct(k);return renderStore()}
+ if(a==='jtab'){jTab=b.dataset.t;return renderJournal()}
  if(a==='tab'){panelTab=b.dataset.t;return renderVillage()}
  if(a==='stock'){const n=stockStand();toast('Stocked '+n+' items.')}
  else if(a==='back')unstockStand();
@@ -501,6 +517,41 @@ $('pcard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  else if(a==='qacc')questAccept(v,+b.dataset.q);else if(a==='qturn')questTurnIn(v,+b.dataset.q);else if(a==='qdrop'){const qv=villages[+b.dataset.v];if(qv)questDrop(qv,+b.dataset.q)}
  else if(a==='give'){const g=b.dataset.g;if(removeItem(g,10)){v.stock[g]+=10;v.happy=Math.min(1,v.happy+0.02);if(v.elder){const el=v.people.find(p=>p.id===v.elder.id);if(el)addNpcRep(el,2)}toast(v.name+' thanks you for the '+g+'.')}}
  renderPanel();updHotbar()});
+// ================= THE VILLAGE STALLS: tackle, bait, gear, and a buyer for your catch =================
+const STORE={bait:[['bait_worm',10,12],['bait_shrimp',10,30],['bait_glow',5,45]],creel:[60,140,260],boat:[['Better oars',120,'Row a good deal faster'],['A small sail',300,'Faster again, enough for the open sea']],food:[['flatbread',8],['fish_stew',22]]};
+const storeDisc=()=>player.perks&&player.perks.disc?0.85:1,storeP=g=>Math.max(1,Math.round(g*storeDisc()));
+const fishSellP=id=>Math.max(1,Math.round(IT[id].price*0.8));
+function storeFish(){let n=0,g=0;const each=s=>{if(s&&IT[s.id]&&(IT[s.id].cat==='fish'||IT[s.id].cat==='smoked')){n+=s.n;g+=s.n*fishSellP(s.id)}};player.inv.forEach(each);if(bucketOf())contArr('bucket').forEach(each);return[n,g]}
+function bestRod(){let t=-1;for(const s of player.inv)if(s&&IT[s.id].tool==='rod')t=Math.max(t,IT[s.id].tier);return t}
+function openStore(){openPanel('store');renderStore()}
+function renderStore(){const P=player,[fn,fg]=storeFish(),row=(nm,sub,pr,k,ok,lab)=>'<div class="row"><span class="nm">'+nm+(sub?'<br><span class="mute">'+sub+'</span>':'')+'</span><button class="pri" data-a="st" data-k="'+k+'" '+(ok&&P.gold>=pr?'':'disabled')+'>'+(lab||pr+' gold')+'</button></div>';
+ let h='<button class="close" data-a="close">Close</button><h2>Market stalls</h2><p class="mute">You have <b>'+Math.floor(P.gold)+' gold</b>.'+(storeDisc()<1?' Friends\' prices: 15% off.':'')+'</p>';
+ h+='<h3>Sell your catch</h3><div class="row"><span class="nm">'+(fn?fn+' fish in your pack and bucket':'No fish to sell')+'<br><span class="mute">The stalls pay a fair price straight away. Your own stand earns more, in time.</span></span><button class="pri" data-a="st" data-k="sellfish" '+(fn?'':'disabled')+'>'+(fn?'Sell all for '+fg+' gold':'Nothing to sell')+'</button></div>';
+ h+='<h3>Bait</h3>'+STORE.bait.map(([id,n,g])=>row(IT[id].n+' × '+n,IT[id].tip+' · you have '+countItem(id),storeP(g),'b:'+id,true)).join('')+'<p class="mute">The first bait in your pack goes on the hook. One is used each time something bites.</p>';
+ const br=bestRod();h+='<h3>Rods</h3>';let any=false;for(let t=Math.max(1,br+1);t<=Math.min(5,Math.max(1,br+1)+1);t++){any=true;h+=row(IT['rod_'+t].n,'Reels faster, holds bigger fish, and tempts rarer ones',storeP(IT['rod_'+t].price),'r:'+t,true)}if(!any)h+='<p class="mute">You already carry the finest rod there is.</p>';
+ h+='<h3>Gear</h3>';const b=bucketOf(),cap=b?(b.d&&b.d.cap)||3:0,lv=b?Math.round((cap-3)/3):0;
+ if(!b)h+=row('Fish bucket','Holds your catch so it does not fill your pack',storeP(15),'bucket',true);else if(lv<STORE.creel.length)h+=row('Bigger bucket','Holds '+(cap+3)+' kinds of fish instead of '+cap,storeP(STORE.creel[lv]),'creel',true);else h+='<p class="mute">Your bucket is as big as they come.</p>';
+ const bl=P.boatLv||0;if(bl<STORE.boat.length)h+=row(STORE.boat[bl][0],STORE.boat[bl][2]+' in any boat you take out',storeP(STORE.boat[bl][1]),'boat',true);else h+='<p class="mute">Your boats are fitted as well as they can be.</p>';
+ h+='<h3>Something to eat</h3>'+STORE.food.map(([id,g])=>row(IT[id].n,'',storeP(g),'f:'+id,true)).join('');$('pcard').innerHTML=h}
+function storeAct(k){const P=player,pay=g=>{if(P.gold<g)return false;P.gold-=g;sfx('coin');return true};
+ if(k==='sellfish'){let g=0;const each=arr=>{for(let i=0;i<arr.length;i++){const s=arr[i];if(s&&IT[s.id]&&(IT[s.id].cat==='fish'||IT[s.id].cat==='smoked')){g+=s.n*fishSellP(s.id);arr[i]=null}}};each(P.inv);if(bucketOf())each(contArr('bucket'));if(g){P.gold+=g;sfx('coin');toast('Sold your catch for '+g+' gold.')}}
+ else if(k.startsWith('b:')){const id=k.slice(2),e=STORE.bait.find(b=>b[0]===id),g=storeP(e[2]);if(P.gold>=g){if(addItem(id,e[1])>=e[1]){toast('No room in your pack.');return}pay(g)}}
+ else if(k.startsWith('r:')){const id='rod_'+k.slice(2),g=storeP(IT[id].price);if(P.gold>=g){if(addItem(id,1)>0){toast('No room in your pack.');return}pay(g);toast('A fine rod. Put it on your hotbar.')}}
+ else if(k==='bucket'){const g=storeP(15);if(P.gold>=g){if(addItem('bucket',1,{cap:3})>0){toast('No room in your pack.');return}pay(g)}}
+ else if(k==='creel'){const b=bucketOf();if(!b)return;b.d=b.d||{cap:3};const lv=Math.round((b.d.cap-3)/3),g=storeP(STORE.creel[lv]);if(pay(g)){b.d.cap+=3;contArr('bucket');toast('Your bucket now holds '+b.d.cap+' kinds of fish.')}}
+ else if(k==='boat'){const bl=P.boatLv||0,g=storeP(STORE.boat[bl][1]);if(pay(g)){P.boatLv=bl+1;toast(STORE.boat[bl][0]+' fitted. Your boats are faster now.')}}
+ else if(k.startsWith('f:')){const id=k.slice(2),e=STORE.food.find(b=>b[0]===id),g=storeP(e[1]);if(P.gold>=g){if(addItem(id,1)>0){toast('No room in your pack.');return}pay(g)}}
+ updHotbar()}
+// ---- giving something to a villager: hold it, look at them, and press G. One gift a day each. ----
+function giveGift(){const o=tgt.obj;if(!o||o.kind!=='npc'||o.t>4.8||uiOpen)return;const n=o.obj,s=held(),d=s&&IT[s.id];if(!n.role){return}
+ if(!d){n.say=n.name+': Hold something in your hand if you want to give it to me.';n.sayT=4;return}
+ const P=player;P.gifts=P.gifts||{};const day=dayNum();if(P.gifts[n.id]===day){n.say=n.name+': You have already been kind today. Tomorrow, maybe!';n.sayT=4;return}
+ const fav=favFish(n);let r=0,line;
+ if(d.cat==='fish'||d.cat==='smoked'){if(d.fish===fav){r=12;line=pick(['A '+fav+'! My favourite. You remembered!','Oh, '+fav+'! Nothing better. Thank you!'])}else{const f=FISHBY[d.fish];r=f&&f.r<10?8:4;line=r>4?'That is a rare one! Are you sure? Thank you!':pick(['Fresh fish. Thank you kindly.','That will do nicely for supper.'])}}
+ else if(d.cat==='dish'){r=6;line=pick(['You cooked this? It smells wonderful.','A hot meal! Thank you.'])}
+ else if(d.id==='berries'||d.id==='mushroom'){r=2;line='A little something from the woods. Thanks.'}
+ else{n.say=n.name+': Kind of you, but I would not know what to do with that.';n.sayT=4;return}
+ s.n--;if(!s.n)P.inv[P.sel]=null;P.gifts[n.id]=day;n.say=n.name+': '+line;n.sayT=5;sfx('coin');floatText(n.x,n.y+2.2,n.z,'♥','g');addNpcRep(n,r);updHotbar()}
 function openHelp(){openPanel('help');$('pcard').innerHTML='<button class="close" data-a="close">Close</button><h2>Field guide</h2>'
  +'<h3>Controls</h3><p>WASD to move, mouse to look, left click to use what you hold, right click for its second use. 1–8 or the mouse wheel pick a hotbar slot. Tab or I opens your inventory and crafting. E uses things, F eats, Q drops one item, R turns a building piece, M opens the map, J opens your journal, Esc pauses.</p>'
  +'<h3>Biomes</h3><p>The land changes as you travel. Woodland surrounds your starting lake. Swamps lie low beside water, full of reeds, pools and cypress trees. Meadows are dense groves of tall blue-green trees you can walk between. Highlands are flat-topped rises with cliff edges, a ramp or two leading up, and long views from the rim. Dry heath lies far from water, with straw grass and thorn trees. Each has its own plants, animals, ores and, where there is water, fish. Bushes, tall grass, ferns, reeds, mushrooms and fallen logs can all be broken for fiber, berries, mushrooms and wood, and grow back next season. Leafy trees thin out through fall, stand bare in winter and are green again by mid spring.</p>'
@@ -508,6 +559,7 @@ function openHelp(){openPanel('help');$('pcard').innerHTML='<button class="close
  +'<h3>Inventory and crafting</h3><p>You have 16 slots that each hold up to 16 of an item, plus four armor slots. Drag items between slots; right click splits a stack and shift click moves it. Craft tools, weapons, armor and building pieces from the crafting list. Some recipes need a workbench, furnace or anvil close by, which you build yourself.</p>'
  +'<h3>Building</h3><p>Hold a building piece and an aqua outline shows where it will go. Walls snap to the edges of floors and foundations, and pieces can sit on top of each other. Left click places it, R or right click turns it. A builder\'s hammer takes a piece down and gives it back.</p>'
  +'<h3>Fishing, cooking and your stand</h3><p>Cast into lakes, rivers or cave pools. Rivers flow downhill and carry your bobber with the current. Fish go into your bucket. Grill fish and meat on a campfire, hang a pot over it for stews and soups, or smoke fish and meat on a smoker. At your stand, each kind of fish has one price; small ones sell for a little less and large ones for a little more.</p>'
+ +'<h3>Bait, the stalls and your journal</h3><p>Where and when you fish decides what bites. The lake, the rivers, the inlet, the sea by the shore and the deep sea far out all hold different fish, and some only come up at night, at dawn and dusk, in rain, or in one season. Bait helps: worms bring bites sooner, shrimp tempt sea fish and uncommon ones, glow lures tempt the rare and the nocturnal. The market stalls on the plaza sell bait, better rods, a bigger bucket and fittings that make boats faster, and will buy your whole catch on the spot. Your journal (J) keeps a page for every fish you have landed with your biggest of each.</p><h3>Friends and your cabin</h3><p>To give someone a present, hold it, look at them and press G: one gift a day each. Fish are welcome, their favourite most of all, and so is cooked food. As people warm to you they give things back: bait, coin, a better rod, cheaper prices, faster boats, and what they know about where rare fish hide. One cabin in the village is yours, marked when you are near. Its bed and chest are yours to use, and you can add furniture of your own.</p>'
  +'<h3>Survival</h3><p>Health, food and water drain over time. Drink at any water and eat what you catch, grow or cook; raw meat and fish can upset your stomach. The island is peaceful: nothing hunts you at night. Sleep in a bed to skip the night and set where you wake up.</p>'
  +'<h3>The village</h3><p>The fishing village stands on stilts over the big lake in the middle of the island, at the end of the pier where you start. Its houses are open: walk in, sit on the chairs, sleep in a bed at night. The notice board on the plaza lists requests and shows what everyone thinks of you. Rowing boats are tied up around the boardwalks for anyone to use: press E on one to climb in, look where you want to go and hold W to row, and press E by a shore or pier to step out. An inlet joins the lake to the sea, so you can row all the way out. Everyone in the village has a trade and a routine: they fish from the jetties, mind the stalls, sweep, sit, stop to talk, and gather round the fire at dusk before going home. After dark the lanterns light the boardwalks, and mist lies on the lake around dawn.</p>'
  +'<h3>World</h3><p>Hollowbrook is a small island ringed by open sea, with the village in the middle. Days and nights last 10 minutes each and seasons 1.5 hours. Weather follows the season. Every cave in the highland cliffs is different inside. Your game saves automatically every few minutes and from the pause menu.</p>'}
@@ -699,7 +751,8 @@ const lblPool=[];let lblUsed=0;const _lp=new THREE.Vector3();
 function lbl(x,y,z,text,cls){_lp.set(x-eye.x,y-eye.y,z-eye.z);if(_lp.dot(dir)<0.5)return;_v.set(x,y,z).project(camera);if(Math.abs(_v.x)>1.1||Math.abs(_v.y)>1.1)return;
  let el=lblPool[lblUsed];if(!el){el=document.createElement('div');$('labels').appendChild(el);lblPool.push(el)}lblUsed++;const c='lbl '+(cls||'');if(el.className!==c)el.className=c;if(el.textContent!==text)el.textContent=text;el.style.display='';el.style.left=((_v.x+1)/2*innerWidth)+'px';el.style.top=((1-_v.y)/2*innerHeight)+'px'}
 function drawLabels(){lblUsed=0;camera.getWorldPosition(eye);camera.getWorldDirection(dir);
- if(!inCave){for(const v of villages){const d=Math.hypot(v.x-player.x,v.z-player.z);if(d<150&&d>6)lbl(v.x,getH(v.x,v.z)+7,v.z,v.name+' · '+titleOf(v)+' · '+v.people.length,'v')}
+ if(!inCave){for(const v of villages){const d=Math.hypot(v.x-player.x,v.z-player.z);if(d<150&&d>6)lbl(v.x,getH(v.x,v.z)+7,v.z,v.name,'v')}
+  {const hm=villagePlan().mine;if(hm&&villages.length){const d=Math.hypot(hm.dx-player.x,hm.dz-player.z);if(d<34&&d>2.5)lbl(hm.dx,VF+3.3,hm.dz,'Your cabin','v')}}
   for(const n of npcs)if(n.sayT>0&&!n.hidden&&Math.hypot(n.x-player.x,n.z-player.z)<30)lbl(n.x,n.y+2.4,n.z,n.say,'')}
  for(const f of floats)lbl(f.x,f.y,f.z,f.text,f.cls);
  for(let i=lblUsed;i<lblPool.length;i++)if(lblPool[i].style.display!=='none')lblPool[i].style.display='none'}
@@ -735,7 +788,7 @@ function leaveBoat(){const b=player.boat,wl=wsAt(b.x,b.z);let best=null;
  for(let r=1.7;r<=4.6&&!best;r+=0.6)for(let i=0;i<16&&!best;i++){const a=i/16*TAU,x=b.x+Math.cos(a)*r,z=b.z+Math.sin(a)*r,g=getH(x,z),ps=playerSurface(x,z,wl+2.2),s=Math.max(g,ps);if(s>wl+0.08&&s<wl+2.1&&(ps>g||slopeAt(x,z)<1.6))best={x,z,s}}
  if(!best){toast('Row up to a shore or a pier to get out.');return}
  player.boat=null;addPiece('boat',b.x,wl-0.14,b.z,b.ry);player.x=best.x;player.z=best.z;player.y=best.s;player.vy=0;sfx('step',best.x,best.s,best.z)}
-function boatDrive(dt,mx,mz){const b=player.boat,p=player,thr=-mz;b.v+=((thr>0?5.4:thr<0?-2:0)-b.v)*Math.min(1,dt*1.3);
+function boatDrive(dt,mx,mz){const b=player.boat,p=player,thr=-mz;b.v+=((thr>0?5.4*(1+0.3*(p.boatLv||0)):thr<0?-2:0)-b.v)*Math.min(1,dt*1.3);
  {const da=Math.atan2(Math.sin(p.yaw-b.ry),Math.cos(p.yaw-b.ry));b.ry+=clamp(da,-1,1)*dt*1.7*Math.min(1,Math.abs(b.v)/2.5+(thr?0.8:0.25))}
  const fx=-Math.sin(b.ry),fz=-Math.cos(b.ry),ok=(x,z)=>isWaterAt(x,z)&&wsAt(x,z)-getH(x,z)>0.4&&playerSurface(x,z,wsAt(x,z)+2.4)<wsAt(x,z)+0.2;
  const nx=b.x+fx*b.v*dt,nz=b.z+fz*b.v*dt,sg=b.v<0?-1:1;if(ok(nx,nz)&&ok(nx+fx*1.5*sg,nz+fz*1.5*sg)){b.x=nx;b.z=nz}else b.v*=-0.15;
@@ -814,8 +867,8 @@ function newGame(){const l0=lakes[0];let sp=null;for(let a=0;a<96&&!sp;a++){cons
   sp={x:P.shore.x+3,z:P.shore.z+2};clearTrees(sp.x,sp.z,5);player.x=sp.x;player.z=sp.z;player.y=getH(sp.x,sp.z);player.spawn={x:sp.x,z:sp.z};player.yaw=0}
  SEASON=seasonOf(totalT);
  player.inv=Array(16).fill(null);player.armor={helm:null,chest:null,legs:null,boots:null};
- player.rep={};player.qDone=0;qid=1;for(const v of villages)requestsDaily(v);
- for(const[id,n,d]of[['rod_0',1],['bucket',1,{cap:3}],['p_stand',1],['seed_wheat',4],['seed_carrot',4]])if(IT[id]&&n)addItem(id,n,d);addItem('berries',6);addItem('p_campfire',1);
+ player.rep={};player.qDone=0;player.flog={};player.perks={};player.gifts={};player.boatLv=0;player.bed=null;{const hm=villagePlan().mine;if(hm)player.spawn={x:hm.hx,z:hm.hz}}qid=1;for(const v of villages)requestsDaily(v);
+ for(const[id,n,d]of[['rod_0',1],['bucket',1,{cap:3}],['p_stand',1],['seed_wheat',4],['seed_carrot',4]])if(IT[id]&&n)addItem(id,n,d);addItem('berries',6);addItem('bait_worm',6);addItem('p_campfire',1);
  begin()}
 function begin(){buildCliffs();drawMapBase();buildHotbar();updHotbar();camera.position.set(player.x,player.y+1.65,player.z);camera.rotation.set(player.pitch,player.yaw,0);wasNight=isNight();
  audioInit();musicStop(2.5);$('title').hidden=true;$('tsettings').hidden=true;running=true;firstFrames=60;document.body.classList.add('playing');requestLock();sfx('cast')}

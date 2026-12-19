@@ -52,6 +52,8 @@ button.pri{background:var(--pur2);border-color:var(--pur)}button:disabled{opacit
 .sub .track{height:6px}
 #vig{inset:0;background:radial-gradient(ellipse at center,transparent 55%,#c0101080);opacity:0;transition:opacity .2s}
 #fishui{left:50%;top:62%;transform:translateX(-50%);width:260px;text-align:center;font-weight:600;font-size:13px}
+b.fnew{color:#ffd84a;font-weight:700;margin-left:6px}
+.jfish{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.jfish>div{background:#ffffff12;border-radius:8px;padding:8px 10px;font-size:14px}.jfish>div.no{opacity:.55}.jfish b{display:block;font-size:15px}.jfish i{font-style:normal;color:#ffd84a;font-size:12px;margin-left:6px}
 #fishui .track{height:10px;margin:4px 0}
 #labels{inset:0;overflow:hidden}
 .lbl{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:600 13px Rubik;background:#000b;padding:2px 7px;border-radius:4px;text-shadow:none}
@@ -64,7 +66,7 @@ button.pri{background:var(--pur2);border-color:var(--pur)}button:disabled{opacit
 <div class="hud" id="labels"></div>
 <div class="hud" id="cross"></div>
 <div class="hud" id="prompt"></div>
-<div class="hud" id="fishui" hidden><div class="track" style="height:12px"><i id="ften" style="background:#e5484d"></i></div><div class="track" style="height:12px;margin-top:6px"><i id="fprog" style="background:#a77bff"></i></div></div>
+<div class="hud" id="fishui" hidden><div id="fbait" style="margin-bottom:4px;text-shadow:0 1px 2px #000"></div><div class="track" style="height:12px"><i id="ften" style="background:#e5484d"></i></div><div class="track" style="height:12px;margin-top:6px"><i id="fprog" style="background:#a77bff"></i></div></div>
 <div class="hud" id="vig2"></div><div class="hud" id="vig"></div>
 <div class="hud" id="bottom">
  <div id="bucket"></div>

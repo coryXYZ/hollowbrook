@@ -8,15 +8,29 @@ let qid=1;
 const REPN=[[0,'Stranger','#cccccc'],[10,'Acquaintance','#d8e8a0'],[30,'Friendly','#b8f0a0'],[55,'Friend','#7aff9a'],[80,'Close friend','#ffd84a']];
 const npcRep=n=>(n&&n.rep)||0;
 function npcRepLabel(n){const r=npcRep(n);let o=REPN[0];for(const e of REPN)if(r>=e[0])o=e;return o}
-function addNpcRep(n,d){if(!n)return;const b=npcRepLabel(n)[1];n.rep=clamp(npcRep(n)+d,0,100);const a=npcRepLabel(n)[1];if(a!==b&&d>0){toast(n.name+' now thinks of you as '+(a==='Acquaintance'?'an acquaintance':a==='Friendly'?'friendly':'a '+a.toLowerCase())+'.');sfx('coin')}}
+function addNpcRep(n,d){if(!n)return;const b=npcRepLabel(n)[1];n.rep=clamp(npcRep(n)+d,0,100);const a=npcRepLabel(n)[1];if(a!==b&&d>0){toast(n.name+' now thinks of you as '+(a==='Acquaintance'?'an acquaintance':a==='Friendly'?'friendly':'a '+a.toLowerCase())+'.');sfx('coin');friendReward(n,a)}}
+// what friendship brings: a small present when someone warms to you, something that fits their trade when they call you a friend,
+// and a keepsake from the first person who becomes a close friend
+const FPERK={Fishmonger:'Friends\' prices at the market stalls',Boatwright:'A fitting that makes your boats faster',Smith:'A better rod, made for you','Old sailor':'What they know about where every fish hides',Fisher:'What they know about where every fish hides',Ferryman:'What they know about where every fish hides'};
+function friendReward(n,lab){const P=player;P.perks=P.perks||{};let msg=null;
+ if(lab==='Friendly'){giveOrDrop('bait_worm',8);msg='Here, I dug these this morning. Put them to good use.'}
+ else if(lab==='Friend'){const r=n.role;
+  if(r==='Fishmonger'&&!P.perks.disc){P.perks.disc=1;msg='From now on you pay what friends pay at the stalls.'}
+  else if(r==='Boatwright'&&(P.boatLv||0)<2){P.boatLv=(P.boatLv||0)+1;msg='I have fitted something to the boats for you. They will fly now.'}
+  else if(r==='Smith'){const t=Math.min(4,Math.max(1,bestRod()+1));giveOrDrop('rod_'+t,1);msg='I made you this rod. Try it on something big.'}
+  else if((r==='Old sailor'||r==='Fisher'||r==='Ferryman')&&!P.perks.lore){P.perks.lore=1;msg='Sit down. I will tell you where every fish in these waters hides. Look in your journal after.'}
+  else{P.gold+=40;giveOrDrop('bait_shrimp',6);msg='Take these, and a little coin. You have been good to us.'}}
+ else if(lab==='Close friend'){if(!P.perks.charm){P.perks.charm=1;giveOrDrop('charm',1);msg='I want you to have this charm. My grandmother swore the big fish came to it.'}else{P.gold+=80;giveOrDrop('bait_glow',4);msg='For everything you have done. Go on, take it.'}}
+ if(msg){n.say=n.name+': '+msg;n.sayT=7;updHotbar()}}
+function nextReward(n){const r=npcRep(n);return r<30?'At Friendly: a little bait':r<55?'At Friend: '+(FPERK[n.role]||'a present and some coin'):r<80?'At Close friend: something special':''}
 const whoOf=(v,q)=>v.people.find(p=>p.name===q.who&&!p.gone)||null;
 const repOf=v=>{let s=0,c=0;for(const p of v.people)if(!p.gone){s+=npcRep(p);c++}return c?s/c:0};
 function repLabel(v){const r=repOf(v);let o=REPN[0];for(const e of REPN)if(r>=e[0])o=e;return o}
 function addRep(v,d){}
 const repMul=v=>repOf(v)/100;// 0..1
 function peopleHTML(v){const ppl=v.people.filter(p=>!p.gone).slice().sort((a,b)=>npcRep(b)-npcRep(a));
- let h='<p class="mute">Everyone here has their own opinion of you. Sell them fish at your stand, especially their favourite, and help with their requests. Friends pay more and reward you better.</p>';
- h+=ppl.map(p=>{const[,lab,col]=npcRepLabel(p),r=npcRep(p),fav=favFish(p);return'<div class="row prow"><span class="nm">'+esc(p.name)+' <span class="mute">'+(p.role||JOBN[p.job]||p.job)+(v.elder&&v.elder.id===p.id?' · elder':'')+'</span><br><span class="mute">Favourite fish: '+(r>=10&&fav?esc(fav):'not known yet')+'</span></span><span class="prep"><b style="color:'+col+'">'+lab+'</b><div class="bar"><i style="width:'+r+'%"></i></div></span></div>'}).join('');return h}
+ let h='<p class="mute">Everyone here has their own opinion of you. Give them presents (hold one, look at them, press G: one a day each), sell them fish at your stand, and help with their requests. Their favourite fish counts most. Friends give things back.</p>';
+ h+=ppl.map(p=>{const[,lab,col]=npcRepLabel(p),r=npcRep(p),fav=favFish(p);const nr=nextReward(p);return'<div class="row prow"><span class="nm">'+esc(p.name)+' <span class="mute">'+(p.role||JOBN[p.job]||p.job)+(v.elder&&v.elder.id===p.id?' · elder':'')+'</span><br><span class="mute">Favourite fish: '+(r>=10&&fav?esc(fav):'not known yet')+(nr?' · '+nr:'')+'</span></span><span class="prep"><b style="color:'+col+'">'+lab+'</b><div class="bar"><i style="width:'+r+'%"></i></div></span></div>'}).join('');return h}
 const QASK=['{who} wants {n} {what} for {why}.','{who} is asking for {n} {what}. It\'s for {why}.','{who} needs {n} {what} for {why}.'];
 const QWHY={fish:['a family dinner','the tavern','a feast','drying for winter'],dish:['a sick neighbour','the builders\' lunch','a birthday','the elder\'s table'],mat:['a new roof','fence repairs','the workshop','a cart'],crop:['the bakery','seed stock','the market stall','winter stores']};
 function qName(q){if(q.type==='bounty')return ETIER[q.tier].n+(q.n>1?'s':'');return prodName(q.k)}
@@ -46,9 +60,18 @@ const qRow=(v,q,inV)=>{const have=Math.min(q.n,qHave(q)),done=have>=q.n,days=Mat
 function requestsHTML(v){let h='';
  const qs=v.reqs||[];h+='<h3>Requests</h3>'+(qs.length?qs.slice().sort((a,b)=>(b.taken?1:0)-(a.taken?1:0)).map(q=>qRow(v,q,true)).join(''):'<p class="mute">Nobody needs anything right now. New requests are posted each morning.</p>');return h}
 function openJournal(){openPanel('journal');renderJournal()}
-function renderJournal(){const qs=activeQ();let h='<button class="close" data-a="close">Close</button><h2>Journal</h2><p class="mute">Requests you have accepted. Hand them in at the village that asked. Requests completed so far: '+(player.qDone||0)+'.</p>';
- h+=qs.length?qs.map(q=>qRow(villages[q.v],q,false)).join(''):'<p>You have no requests. Visit a village and look at its Requests tab.</p>';
- h+='<h3>People</h3>'+villages.filter(v=>v.people.length).map(v=>peopleHTML(v)).join('');$('pcard').innerHTML=h}
+let jTab='fish';
+function renderJournal(){const qs=activeQ(),P=player,fl=P.flog||{};let h='<button class="close" data-a="close">Close</button><h2>Journal</h2>';
+ h+='<div class="tabs">'+[['fish','Fish'],['req','Requests'],['ppl','People']].map(([k,n])=>'<button data-a="jtab" data-t="'+k+'" class="'+(jTab===k?'on':'')+'">'+n+'</button>').join('')+'</div>';
+ if(jTab==='fish'){const got=FISH.filter(f=>fl[f.n]).length,lore=P.perks&&P.perks.lore;
+  h+='<p class="mute">You have landed <b>'+got+' of '+FISH.length+'</b> kinds of fish.'+(lore?'':' Make friends with the people who fish for a living and they may tell you where the rest hide.')+'</p><div class="jfish">';
+  const order=FISH.slice().sort((a,b)=>(fl[b.n]?1:0)-(fl[a.n]?1:0)||b.r-a.r);
+  for(const f of order){const e=fl[f.n];if(e)h+='<div><b>'+esc(f.n)+'<i>'+FRARE(f)+'</i></b>Caught '+e[0]+' · biggest '+e[1]+' cm<br><span class="mute">'+esc(fishWhere(f))+'</span></div>';
+   else h+='<div class="no"><b>'+(lore?esc(f.n):'Not caught yet')+'<i>'+FRARE(f)+'</i></b><span class="mute">'+(lore?esc(fishWhere(f)):esc(fishWhere(f).split(' · ')[0]))+'</span></div>'}
+  h+='</div>'}
+ else if(jTab==='req'){h+='<p class="mute">Requests you have accepted. Hand them in at the notice board. Completed so far: '+(P.qDone||0)+'.</p>'+(qs.length?qs.map(q=>qRow(villages[q.v],q,false)).join(''):'<p>You have no requests. Look at the notice board on the plaza.</p>')}
+ else h+=villages.filter(v=>v.people.length).map(v=>peopleHTML(v)).join('');
+ $('pcard').innerHTML=h}
 
 // ================= THE LAKE VILLAGE =================
 // One fixed fishing village on stilts over the centre lake. Its layout is generated (always the same way): an uneven plaza, three
@@ -96,8 +119,10 @@ function villagePlan(){if(_vplan)return _vplan;const rnd=RNG(4417),rr2=(a,b)=>a+
  const nav=[];for(const s of walk){const[x,z]=s.split(',').map(Number);if(walk.has(key(x+2,z))&&walk.has(key(x,z+2))&&walk.has(key(x+2,z+2)))nav.push([x+1,z+1])}
  const near=(x,z)=>{let b=nav[0],bd=1e9;for(const n of nav){const d=(n[0]-x)*(n[0]-x)+(n[1]-z)*(n[1]-z);if(d<bd){bd=d;b=n}}return b};
  for(const h of houses){const dc=h.cell(h.door,0);h.home=near(dc[0]-h.jx*2.5,dc[1]-h.jz*2.5)}
+ // one small house near the plaza is the player's own cabin: nobody else lives there
+ let mine=null;{let bd=1e9;for(const h of houses){if(!['hut','cottage','cottage2','fisher','fisher2'].includes(h.kind))continue;const d=Math.hypot(h.home[0],h.home[1]);if(d<bd){bd=d;mine=h}}if(mine){mine.mine=true;mine.beds=0;const dc=mine.cell(mine.door,0);mine.dx=dc[0]-mine.jx;mine.dz=dc[1]-mine.jz;mine.hx=mine.home[0];mine.hz=mine.home[1]}}
  const pois=[];for(let i=0;i<14;i++)pois.push(near(-7+((i*5)%14),-7+((i*9)%14)));for(const A of arms){pois.push(near(A.end[0],A.end[1]),near(A.endc[0],A.endc[1]),near(A.endc[0]+3,A.endc[1]+3))}for(const j of jetties)pois.push(near(j.c[0],j.c[1]));for(const p of[[-1,zs],[-1,zs+4],[20,-1],[-22,-1],[-1,-22],[-1,20]])pois.push(near(p[0],p[1]));for(const h of houses)pois.push(h.home);
- return _vplan={walk,occ,nav,houses,pois,shore,pierZ:zs,arms,jetties}}
+ return _vplan={walk,occ,nav,houses,pois,shore,pierZ:zs,arms,jetties,mine}}
 // ---- footpaths: worn into the ground from the pier's landing, round the lake and off across the island, fading as they go ----
 let _paths=false;
 function computePaths(clear){if(_paths&&!clear)return;_paths=true;PATHG.fill(0);const P=villagePlan(),rnd=RNG(771);
@@ -175,13 +200,13 @@ function villageSpots(){if(_vspots)return _vspots;const P=villagePlan(),S=[],ok=
 const VWOOD=[[1,1,1],[1.16,1.1,0.94],[0.84,0.88,0.92],[0.6,0.54,0.5],[1.12,0.78,0.64],[1.3,1.28,1.12],[0.84,0.96,0.76],[0.74,0.66,0.56],[1.05,0.92,0.7]];let _vwi=0;
 const VTINT=/^(wall_|window_|doorway_|pillar_|floor_|stairs_|gable|bracket|rail|awning)/;
 function vTwo(h){return h.d===4&&h.w>=3&&(h.kind==='tavern'||h.kind==='hall'||h.kind==='family'||h.kind==='workshop'||h.kind==='family2')}
-function buildVHouse(h,putRaw,rnd){let yo=0;const tone=h.wm==='w'?VWOOD[(_vwi++*4+Math.floor(rnd()*2))%VWOOD.length]:[1,1,1],put0=(t,x,y,z,ry)=>{const p=putRaw(t,x,y,z,ry);if(tone[0]!==1&&VTINT.test(t))p.d.tint=tone;return p};const put=(t,x,y,z,ry)=>put0(t,x,y+yo,z,ry);const two=vTwo(h);const{w,d,ix,iz,jx,jz,cell,kind}=h,W='wall_'+h.wm,WI='window_'+h.wm,DW='doorway_'+h.wm,pk=a=>a[Math.floor(rnd()*a.length)],sh=pk(['shutters','shutters2','shutters',null]),fb=rnd()<0.75;
+function buildVHouse(h,putRaw,rnd){let yo=0;const tone=h.wm==='w'?VWOOD[(_vwi++*4+Math.floor(rnd()*2))%VWOOD.length]:[1,1,1],put0=(t,x,y,z,ry)=>{const p=putRaw(t,x,y,z,ry);if(tone[0]!==1&&VTINT.test(t))p.d.tint=tone;return p};const put=(t,x,y,z,ry)=>put0(t,x,y+yo,z,ry);const two=vTwo(h);const{w,d,ix,iz,jx,jz,cell}=h,kind=h.mine?'cottage':h.kind,W='wall_'+h.wm,WI='window_'+h.wm,DW='doorway_'+h.wm,pk=a=>a[Math.floor(rnd()*a.length)],sh=pk(['shutters','shutters2','shutters',null]),fb=rnd()<0.75;
  const edge=(i,j,ux,uz,t)=>{const c=cell(i,j),ry=Math.atan2(ux,uz),p=put(t,c[0]+ux,VF,c[1]+uz,ry);
   // dress the outside of window walls
   if(t===WI){if(sh)put(sh,c[0]+ux,VF,c[1]+uz,ry);if(fb&&rnd()<0.7)put('fbox',c[0]+ux,VF,c[1]+uz,ry)}return p};
  const open=kind==='boathouse';
  for(let i=0;i<w;i++){if(i===h.door){edge(i,0,-jx,-jz,DW);const c=cell(i,0);if(!open)put('door',c[0]-jx,VF,c[1]-jz,Math.atan2(-jx,-jz));if(!two&&(h.sb||rnd()<0.5))put('awning',c[0]-jx,VF,c[1]-jz,Math.atan2(-jx,-jz));
-    if(kind==='tavern'||kind==='workshop'||kind==='hall')put('sign',c[0]-jx*1.1+ix*0.95,VF,c[1]-jz*1.1+iz*0.95,Math.atan2(-jx,-jz))}
+    if(kind==='tavern'||kind==='workshop'||kind==='hall'||h.mine)put('sign',c[0]-jx*1.1+ix*0.95,VF,c[1]-jz*1.1+iz*0.95,Math.atan2(-jx,-jz))}
   else if(!open||i===0)edge(i,0,-jx,-jz,w===2||(i+h.door)%2?WI:W);
   edge(i,d-1,jx,jz,(i%2===1||w===2)?WI:W)}
  for(let j=0;j<d;j++){edge(0,j,-ix,-iz,j%2||d===2?WI:W);edge(w-1,j,ix,iz,(j+1)%2?WI:W)}
@@ -269,7 +294,9 @@ function villagerLine(n){const role=n.role||'',c=cyc(),rain=weather.cur.rain>0.3
  if(n.st==='act'&&n.near){if(n.act==='fish')L.push('Slow morning. They\'ll come up when the light changes.','I\'ve had a nibble or two. Patience.','Cast where the lilies are. Fish like the shade.');if(n.act==='warm')L.push('Nothing like a fire on the water at dusk.','Pull up. There\'s room.');if(n.act==='tend')L.push('Fresh today! Well, fresh enough.','If you catch more than you can eat, set up a stand. Folk here will buy.');if(n.act==='sit')L.push('I\'m just resting my legs. Lovely view.');if(n.act==='look')L.push('You can see the fish from here when the water\'s still.')}
  if(rain)L.push('Rain brings the fish up. Good for you, bad for my washing.');if(c>HALFDAY-170)L.push('Lanterns will be lit soon. Prettiest time of day.');if(c<HALFDAY*0.25)L.push('Did you see the mist on the lake at dawn?');
  const R2={Fisher:['The big ones sit under the boardwalk. Don\'t tell the others.','Dawn and dusk. Everything else is just waiting.'],'Old sailor':['I rowed that inlet to the sea and back before you were born.','There are caves in the highland cliffs. Strange fish down there.'],Fishmonger:['Bring me something rare and I\'ll make it worth your while.','Everyone here has a favourite fish. Learn them and you\'ll never go hungry.'],Baker:['Bread and smoked fish. That\'s all a body needs.'],Herbalist:['The swamp has herbs you won\'t find anywhere else on the island.'],Smith:['A better rod needs better metal. There\'s ore in the caves.','Mind the sparks.'],Innkeeper:['Sit anywhere. The chairs are for sitting.','We keep a bed made up for anyone caught out after dark.'],Cook:['Smoked fish keeps for days. Raw fish does not, as you\'ll learn.'],Boatwright:['The boats are for everyone. Just tie them up after.','Row with your eyes: look where you want her to go.'],Ferryman:['The inlet\'s the easy way to the sea. Follow it west of north... or was it east.'],Elder:['The notice board on the plaza has work for willing hands.','This village has stood on these stilts longer than anyone remembers.'],Clerk:['I keep the notice board. People do ask for odd things.'],Weaver:['I mend the flags when the wind tears them.'],'Net-mender':['A net is mostly holes. The trick is keeping them the right size.'],Carpenter:['Every board on these walks, I\'ve replaced at least once.']}[role]||[];
- for(const s of R2)L.push(s,s);L.push('Fine day on the water.','Take a boat out if you like.','Have a look at the notice board if you want work.');return L[Math.floor(R()*L.length)]}
+ for(const s of R2)L.push(s,s);L.push('Fine day on the water.','Take a boat out if you like.','Have a look at the notice board if you want work.','The stalls on the plaza buy fish and sell bait.','Different water, different fish. Have you tried the sea?','Some fish only show themselves in the rain.');return L[Math.floor(R()*L.length)]}
 function settleVillagers(v){const P=villagePlan();const used={};
  for(const h of P.houses)for(let b=0;b<h.beds;b++){const p=makePerson(v.id,h.home[0],h.home[1]);p.hx=h.home[0];p.hz=h.home[1];const rl=VROLES[h.kind]||['Fisher'];let role=rl[b%rl.length];if(role==='Elder'&&used.Elder)role='Clerk';if((role==='Innkeeper'||role==='Smith'||role==='Boatwright')&&used[role])role='Fisher';used[role]=1;p.role=role;p.elder=role==='Elder';
-   p.job=role==='Fisher'||role==='Old sailor'||role==='Ferryman'?'fish':role==='Smith'?'smith':role==='Fishmonger'||role==='Baker'?'trade':'idle';p.st='idle';p.t=rr(0.5,6);p.y=VF;v.people.push(p);npcs.push(p)}}
+   p.job=role==='Fisher'||role==='Old sailor'||role==='Ferryman'?'fish':role==='Smith'?'smith':role==='Fishmonger'||role==='Baker'?'trade':'idle';p.st='idle';p.t=rr(0.5,6);p.y=VF;v.people.push(p);npcs.push(p)}
+ // the stalls always have a fishmonger, and somebody always builds the boats
+ for(const[role,job]of[['Fishmonger','trade'],['Boatwright','idle']])if(!v.people.some(p=>p.role===role)){const c=v.people.filter(p=>['Fisher','Net-mender','Herbalist','Baker'].includes(p.role));const p=c[c.length-1]||v.people[v.people.length-1];if(p){p.role=role;p.job=job}}}
