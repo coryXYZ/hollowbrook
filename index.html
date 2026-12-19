@@ -3645,7 +3645,7 @@ function playerUpdate(dt){const p=player;if(p.cd>0)p.cd-=dt;if(p.drinkCd>0)p.dri
  const frozen=uiOpen||mapOpen;let mx=0,mz=0;if(!frozen){if(keys.KeyW)mz-=1;if(keys.KeyS)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;if(keys.ArrowLeft)p.yaw+=dt*2.2;if(keys.ArrowRight)p.yaw-=dt*2.2;if(keys.ArrowUp)p.pitch=clamp(p.pitch+dt*1.6,-1.5,1.5);if(keys.ArrowDown)p.pitch=clamp(p.pitch-dt*1.6,-1.5,1.5)}
  if(p.sit){if(mx||mz||keys.Space)p.sit=null;else{p.x=p.sit.x;p.z=p.sit.z}}
  if(p.boat){boatDrive(dt,frozen?0:mx,frozen?0:mz);mx=0;mz=0}
- const wl=waterLevel();const hd=heldDef();const deck=inCave?-1e9:BRIDGE.has(cellK(p.x,p.z))?BRIDGE.get(cellK(p.x,p.z)):-1e9,onDeck=deck>-1e8&&p.y>=deck-0.6;p.swim=!onDeck&&groundAt(p.x,p.z)<wl-1.25&&!!isWaterAt(p.x,p.z);const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!(hd&&hd.tool==='shovel');const W=weather.cur;
+ const wl=waterLevel();const hd=heldDef();const deck=inCave?-1e9:BRIDGE.has(cellK(p.x,p.z))?BRIDGE.get(cellK(p.x,p.z)):-1e9,psf=inCave?-1e9:playerSurface(p.x,p.z,p.y),onDeck=(deck>-1e8&&p.y>=deck-0.6)||(psf>-1e8&&psf>groundAt(p.x,p.z)+0.3&&p.y<=psf+0.7);p.swim=!onDeck&&groundAt(p.x,p.z)<wl-1.25&&!!isWaterAt(p.x,p.z);const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!(hd&&hd.tool==='shovel');const W=weather.cur;
  const sp=(p.swim?2.8:sprint&&p.food>5&&p.water>5?8.5:5)*(fishing.st==='reel'?0.35:1)*(inCave?1:1-W.snow*W.wind*0.15);const l=Math.hypot(mx,mz);
  if(l){mx/=l;mz/=l;const s=Math.sin(p.yaw),c=Math.cos(p.yaw);const dx=(mx*c+mz*s)*sp*dt,dz=(-mx*s+mz*c)*sp*dt;let x=p.x+dx,z=p.z+dz;
   if(inCave){const lim=p.y+1.0;if(caveH(x,z)>lim){if(caveH(p.x+dx,p.z)<=lim){z=p.z}else if(caveH(p.x,p.z+dz)<=lim){x=p.x}else{x=p.x;z=p.z}}}
