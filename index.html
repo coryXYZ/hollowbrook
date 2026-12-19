@@ -3130,6 +3130,8 @@ function pickTarget(){camera.getWorldPosition(eye);camera.getWorldDirection(dir)
   if(!wat&&!player.swim){const wl=inCave?CY-0.3:wsAt(x,z);if(y<wl){const wt=isWaterAt(x,z);if(wt)wat={t,x,z,wt,y:wl}}}
   if(y<groundAt(x,z)){if(t<8)ter={t,x,y,z};break}}
  if(player.swim&&!inCave){const wt=isWaterAt(player.x+dir.x*2,player.z+dir.z*2);if(wt)wat={t:2,x:player.x+dir.x*2,z:player.z+dir.z*2,wt,y:wsAt(player.x,player.z)}}
+ // boards, walls and furniture hide the water behind them: no casting or drinking through a floor
+ if(wat&&!player.swim&&!inCave&&((piece&&piece.t<wat.t)||playerSurface(wat.x,wat.z,wat.y+3)>wat.y+0.3))wat=null;
  let crop=-1;if(ter&&!inCave&&ter.t<5){const k=cellK(ter.x,ter.z);if(FARM.has(k))crop=k}
  tgt={obj:best,ter,wat,crop,piece}}
 
@@ -3243,7 +3245,7 @@ function endFish(){fishing.st='none';bobber.visible=false;fishLine.visible=false
 function fishClick(){const f=fishing,p=player;
  if(f.st==='none'){let w=tgt.wat;
   // from a pier or boardwalk you rarely see the water straight down your line of sight, so cast the way you are facing: further out the higher you look
-  if((!w||w.t>17||w.t<2.2)&&!inCave){const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw),eye=p.y+1.65,want=clamp(p.pitch<-0.05?(eye-wsAt(p.x,p.z))/Math.tan(-p.pitch):11,4,14);let best=null;
+  if((!w||w.t>17||w.t<2.2)&&!inCave&&!(tgt.piece&&tgt.piece.t<3.2&&p.pitch<-0.6)){const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw),eye=p.y+1.65,want=clamp(p.pitch<-0.05?(eye-wsAt(p.x,p.z))/Math.tan(-p.pitch):11,4,14);let best=null;
    for(let d=3;d<=15;d+=0.5){const x=p.x+fx*d,z=p.z+fz*d,wt=isWaterAt(x,z);if(!wt)continue;const wl=wsAt(x,z);if(wl-getH(x,z)<0.3||eye-wl>6||eye<wl||playerSurface(x,z,wl+3)>wl+0.3)continue;if(!best||Math.abs(d-want)<Math.abs(best.t-want))best={t:d,x,z,wt,y:wl}}
    if(best)w=best}
   if(!w||w.t>17){toast('Face the water to cast your line.');p.cd=0.4;return}if(w.t<2.2){toast('Aim a little further out.');return}
