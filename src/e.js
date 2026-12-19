@@ -753,7 +753,7 @@ const lblPool=[];let lblUsed=0;const _lp=new THREE.Vector3();
 function lbl(x,y,z,text,cls){_lp.set(x-eye.x,y-eye.y,z-eye.z);if(_lp.dot(dir)<0.5)return;_v.set(x,y,z).project(camera);if(Math.abs(_v.x)>1.1||Math.abs(_v.y)>1.1)return;
  let el=lblPool[lblUsed];if(!el){el=document.createElement('div');$('labels').appendChild(el);lblPool.push(el)}lblUsed++;const c='lbl '+(cls||'');if(el.className!==c)el.className=c;if(el.textContent!==text)el.textContent=text;el.style.display='';el.style.left=((_v.x+1)/2*innerWidth)+'px';el.style.top=((1-_v.y)/2*innerHeight)+'px'}
 function drawLabels(){lblUsed=0;camera.getWorldPosition(eye);camera.getWorldDirection(dir);
- if(!inCave){for(const v of villages){const d=Math.hypot(v.x-player.x,v.z-player.z);if(d<150&&d>6)lbl(v.x,getH(v.x,v.z)+7,v.z,v.name,'v')}
+ if(!inCave){for(const v of villages){const d=Math.hypot(v.x-player.x,v.z-player.z);}
   {const hm=villagePlan().mine;if(hm&&villages.length){const d=Math.hypot(hm.dx-player.x,hm.dz-player.z);if(d<34&&d>2.5)lbl(hm.dx,VF+3.3,hm.dz,'Your cabin','v')}}
   for(const n of npcs)if(n.sayT>0&&!n.hidden&&Math.hypot(n.x-player.x,n.z-player.z)<30)lbl(n.x,n.y+2.4,n.z,n.say,'')}
  for(const f of floats)lbl(f.x,f.y,f.z,f.text,f.cls);
