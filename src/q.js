@@ -174,7 +174,8 @@ function villageSpots(){if(_vspots)return _vspots;const P=villagePlan(),S=[],ok=
  return _vspots=S}
 const VWOOD=[[1,1,1],[1.16,1.1,0.94],[0.84,0.88,0.92],[0.6,0.54,0.5],[1.12,0.78,0.64],[1.3,1.28,1.12],[0.84,0.96,0.76],[0.74,0.66,0.56],[1.05,0.92,0.7]];let _vwi=0;
 const VTINT=/^(wall_|window_|doorway_|pillar_|floor_|stairs_|gable|bracket|rail|awning)/;
-function buildVHouse(h,putRaw,rnd){let yo=0;const tone=h.wm==='w'?VWOOD[(_vwi++*4+Math.floor(rnd()*2))%VWOOD.length]:[1,1,1],put0=(t,x,y,z,ry)=>{const p=putRaw(t,x,y,z,ry);if(tone[0]!==1&&VTINT.test(t))p.d.tint=tone;return p};const put=(t,x,y,z,ry)=>put0(t,x,y+yo,z,ry);const two=h.d===4&&h.w>=3&&(h.kind==='tavern'||h.kind==='hall'||h.kind==='family'||h.kind==='workshop'||h.kind==='family2');const{w,d,ix,iz,jx,jz,cell,kind}=h,W='wall_'+h.wm,WI='window_'+h.wm,DW='doorway_'+h.wm,pk=a=>a[Math.floor(rnd()*a.length)],sh=pk(['shutters','shutters2','shutters',null]),fb=rnd()<0.75;
+function vTwo(h){return h.d===4&&h.w>=3&&(h.kind==='tavern'||h.kind==='hall'||h.kind==='family'||h.kind==='workshop'||h.kind==='family2')}
+function buildVHouse(h,putRaw,rnd){let yo=0;const tone=h.wm==='w'?VWOOD[(_vwi++*4+Math.floor(rnd()*2))%VWOOD.length]:[1,1,1],put0=(t,x,y,z,ry)=>{const p=putRaw(t,x,y,z,ry);if(tone[0]!==1&&VTINT.test(t))p.d.tint=tone;return p};const put=(t,x,y,z,ry)=>put0(t,x,y+yo,z,ry);const two=vTwo(h);const{w,d,ix,iz,jx,jz,cell,kind}=h,W='wall_'+h.wm,WI='window_'+h.wm,DW='doorway_'+h.wm,pk=a=>a[Math.floor(rnd()*a.length)],sh=pk(['shutters','shutters2','shutters',null]),fb=rnd()<0.75;
  const edge=(i,j,ux,uz,t)=>{const c=cell(i,j),ry=Math.atan2(ux,uz),p=put(t,c[0]+ux,VF,c[1]+uz,ry);
   // dress the outside of window walls
   if(t===WI){if(sh)put(sh,c[0]+ux,VF,c[1]+uz,ry);if(fb&&rnd()<0.7)put('fbox',c[0]+ux,VF,c[1]+uz,ry)}return p};
