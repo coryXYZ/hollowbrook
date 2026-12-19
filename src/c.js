@@ -411,7 +411,8 @@ const _niGeo={};
 function villageBatch(ch,st,grp){if(!ch._vb||ch._vbn!==st.length){let n=0;const gs=st.map(p=>{let g=_niGeo[p.t];if(!g){g=pieceGeo(p.t);if(g.index)g=g.toNonIndexed();if(!g.attributes.normal)g.computeVertexNormals();_niGeo[p.t]=g}n+=g.attributes.position.count;return g});
   const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3);let o=0;
   st.forEach((p,i)=>{const g=gs[i],P=g.attributes.position.array,N=g.attributes.normal.array,C=g.attributes.color.array,cs=Math.cos(p.ry),sn=Math.sin(p.ry),m=P.length;
-   for(let k=0;k<m;k+=3){const x=P[k],y=P[k+1],z=P[k+2];pos[o+k]=p.x+x*cs+z*sn;pos[o+k+1]=p.y+y;pos[o+k+2]=p.z-x*sn+z*cs;const a=N[k],b=N[k+2];nor[o+k]=a*cs+b*sn;nor[o+k+1]=N[k+1];nor[o+k+2]=-a*sn+b*cs;col[o+k]=C[k];col[o+k+1]=C[k+1];col[o+k+2]=C[k+2]}o+=m});
+   const tn=p.d&&p.d.tint,tr=tn?tn[0]:1,tg=tn?tn[1]:1,tb=tn?tn[2]:1;
+   for(let k=0;k<m;k+=3){const x=P[k],y=P[k+1],z=P[k+2];pos[o+k]=p.x+x*cs+z*sn;pos[o+k+1]=p.y+y;pos[o+k+2]=p.z-x*sn+z*cs;const a=N[k],b=N[k+2];nor[o+k]=a*cs+b*sn;nor[o+k+1]=N[k+1];nor[o+k+2]=-a*sn+b*cs;col[o+k]=Math.min(1,C[k]*tr);col[o+k+1]=Math.min(1,C[k+1]*tg);col[o+k+2]=Math.min(1,C[k+2]*tb)}o+=m});
   const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(pos,3));bg.setAttribute('normal',new THREE.BufferAttribute(nor,3));bg.setAttribute('color',new THREE.BufferAttribute(col,3));bg.computeBoundingSphere();if(ch._vb)ch._vb.dispose();ch._vb=bg;ch._vbn=st.length}
  const m=new THREE.Mesh(ch._vb,MP);m.castShadow=true;m.receiveShadow=true;m.userData.keepGeo=true;grp.add(m);
  for(const p of st){const P=PIECES[p.t];if(P.flame){const f=new THREE.Mesh(flameG,flameMat);const cs=Math.cos(p.ry),sn=Math.sin(p.ry);f.position.set(p.x+P.flame[0]*cs+P.flame[2]*sn,p.y+P.flame[1],p.z-P.flame[0]*sn+P.flame[2]*cs);f.scale.setScalar(P.flame[3]);grp.add(f)}}}

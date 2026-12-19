@@ -115,7 +115,7 @@ function computePaths(clear){if(_paths&&!clear)return;_paths=true;PATHG.fill(0);
 function villageDecks(){computePaths(false);const P=villagePlan();for(const n of P.nav){const k=cellK(n[0],n[1]);BRIDGE.set(k,VF);if(OCC[k]===7)OCC[k]=0}}
 function buildLakeVillage(v){const P=villagePlan(),rnd=RNG(9031),pk=a=>a[Math.floor(rnd()*a.length)],put=(t,x,y,z,ry)=>{const p=addPiece(t,x,y,z,ry||0);p.d=Object.assign(p.d||{},{vil:1});return p};
  const floors=new Set(P.walk);for(const s of P.occ)floors.add(s);const has=(x,z)=>floors.has(x+','+z),hw=(x,z)=>P.walk.has(x+','+z);
- let n=0;for(const s of floors){const[x,z]=s.split(',').map(Number);put('floor_w',x,VD,z,((x+z)/2)%2?Math.PI/2:0);
+ _vwi=0;let n=0;for(const s of floors){const[x,z]=s.split(',').map(Number);const fp=put('floor_w',x,VD,z,((x+z)/2)%2?Math.PI/2:0);{const u=rnd(),v=0.7+u*0.42;fp.d.tint=u<0.2?[v*0.9,v*0.94,v]:[v,v,v*0.97]}
   // stilts under the boards
   if((x/2+z/2)%3===0||!has(x+2,z)&&!has(x,z+2))put('stilt',x+0.8,VD-5.92,z+0.8,n++)}
  for(const h of P.houses)buildVHouse(h,put,rnd);
@@ -160,7 +160,9 @@ function villageSpots(){if(_vspots)return _vspots;const P=villagePlan(),S=[],ok=
  const rnd=RNG(5521);for(const n of P.nav){if(rnd()>0.12)continue;for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]])if(!ok(n[0]+2*dx,n[1]+2*dz)&&!P.occ.has((n[0]+dx*3-1)+','+(n[1]+dz*3-1))&&!P.occ.has((n[0]+dx*3+1)+','+(n[1]+dz*3+1))&&!P.occ.has((n[0]+dx*3+1)+','+(n[1]+dz*3-1))&&!P.occ.has((n[0]+dx*3-1)+','+(n[1]+dz*3+1))){add(n[0]+dx*0.55,n[1]+dz*0.55,Math.atan2(dx,dz),'look',1);break}}
  for(const h of P.houses){const dc=h.cell(h.door,0);if(h.kind==='workshop')add(h.home[0],h.home[1],Math.atan2(h.jx,h.jz),'forge',6);else if(h.kind==='tavern'||h.kind==='hall')add(h.home[0],h.home[1],Math.atan2(-h.jx,-h.jz),'sweep',3)}
  return _vspots=S}
-function buildVHouse(h,put0,rnd){let yo=0;const put=(t,x,y,z,ry)=>put0(t,x,y+yo,z,ry);const two=h.d===4&&h.w>=3&&(h.kind==='tavern'||h.kind==='hall'||h.kind==='family'||h.kind==='workshop'||h.kind==='family2');const{w,d,ix,iz,jx,jz,cell,kind}=h,W='wall_'+h.wm,WI='window_'+h.wm,DW='doorway_'+h.wm,pk=a=>a[Math.floor(rnd()*a.length)],sh=pk(['shutters','shutters2','shutters',null]),fb=rnd()<0.75;
+const VWOOD=[[1,1,1],[1.16,1.1,0.94],[0.84,0.88,0.92],[0.6,0.54,0.5],[1.12,0.78,0.64],[1.3,1.28,1.12],[0.84,0.96,0.76],[0.74,0.66,0.56],[1.05,0.92,0.7]];let _vwi=0;
+const VTINT=/^(wall_|window_|doorway_|pillar_|floor_|stairs_|gable|bracket|rail|awning)/;
+function buildVHouse(h,putRaw,rnd){let yo=0;const tone=h.wm==='w'?VWOOD[(_vwi++*4+Math.floor(rnd()*2))%VWOOD.length]:[1,1,1],put0=(t,x,y,z,ry)=>{const p=putRaw(t,x,y,z,ry);if(tone[0]!==1&&VTINT.test(t))p.d.tint=tone;return p};const put=(t,x,y,z,ry)=>put0(t,x,y+yo,z,ry);const two=h.d===4&&h.w>=3&&(h.kind==='tavern'||h.kind==='hall'||h.kind==='family'||h.kind==='workshop'||h.kind==='family2');const{w,d,ix,iz,jx,jz,cell,kind}=h,W='wall_'+h.wm,WI='window_'+h.wm,DW='doorway_'+h.wm,pk=a=>a[Math.floor(rnd()*a.length)],sh=pk(['shutters','shutters2','shutters',null]),fb=rnd()<0.75;
  const edge=(i,j,ux,uz,t)=>{const c=cell(i,j),ry=Math.atan2(ux,uz),p=put(t,c[0]+ux,VF,c[1]+uz,ry);
   // dress the outside of window walls
   if(t===WI){if(sh)put(sh,c[0]+ux,VF,c[1]+uz,ry);if(fb&&rnd()<0.7)put('fbox',c[0]+ux,VF,c[1]+uz,ry)}return p};
@@ -176,28 +178,34 @@ function buildVHouse(h,put0,rnd){let yo=0;const put=(t,x,y,z,ry)=>put0(t,x,y+yo,
  const c0=cell(0,0),cx=c0[0]+ix*(w-1)+jx*(d-1),cz=c0[1]+iz*(w-1)+jz*(d-1),b0=Math.atan2(jx,jz),HP=Math.PI/2,B=d-1,R=w-1;
  if(two){// upper storey: one cell deeper than the ground floor, jutting out over the walk on brackets (or on posts where there is a porch)
   const U=2.6,front=Math.atan2(-jx,-jz);
-  for(let i=0;i<w;i++)for(let j=-1;j<d;j++){if(j===B&&i<2)continue;const c=cell(i,j);put0('floor_w',c[0],VD+U,c[1],(i+j)%2?HP:0)}
+  // the stairs run up the left-hand wall from just inside the front, so the stairwell is the two middle cells along that wall
+  for(let i=0;i<w;i++)for(let j=-1;j<d;j++){if(i===0&&(j===1||j===2))continue;const c=cell(i,j);put0('floor_w',c[0],VD+U,c[1],(i+j)%2?HP:0)}
   yo=U;
   for(let i=0;i<w;i++){edge(i,-1,-jx,-jz,i%2?W:WI);edge(i,B,jx,jz,i%2?WI:W)}
-  for(let j=-1;j<d;j++){edge(0,j,-ix,-iz,(j+1)%2?WI:W);edge(R,j,ix,iz,j%2?WI:W)}
+  for(let j=-1;j<d;j++){edge(0,j,-ix,-iz,j===0||j===B?WI:W);edge(R,j,ix,iz,j%2?WI:W)}
   for(const[a,bq]of[[-1,-1],[1,-1],[-1,1],[1,1]]){const c=cell(a<0?0:R,bq<0?-1:B);put('pillar_w',c[0]+a*ix+bq*jx,VF,c[1]+a*iz+bq*jz,0)}
-  // rail round the stairwell
-  for(let i=0;i<2;i++){const c=cell(i,B);put('rail',c[0]-jx*0.95,VF,c[1]-jz*0.95,front)}
+  // rail round the stairwell: along its open side and across its front end; the top of the stairs is left open
+  for(const j of[1,2]){const c=cell(0,j);put('rail',c[0]+ix*0.95,VF,c[1]+iz*0.95,Math.atan2(ix,iz))}
+  {const c=cell(0,1);put('rail',c[0]-jx*0.95,VF,c[1]-jz*0.95,front)}
   yo=0;
   // what holds the overhang up
   for(let i=0;i<=w;i++){const c=cell(Math.min(i,R),0),ex=c[0]+(i>R?ix:-ix)-jx,ez=c[1]+(i>R?iz:-iz)-jz;if(h.sb&&(i===0||i===w))put('pillar_w',ex-jx*2,VF,ez-jz*2,0);else if(!h.sb||i%2===0)put('bracket',ex,VF+U-0.12,ez,front)}
-  // stairs up along the back wall
-  {const c=cell(0,B),c2=cell(1,B),sr=Math.atan2(ix,iz);put('stairs_w',c[0],VF,c[1],sr);put('stairs_w',c2[0],VF+1.3,c2[1],sr)}
+  // two flights, bottom step facing the front of the room
+  {const c=cell(0,1),c2=cell(0,2);put('stairs_w',c[0],VF,c[1],b0);put('stairs_w',c2[0],VF+1.3,c2[1],b0)}
   put('vroof_'+h.wm+h.rm+w+(d+1),cx-jx,VF+2*U,cz-jz,Math.atan2(-iz,ix));put('chimney',cx+ix*(w-1.3)-jx,VF+2*U+2.9,cz+iz*(w-1.3)-jz,0);
   const FL=(yy)=>(t,i,j,di,dj,r)=>{const c=cell(i,j);return put0(t,c[0]+ix*di+jx*dj,VF+yy,c[1]+iz*di+jz*dj,b0+(r||0))},G1=FL(0),G2=FL(U);
-  G1('torch',R,0,0.75,-0.75,0);G1('rug',h.door,0,0,0.35,0);G2('torch',R,-1,0.75,-0.75,0);
-  // downstairs is for living and working, upstairs for sleeping
-  const tbl=(G,i,j,di,dj)=>{G('table',i,j,di,dj,0);G('tableset',i,j,di,dj,0);G('chair',i,j,di-1.05,dj,HP);G('chair',i,j,di+1.05,dj,-HP)};
-  G1('furnace',R,2,0.35,0.2,-HP);G1('firewood',R,1,0.5,0.5,-HP);G1('shelf',R,B,0.76,0,-HP);G1('barrel',2,B,-0.3,0.55,0);G1('crate',2,B,0.5,0.5,0.3);G1('chest',0,1,-0.55,0.3,HP);
-  if(kind==='workshop'){G1('bench',0,2,-0.4,0,HP);G1('anvil',1,1,0.6,0.2,0);G1('crate',0,0,-0.5,0.3,0.2);G1('barrel',R,0,0.5,0,0)}
-  else{tbl(G1,Math.min(2,R),1,0,0);if(kind==='tavern'||kind==='hall'){tbl(G1,0,0,0.5,0.6);if(w>3)tbl(G1,R,0,-0.3,0.5);G1('barrel',0,2,-0.55,0,0);G1('barrel',0,2,-0.5,-0.9,0)}else{G1('chair',0,0,0.2,0.5,HP);G1('pot2',0,0,-0.5,-0.4,0)}}
-  for(let i=2;i<w;i++){G2('bed',i,B,i%2?0.35:-0.35,-0.1,Math.PI);if(i===2)G2('nightstand',i,B,0.55,0.55,Math.PI)}
-  G2('bed',0,-1,-0.35,0.1,0);if(w>3)G2('bed',R,-1,0.35,0.1,0);G2('chest',0,1,-0.55,0,HP);G2('rug',Math.min(2,R),1,0,0,HP);G2('shelf',R,1,0.76,0,-HP);G2('chair',R,0,0.3,0.3,-HP);G2('pot1',1,-1,0,-0.6,0);  return}
+  // Downstairs: everything stands against the right-hand and back walls. The left-hand column (foot of the stairs, the flights,
+  // the space under the landing) and the way from the door to the stairs are kept clear.
+  G1('torch',R,0,0.75,-0.75,0);G1('rug',h.door,0,0,0.35,0);
+  G1('table',R,0,0.3,0.15,HP);G1('tableset',R,0,0.3,0.15,HP);G1('chair',R,0,-0.5,0.15,HP);
+  G1('firewood',R,1,0.55,0.1,-HP);G1('furnace',R,2,0.35,0,-HP);G1('shelf',R,B,0.76,-0.1,-HP);
+  if(kind==='workshop'){G1('bench',1,B,0.2,0.5,Math.PI);G1('anvil',1,2,0.5,0,0);if(R>1)G1('crate',2,B,0.2,0.55,0.2)}
+  else{G1('chest',1,B,0.1,0.6,Math.PI);G1('barrel',Math.min(2,R),B,R>2?0:-0.55,0.55,0);if(R>2){G1('crate',R-1,B,0.4,0.55,0.3);G1('table',2,2,0,-0.2,0);G1('tableset',2,2,0,-0.2,0);G1('chair',2,2,0,0.55,0);G1('chair',2,2,0,-0.95,Math.PI)}}
+  // Upstairs: beds stand along the front wall under the overhang, well away from the top of the stairs at the back left
+  G2('torch',R,-1,0.75,-0.75,0);
+  G2('bed',R,-1,0.35,0.05,0);G2('nightstand',R,-1,-0.6,-0.55,0);if(R>=2){G2('bed',R-1,-1,0.1,0.05,0);if(R>=4)G2('bed',R-3,-1,0.35,0.05,0)}
+  G2('chest',R,1,0.55,0,-HP);G2('shelf',R,2,0.76,0,-HP);G2('rug',Math.max(1,R-1),1,0.3,0,HP);G2('pot1',R,B,0.6,0.6,0);if(R>=3){G2('table',R-1,B,0.2,0.4,0);G2('chair',R-1,B,0.2,-0.4,Math.PI)}
+  return}
  put('vroof_'+h.wm+h.rm+w+d,cx,VF+2.6,cz,Math.atan2(-iz,ix));
  if(d===4&&kind!=='boathouse')put('chimney',cx+ix*(w-1.3),VF+2.6+2.45,cz+iz*(w-1.3),0);
  // furniture: positions are (cell i, cell j, offset along the house, offset toward the back, turn)
