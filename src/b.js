@@ -12,7 +12,7 @@ function noise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf
 function hash3(x,z,s){let h=Math.imul((x|0)^0x27d4eb2d,374761393)^Math.imul(((z|0)+(s|0)*668265263)|0,1274126177);h=Math.imul(h^h>>>13,1103515245);return((h^h>>>16)>>>0)/4294967296}
 
 // time: 10 min day + 10 min night, 1.5 h seasons
-const DAYLEN=1200,HALFDAY=600,SEASONLEN=5400;
+const DAYLEN=1200,HALFDAY=600,SEASONLEN=2400;
 let totalT=30,SEASON=0,timeScale=1,inCave=false,running=false,paused=false;
 const cyc=()=>totalT%DAYLEN;
 const isNight=()=>cyc()>=HALFDAY;

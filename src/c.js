@@ -525,7 +525,7 @@ const mkWTex=n=>{const dd=new Uint8Array(n*n*4),t=new THREE.DataTexture(dd,n,n,T
  const ld=new Uint8Array(n*n*4),l=new THREE.DataTexture(ld,n,n,THREE.RGBAFormat);return{n,dd,t,ld,l,lv:new Float32Array(n*n),tmp:new Float32Array(n*n),px:new Uint8Array(n*n),near:null}};
 const wtA=mkWTex(DTN),wtB=mkWTex(DTN2);
 const wShare={uTime:{value:0},uAmp:{value:1},uRes:{value:new THREE.Vector2(1,1)},tRefr:{value:null},tRefl:{value:null},uRefrOn:{value:0},uReflOn:{value:0},uReflMat:{value:new THREE.Matrix4()},
- uDeep:{value:new THREE.Color(0x2f7fb8)},uShal:{value:new THREE.Color(0x5fc8c0)},uSunDir:{value:new THREE.Vector3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uSkyCol:{value:new THREE.Color(0xbfe3ff)},uP:detU.uP};
+ uDeep:{value:new THREE.Color(0x2f7fb8)},uShal:{value:new THREE.Color(0x5fc8c0)},uIce:{value:0},uSunDir:{value:new THREE.Vector3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uSkyCol:{value:new THREE.Color(0xbfe3ff)},uP:detU.uP};
 const mkWU=(T,sz,hole,geo)=>Object.assign({},THREE.UniformsUtils.clone(THREE.UniformsLib.fog),wShare,{uDepth:{value:T.t},uLvl:{value:T.l},uO:{value:new THREE.Vector2()},uSz:{value:sz},uTN:{value:T.n},uHole:{value:hole},uHO:{value:new THREE.Vector2()},uGeo:{value:geo}});
 const waterU=mkWU(wtA,WSZ,0,1),waterU2=mkWU(wtB,WSZ2,WSZ/2-0.2,0);
 const W_WAVES=`
@@ -573,7 +573,7 @@ void main(){vec3 wp=(modelMatrix*vec4(position,1.0)).xyz;vFl=wp.xz;vec2 uv=(wp.x
  vWP=wp;vec4 mvPosition=viewMatrix*vec4(wp,1.0);gl_Position=projectionMatrix*mvPosition;
  #include <fog_vertex>
 }`;
-const W_FS=`uniform sampler2D uDepth;uniform sampler2D uLvl;uniform vec2 uO;uniform float uSz;uniform float uTN;uniform float uHole;uniform vec2 uHO;
+const W_FS=`uniform float uIce;uniform sampler2D uDepth;uniform sampler2D uLvl;uniform vec2 uO;uniform float uSz;uniform float uTN;uniform float uHole;uniform vec2 uHO;
 varying vec3 vWP;varying vec2 vFl;varying vec4 vRC;
 #include <fog_pars_fragment>
 `+W_SHADE+`
@@ -589,7 +589,14 @@ void main(){vec2 duv=(vFl-uO)/uSz+0.5+0.5/uTN;vec4 dq=texture2D(uDepth,duv);if(d
  if(texture2D(uLvl,duv).b>0.5){float nzs=sin(vFl.x*0.11)*sin(vFl.y*0.09)*3.0;float ph=depth*5.5+uTime*1.1+nzs;float crest=pow(max(0.0,sin(ph)),7.0);
   float surf=crest*smoothstep(1.7,0.2,depth)*(0.5+0.5*vn(vFl*0.9+vec2(uTime*0.3,0.0)))+(1.0-smoothstep(0.0,0.22,depth))*(0.35+0.3*sin(uTime*0.9+nzs));
   foam=clamp(foam+surf*(1.0-smoothstep(120.0,260.0,distance(vWP.xz,uP.xz))),0.0,1.0);}
- gl_FragColor=shadeWater(vWP,N,depth,vRC,foam);
+ // winter: still water freezes over in the shallows, a ragged shelf of ice round the edge of every lake and pond
+ float iceK=0.0;if(uIce>0.01&&texture2D(uLvl,duv).b<0.5){float ragged=(vn(vFl*0.32)-0.5)*0.5+(vn(vFl*1.7)-0.5)*0.14;iceK=uIce*(1.0-smoothstep(1.4,1.7,depth+ragged*1.6+(1.0-uIce)*1.2));}
+ N=normalize(mix(N,vec3(0.0,1.0,0.0),iceK));
+ gl_FragColor=shadeWater(vWP,N,depth,vRC,foam*(1.0-iceK));
+ if(iceK>0.0){float cr=1.0-smoothstep(0.0,0.035,abs(vn(vFl*0.9)-0.5))*1.0;float cr2=1.0-smoothstep(0.0,0.02,abs(vn(vFl*2.3+7.0)-0.5));float fr=vn(vFl*4.0);
+  vec3 ice=mix(vec3(0.74,0.86,0.93),vec3(0.95,0.98,1.0),smoothstep(0.5,0.0,depth)*0.6+fr*0.3)+vec3(0.1)*cr*0.5+vec3(0.07)*cr2;
+  vec3 lit=uSkyCol*0.5+uSunCol*(0.25+0.45*max(uSunDir.y,0.0));ice*=clamp(lit,0.12,1.15);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(ice,gl_FragColor.rgb,0.08),iceK);gl_FragColor.a=mix(gl_FragColor.a,0.97,iceK);}
  #include <fog_fragment>
 }`;
 const mkWaveMat=U=>new THREE.ShaderMaterial({uniforms:U,vertexShader:W_VS,fragmentShader:W_FS,fog:true,transparent:true});
@@ -659,7 +666,10 @@ function updSmoke(dt){const n=smokeSrc.length,W=weather.cur,wx=Math.cos(1.1)*(0.
   const life=(totalT*0.16+u.ph*Math.ceil(smokes.length/n))%1,h=life*5.5;s.visible=true;s.position.set(src.x+wx*h*life*1.6+Math.sin(u.j+totalT*0.7)*0.15*h,src.y+h,src.z+wz*h*life*1.6+Math.cos(u.j*2+totalT*0.6)*0.15*h);const sc=0.5+life*2.2;s.scale.set(sc,sc,1);s.material.opacity=Math.min(1,life*6)*(1-life)*0.55*(0.6+0.4*(1-nightK))}}
 function indoorMap(){const N=512,d=new Uint8Array(N*N*4),P=villagePlan();for(const h of P.houses){const two=vTwo(h);for(let i=0;i<h.w;i++)for(let j=two?-1:0;j<h.d;j++){const c=h.cell(i,j),x0=Math.round((c[0]-1+64)*4),z0=Math.round((c[1]-1+64)*4);for(let z=z0;z<z0+8;z++)for(let x=x0;x<x0+8;x++){if(x<0||z<0||x>=N||z>=N)continue;const k=(z*N+x)*4;if(j>=0)d[k]=255;if(two){d[k+1]=255;d[k+2]=255}d[k+3]=255}}}
  const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);t.magFilter=t.minFilter=THREE.NearestFilter;t.needsUpdate=true;lampU.uIn.value=t;lampU.uInOn.value=1}
-function updLights(dt){if(!lampU.uIn.value&&villages.length)indoorMap();flameU.uT.value=totalT;updSmoke(dt);const sunY=wShare.uSunDir.value.y,W=weather.cur,target=inCave?0:clamp(Math.max(isNight()?1:0,1-smooth(-0.02,0.2,sunY),W.dark*0.7),0,1);nightK+=(target-nightK)*Math.min(1,dt*0.8);lampU.uNight.value=nightK;
+const iceAmt=()=>inCave||SEASON!==3?0:smooth(0,0.12,seasonFrac())*(1-smooth(0.9,1,seasonFrac()));
+// thick enough to stand on: frozen shallows of still water
+function iceAt(x,z){if(SEASON!==3||iceAmt()<0.6)return false;const k=vK(x,z);if(WT[k]!==1||SEA[k])return false;const d=WS[k]-getH(x,z);return d>0.03&&d<1.45}
+function updLights(dt){wShare.uIce.value=iceAmt();if(!lampU.uIn.value&&villages.length)indoorMap();flameU.uT.value=totalT;updSmoke(dt);const sunY=wShare.uSunDir.value.y,W=weather.cur,target=inCave?0:clamp(Math.max(isNight()?1:0,1-smooth(-0.02,0.2,sunY),W.dark*0.7),0,1);nightK+=(target-nightK)*Math.min(1,dt*0.8);lampU.uNight.value=nightK;
  if(lampDirty){lampDirty=false;lampList.length=0;smokeSrc.length=0;for(const ch of chunks)for(const p of ch.pieces||[]){const P=PIECES[p.t];if(p.t==='chimney')smokeSrc.push({x:p.x,y:p.y+2.1,z:p.z});if(!P.flame||!(p.t==='torch'||p.t==='lamp'||p.t==='brazier'||(p.d&&p.d.fuel>0)))continue;const cs=Math.cos(p.ry),sn=Math.sin(p.ry);lampList.push({x:p.x+P.flame[0]*cs+P.flame[2]*sn,y:p.y+P.flame[1]+0.15,z:p.z-P.flame[0]*sn+P.flame[2]*cs,r:p.t==='brazier'?4.4:p.t==='lamp'?3.2:p.t==='torch'?4.6:3.4,post:p.t==='lamp',d:0})}}
  const px=player.x,pz=player.z;for(const l of lampList)l.d=(l.x-px)*(l.x-px)+(l.z-pz)*(l.z-pz);lampList.sort((a,b)=>a.d-b.d);
  for(let i=0;i<NLAMP;i++){const l=lampList[i],u=lampU.uL.value[i];if(l&&l.d<70*70)u.set(l.x,l.y,l.z,(l.post?-1:1)*l.r*(0.95+0.05*Math.sin(totalT*9+i*2.1)+0.03*Math.sin(totalT*23+i)));else u.set(0,-999,0,0)}
@@ -681,7 +691,8 @@ const sunTex=(()=>{const N=256,cv2=document.createElement('canvas');cv2.width=cv
   if(r<R0){const mu=Math.sqrt(1-(r/R0)**2),e=Math.pow(1-mu,1.6);I=1;cr=255;cg=252-62*e;cb=238-150*e}else{const rays=1+0.25*Math.pow(Math.abs(Math.cos(a*6)),20)+0.12*Math.pow(Math.abs(Math.cos(a*11+0.5)),30);I=(Math.exp(-(r-R0)*40)*0.7+Math.exp(-(r-R0)*11)*0.12)*rays*smooth(1,0.6,r);cr=255*I;cg=(150+75*I)*I;cb=(60+70*I)*I}
   const o=(j*N+i)*4;img.data[o]=clamp(cr,0,255);img.data[o+1]=clamp(cg,0,255);img.data[o+2]=clamp(cb,0,255);img.data[o+3]=255}
  x.putImageData(img,0,0);return new THREE.CanvasTexture(cv2)})();
-const sunM=new THREE.Sprite(new THREE.SpriteMaterial({map:sunTex,color:0xffffff,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true}));sunM.scale.set(205,205,1);sunM.frustumCulled=false;scene.add(sunM);
+const SUN_SCALE=100;// a test: the sun at a hundred times its size. Set back to 1 for the normal sun.
+const sunM=new THREE.Sprite(new THREE.SpriteMaterial({map:sunTex,color:0xffffff,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true}));sunM.scale.set(205*SUN_SCALE,205*SUN_SCALE,1);sunM.frustumCulled=false;scene.add(sunM);
 const moonM=new THREE.Mesh(new THREE.IcosahedronGeometry(16,1),new THREE.MeshBasicMaterial({color:0xe8ecff,fog:false}));scene.add(moonM);
 // ---- realistic night sky: stars, Milky Way and the Andromeda galaxy ----
 const skyNight={uTime:{value:0},uPR:{value:pixelScale},uN:{value:0}};
@@ -782,7 +793,7 @@ function updateSky(dt){const c=cyc(),day=c<HALFDAY,p=day?c/HALFDAY:(c-HALFDAY)/H
  bounce.intensity=day?(0.16*dl+0.04)*(1-cl*0.5)*(SEASON===3?1.4:1):0.04;
  amb.intensity=0.05+(1-dl)*0.12;
  updateNightSky(dt,cp,clamp(1-dl*1.4,0,1)*(1-cl*0.92)*(1-W.fog*0.9));
- sunM.material.color.setHex(0xffffff).lerp(_t1.setHex(0xff8a4a),warmF*0.9).multiplyScalar(1-cl*0.75);{const s=205*(1+0.2*warmF)*(1+Math.sin(totalT*3.1)*0.012+Math.sin(totalT*7.3)*0.006);sunM.scale.set(s,s,1);sunM.material.rotation+=dt*0.02}
+ sunM.material.color.setHex(0xffffff).lerp(_t1.setHex(0xff8a4a),warmF*0.9).multiplyScalar(1-cl*0.75);{const s=205*SUN_SCALE*(1+0.2*warmF)*(1+Math.sin(totalT*3.1)*0.012+Math.sin(totalT*7.3)*0.006);sunM.scale.set(s,s,1);sunM.material.rotation+=dt*0.02}
  waterMat.color.setHex(!day?0x1c3f66:SEASON===3?0x7ab2d6:0x3e9fd6).lerp(_t1.setHex(0x5f7a8a),cl*0.4);waterU.uDeep.value.copy(waterMat.color).multiplyScalar(0.8);waterU.uShal.value.setHex(SEASON===3?0xa8e2ea:0x6ad8d0).multiplyScalar(day?0.25+0.75*dl:0.22).lerp(_t1.setHex(0x6f8a90),cl*0.3);
  winMat.color.setHex(0x3a4650).lerp(_t1.setHex(0xffc86a),clamp((1-dl)*1.3+W.dark,0,1));
  // clouds
