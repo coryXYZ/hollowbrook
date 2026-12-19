@@ -826,7 +826,7 @@ function collide(x,z){const push=(ox,oz,r)=>{const dx=x-ox,dz=z-oz,d=Math.hypot(
  for(const ch of chunksNear(x,z,3)){for(const t of ch.trees)if(t.alive&&t.g>0.45&&Math.abs(t.x-x)<2&&Math.abs(t.z-z)<2)push(t.x,t.z,0.32*t.s);
   for(const r of ch.rocks)if(r.alive&&Math.abs(r.x-x)<3&&Math.abs(r.z-z)<3)push(r.x,r.z,0.85*r.s);
   for(const b of ch.builds)if(b.type!=='bridge'&&b.type!=='dock'&&Math.abs(b.x-x)<9&&Math.abs(b.z-z)<9)push(b.x,b.z,b.type==='fire'?0.9:b.type==='stand'?1.3:b.rad*0.82)}
- const pp=pushPieces(x,z,player.y);x=pp[0];z=pp[1];
+ const pp=pushPieces(x,z,player.y);x=pp[0];z=pp[1];{const cp=cliffPush(x,z,player.y);x=cp[0];z=cp[1]}
  forCells(x,z,2.5,k=>{if(OCC[k]!==4)return;const f=FENCE.get(k);if(f&&f.built&&!f.gate)push(cellX(k),cellZ(k),0.72)});return[x,z]}
 function animGates(dt){for(const ch of chunks){if(!ch.near)continue;for(const g of ch.near.userData.gates){let near=Math.hypot(player.x-g.x,player.z-g.z)<3;if(!near)for(const n of npcs)if(!n.hidden&&Math.abs(n.x-g.x)<2.6&&Math.abs(n.z-g.z)<2.6){near=true;break}
   g.o=clamp(g.o+(near?dt*3:-dt*1.5),0,1);g.piv.rotation.y=-g.o*1.6}}}

@@ -923,8 +923,11 @@ billMat.customProgramCacheKey=()=>'tree-bill';
 // A sheer rock wall wraps each highland, modelled on jointed grey stone: the face is split into upright pillars of uneven
 // width, each standing a little proud of or behind its neighbours with dark crevices between them, broken by a step or two
 // where a block has sheared away, under a sharp-edged slab of bare rock on top that gives way to grass.
-const cliffMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:0x141618});let cliffMeshes=[];
-function buildCliffs(){for(const m of cliffMeshes){world.remove(m);m.geometry.dispose()}cliffMeshes=[];const S=SEASON,NR=14;
+const cliffMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:0x141618});let cliffMeshes=[];const cliffCols=[];
+// the rock face is solid: you cannot walk into the pillars that stand out from a cliff
+function cliffPush(x,z,y){for(const C of cliffCols){const P=C.P,dx=x-P.x,dz=z-P.z;if(Math.abs(dx)>P.r*2.1||Math.abs(dz)>P.r*2.1)continue;let near=false;for(const cv of caves)if(Math.abs(cv.x-x)<6&&Math.abs(cv.z-z)<6){near=true;break}if(near)continue;
+  const N=C.cols.length,i0=Math.round(((Math.atan2(dz,dx)+TAU)%TAU)/TAU*N);for(let q=-4;q<=4;q++){const c=C.cols[((i0+q)%N+N)%N];if(c.k<0.06||y>c.yT-1.4)continue;const rx=x-c.x,rz=z-c.z,d=rx*c.nx+rz*c.nz,t=Math.abs(rz*c.nx-rx*c.nz);if(t<1&&d<c.foot+0.45&&d>-5){const m=c.foot+0.45-d;x+=c.nx*m;z+=c.nz*m}}}return[x,z]}
+function buildCliffs(){for(const m of cliffMeshes){world.remove(m);m.geometry.dispose()}cliffMeshes=[];cliffCols.length=0;const S=SEASON,NR=14;
  const grass=new THREE.Color(S===3?0xeef2f4:S===2?BGRASS[3][1][1]:BGRASS[3][0][1]),slab=new THREE.Color(S===3?0xc4c8cc:0x5e615c),cc=new THREE.Color(),stain=new THREE.Color(0xa8998a);
  for(const P of plateaus){const N=Math.ceil(TAU*P.r/1.1),cols=[],rnd=RNG(Math.floor(P.s*1000)+3);let arc=0,px=null,pz=null;
   for(let i=0;i<N;i++){const a=i/N*TAU,ca=Math.cos(a),sa=Math.sin(a);let lo=P.r*0.3,hi=P.r*1.9;for(let k=0;k<22;k++){const mid=(lo+hi)/2;if(platEdge(P,P.x+ca*mid,P.z+sa*mid)>0)lo=mid;else hi=mid}
@@ -932,13 +935,13 @@ function buildCliffs(){for(const m of cliffMeshes){world.remove(m);m.geometry.di
    const k=(1-smooth(0.08,0.5,platRamp(P,x,z)))*smooth(2.5,5,yT-yF);cols.push({x,z,ca,sa,yT,yF,k,s:arc})}
   for(let i=0;i<N;i++){const a=cols[(i+N-2)%N],b=cols[(i+2)%N],tx=b.x-a.x,tz=b.z-a.z,l=Math.hypot(tx,tz)||1;let nx=tz/l,nz=-tx/l;if(nx*cols[i].ca+nz*cols[i].sa<0){nx=-nx;nz=-nz}cols[i].nx=nx;cols[i].nz=nz}
   // pillars: runs of 1-4 columns that share an offset, with one or two steps where the upper part sits back
-  for(let i=0;i<N;){const w=rnd()<0.22?1:2+Math.floor(rnd()*5.5),pil={w,off:rnd()*2.8,tilt:(rnd()-0.5)*1.6,bul:rnd()<0.5?rnd()*1.1:0,b0:0.1+rnd()*0.22,s0:(rnd()-0.55)*1.6,b1:0.36+rnd()*0.26,s1:rnd()<0.65?0.35+rnd()*1.2:-rnd()*0.9,b2:0.7+rnd()*0.22,s2:rnd()<0.5?0.3+rnd()*0.9:-rnd()*0.4,tone:0.86+rnd()*0.3,drop:rnd()<0.3?rnd()*0.16:0};for(let j=0;j<w&&i<N;j++,i++){cols[i].p=pil;cols[i].u=w>1?j/(w-1)-0.5:0}}
+  for(let i=0;i<N;){const w=rnd()<0.22?1:2+Math.floor(rnd()*5.5),pil={w,off:rnd()*1.7,tilt:(rnd()-0.5)*1.6,bul:rnd()<0.5?rnd()*1.1:0,b0:0.1+rnd()*0.22,s0:(rnd()-0.55)*1.6,b1:0.36+rnd()*0.26,s1:rnd()<0.65?0.35+rnd()*1.2:-rnd()*0.9,b2:0.7+rnd()*0.22,s2:rnd()<0.5?0.3+rnd()*0.9:-rnd()*0.4,tone:0.86+rnd()*0.3,drop:rnd()<0.3?rnd()*0.16:0};for(let j=0;j<w&&i<N;j++,i++){cols[i].p=pil;cols[i].u=w>1?j/(w-1)-0.5:0}}
   const pos=[],col=[];const vert=(c,j,edge)=>{const p=c.p;
    if(j>NR){let x=c.x-c.nx*4.4,z=c.z-c.nz*4.4,y=getH(x,z)-0.12;// where the outline bends sharply that point can fall off the plateau: fold the lip away there
     if(y<c.yT-1.3){x=c.x-c.nx*1.5;z=c.z-c.nz*1.5;y=Math.max(getH(x,z),c.yT-0.4)}const g=groundCol(x,z,getH(x,z),0,vK(x,z),1,0);return[x,y,z,g.r,g.g,g.b]}
    const f=j/NR,top=c.yT+0.12-(c.yT-c.yF)*p.drop,y=lerp(c.yF,top,f);
-   const off=(0.35+p.off+(c.u||0)*p.tilt-(f>p.b0?p.s0:0)-(f>p.b1?p.s1:0)-(f>p.b2?p.s2:0)+Math.sin(f*Math.PI)*p.bul+(1-f)*(1-f)*1.1+(noise(c.s/20,P.s)-0.35)*4.2+(hash3(Math.floor(c.s/1.1),Math.floor(y/1.7),P.s)-0.5)*0.6)*c.k+2.6-(edge?1.15*c.k:0);
-   const v=noise(c.s/0.9,y/9),warm=smooth(0.55,0.8,noise(c.s/7+P.s,y/5));cc.setHex(0x9c9fa1).lerp(stain,warm*0.5).multiplyScalar(p.tone*(0.86+0.24*v)*(0.88+0.12*f)*(edge?0.45:1));if(j===NR)cc.lerp(slab,0.7);
+   const off=(0.35+p.off+(c.u||0)*p.tilt-(f>p.b0?p.s0:0)-(f>p.b1?p.s1:0)-(f>p.b2?p.s2:0)+Math.sin(f*Math.PI)*p.bul+(1-f)*(1-f)*1.1+(noise(c.s/20,P.s)-0.35)*2.4+(hash3(Math.floor(c.s/1.1),Math.floor(y/1.7),P.s)-0.5)*0.6)*c.k+2.6-(edge?0.7*c.k:0);
+   const v=noise(c.s/0.9,y/9),warm=smooth(0.55,0.8,noise(c.s/7+P.s,y/5));{const band=hash3(Math.floor(y/1.25+noise(c.s/14,P.s)*1.5),7,P.s);cc.setHex(0x9c9fa1).lerp(stain,warm*0.5+band*0.25).multiplyScalar(p.tone*(0.86+0.24*v)*(0.84+0.16*f)*(0.88+0.2*band)*(j<2?0.82:1)*(edge?0.64:1));if(j>=NR-2&&S!==3)cc.lerp(grass,j===NR?0.3:0.18*hash3(Math.floor(c.s/2.2),3,P.s));if(j===NR)cc.lerp(slab,0.45)}
    const mo=Math.max(j<3?3.1:j<5?2.7:2.3,off);return[c.x+c.nx*mo,y,c.z+c.nz*mo,cc.r,cc.g,cc.b]};
   let TX=1,TZ=0;const tri=(a,b,d)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;const side=Math.abs(nx*TX+nz*TZ),up=Math.abs(ny),sh=up>0.75?1:clamp(1.1-side*0.7+(nx*TX+nz*TZ)*0.16-(ny<-0.2?0.2:0),0.45,1.18);for(const v of[a,b,d]){pos.push(v[0],v[1],v[2]);col.push(v[3]*sh,v[4]*sh,v[5]*sh)}};
   const quad=(p,q,r,s)=>{tri(p,q,r);tri(p,r,s)};
@@ -946,6 +949,8 @@ function buildCliffs(){for(const m of cliffMeshes){world.remove(m);m.geometry.di
    const strip=(A,eA,B,eB)=>{let p0=vert(A,0,eA),p1=vert(B,0,eB);for(let j=1;j<=NR+1;j++){const q0=vert(A,j,eA),q1=vert(B,j,eB);if(j===NR+1){const sl0=q0.slice(),sl1=q1.slice();// bare rock slab on top, then grass
       for(const[v,cl]of[[sl0,A],[sl1,B]]){const x=cl.x-cl.nx*1.5,z=cl.z-cl.nz*1.5;v[0]=x;v[2]=z;v[1]=Math.max(getH(x,z)+0.22,p0[1]-0.05);v[3]=slab.r*(0.9+0.2*noise(x/2,z/2));v[4]=slab.g*(0.9+0.2*noise(x/2,z/2));v[5]=slab.b*(0.9+0.2*noise(x/2,z/2))}quad(p0,p1,sl1,sl0);quad(sl0,sl1,q1,q0)}else quad(p0,p1,q1,q0);p0=q0;p1=q1}};
    if(crev){const mid={x:(c0.x+c1.x)/2,z:(c0.z+c1.z)/2,nx:c0.nx,nz:c0.nz,yT:(c0.yT+c1.yT)/2,yF:(c0.yF+c1.yF)/2,k:Math.min(c0.k,c1.k),s:(c0.s+c1.s)/2,p:c0.p.off<c1.p.off?c0.p:c1.p};strip(c0,false,mid,true);strip(mid,true,c1,false)}else strip(c0,false,c1,false)}
+  for(const c of cols){let ft=0;for(let j=0;j<=NR;j++){const v=vert(c,j,false);if(v[1]>c.yF+4.2)break;ft=Math.max(ft,(v[0]-c.x)*c.nx+(v[2]-c.z)*c.nz)}c.foot=ft}
+  for(let i=0;i<N;i++){const a=cols[(i+N-1)%N],b=cols[(i+1)%N];cols[i].foot2=Math.max(cols[i].foot,a.foot,b.foot)}for(const c of cols)c.foot=c.foot2;cliffCols.push({P,cols});
   if(!pos.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();g.computeBoundingSphere();
   const m=new THREE.Mesh(g,cliffMat);m.castShadow=true;world.add(m);cliffMeshes.push(m)}}
 function billTrees(ch){const l=ch.trees.filter(t=>t.alive&&t.g>0.3);if(!l.length)return null;const n=l.length,pos=new Float32Array(n*12),off=new Float32Array(n*8),uv=new Float32Array(n*8),col=new Float32Array(n*12),idx=[];
@@ -3803,7 +3808,7 @@ function collide(x,z){const push=(ox,oz,r)=>{const dx=x-ox,dz=z-oz,d=Math.hypot(
  for(const ch of chunksNear(x,z,3)){for(const t of ch.trees)if(t.alive&&t.g>0.45&&Math.abs(t.x-x)<2&&Math.abs(t.z-z)<2)push(t.x,t.z,0.32*t.s);
   for(const r of ch.rocks)if(r.alive&&Math.abs(r.x-x)<3&&Math.abs(r.z-z)<3)push(r.x,r.z,0.85*r.s);
   for(const b of ch.builds)if(b.type!=='bridge'&&b.type!=='dock'&&Math.abs(b.x-x)<9&&Math.abs(b.z-z)<9)push(b.x,b.z,b.type==='fire'?0.9:b.type==='stand'?1.3:b.rad*0.82)}
- const pp=pushPieces(x,z,player.y);x=pp[0];z=pp[1];
+ const pp=pushPieces(x,z,player.y);x=pp[0];z=pp[1];{const cp=cliffPush(x,z,player.y);x=cp[0];z=cp[1]}
  forCells(x,z,2.5,k=>{if(OCC[k]!==4)return;const f=FENCE.get(k);if(f&&f.built&&!f.gate)push(cellX(k),cellZ(k),0.72)});return[x,z]}
 function animGates(dt){for(const ch of chunks){if(!ch.near)continue;for(const g of ch.near.userData.gates){let near=Math.hypot(player.x-g.x,player.z-g.z)<3;if(!near)for(const n of npcs)if(!n.hidden&&Math.abs(n.x-g.x)<2.6&&Math.abs(n.z-g.z)<2.6){near=true;break}
   g.o=clamp(g.o+(near?dt*3:-dt*1.5),0,1);g.piv.rotation.y=-g.o*1.6}}}
